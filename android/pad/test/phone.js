@@ -69,6 +69,15 @@ const step = (s) => console.log('  ok  ' + s);
   const show = (p) => tv.goto(`http://localhost:${port}${p}`);
   const onTv = (s) => until(`"${s}" on the big screen`, () => tv.evaluate((n) => document.body.innerText.toLowerCase().includes(n) || [...document.querySelectorAll('input')].some((i) => i.value.toLowerCase() === n), s.toLowerCase()));
 
+  // now and then an emulator starts with Wi-Fi that reaches nothing: turn it off and on again
+  if (sh('getprop', 'ro.kernel.qemu') === '1' || /ranchu|goldfish/.test(sh('getprop', 'ro.hardware'))) {
+    await until('Wi-Fi that works', async () => {
+      if (/ 1 received/.test(sh('ping -c 1 -W 2 -I wlan0 10.0.2.2; true'))) return true;
+      console.log('      (turning the emulator’s Wi-Fi off and on)');
+      sh('svc wifi disable; sleep 2; svc wifi enable; sleep 8');
+      return false;
+    }, 120000);
+  }
   adb('install', '-r', apk);
   sh('pm', 'clear', APP);
   sh('settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '1'); // an emulator counts as having a real one
