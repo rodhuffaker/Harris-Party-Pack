@@ -71,6 +71,7 @@ const step = (s) => console.log('  ok  ' + s);
 
   adb('install', '-r', apk);
   sh('pm', 'clear', APP);
+  sh('settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '1'); // an emulator counts as having a real one
   await show('/');
   launch();
   await until('the name form', async () => /your name/i.test(await text()));
