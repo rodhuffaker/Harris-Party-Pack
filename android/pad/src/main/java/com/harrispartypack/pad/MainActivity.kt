@@ -57,7 +57,7 @@ class MainActivity : Activity() {
     companion object {
         private const val PORT = 47800            // kept the same, so pages find what they saved
         private const val HOME = "/_pad/"         // the app's own page and files
-        private const val RELEASES = "https://github.com/trout1758-cpu/harris-party-pack/releases/"
+        private const val RELEASES = "https://github.com/trout1758-cpu/Harris-Party-Pack/releases/"
         private const val ASK_MEDIA = 1
     }
 

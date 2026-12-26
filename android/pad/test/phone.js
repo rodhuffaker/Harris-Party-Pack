@@ -54,6 +54,11 @@ function tapButton(label) {
   sh('input', 'tap', String((+m[1] + +m[3]) >> 1), String((+m[2] + +m[4]) >> 1));
   return true;
 }
+// a finger on something in the page
+async function tap(sel) {
+  const [x, y] = await page(`(() => { const r = document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect(); return [(r.x + r.width / 2) * devicePixelRatio, (r.y + r.height / 2) * devicePixelRatio]; })()`);
+  sh('input', 'tap', String(Math.round(x)), String(Math.round(y)));
+}
 const step = (s) => console.log('  ok  ' + s);
 
 (async () => {
@@ -69,9 +74,13 @@ const step = (s) => console.log('  ok  ' + s);
   await show('/');
   launch();
   await until('the name form', async () => /your name/i.test(await text()));
-  await until('the keyboard', () => /mInputShown=true/.test(sh('dumpsys', 'input_method')), 15000).catch(() => console.log('      (no keyboard came up by itself)'));
+  // Android's own "Viewing full screen" note, the first time any app is
+  await until('Android’s note about full screen', () => tapButton('Got it'), 8000).catch(() => {});
+  const tall = await page('innerHeight');
+  await tap('#name');
+  await until('room for the keyboard', async () => (await page('innerHeight')) < tall - 100);
+  await sleep(1000);
   shot('1-name');
-  await page('document.querySelector("#name").focus()');
   sh('input', 'text', 'Nathan');
   sh('input', 'keyevent', '66');
   await until('the party pack', async () => /waiting for a game/i.test(await text()));
@@ -132,7 +141,7 @@ const step = (s) => console.log('  ok  ' + s);
   await until('the question', () => tapButton('Leave'));
   await until('the app’s own page', async () => /a game is on/i.test(await text()));
   shot('4-left');
-  await page('document.querySelector("#join").click(), 1');
+  await tap('#join');
   await until('the game again', async () => (await page('location.pathname')) === '/games/farms/pad/');
   await onTv('Nathan');
   step('Back leaves the game, and Join goes back to it');

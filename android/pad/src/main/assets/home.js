@@ -121,7 +121,7 @@
 
   // ---- a new version of the app ----------------------------------------------------------
   // (rare: the games come from the big screen, so only changes to the app itself need one)
-  const REPO = 'trout1758-cpu/harris-party-pack';
+  const REPO = 'trout1758-cpu/Harris-Party-Pack';
   fetch(`https://api.github.com/repos/${REPO}/releases/tags/pad-latest`).then((r) => r.json()).then((r) => {
     const build = Number((/build (\d+)/.exec(r.name || '') || [])[1]);
     if (build > APP.build() && APP.build() > 1) $('update').classList.remove('hidden');
