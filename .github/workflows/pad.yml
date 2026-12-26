@@ -65,24 +65,6 @@ jobs:
           timeout 300 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 1; done; settings put global window_animation_scale 0' || { cat emulator.log; exit 1; }
           node android/pad/test/phone.js android/pad/build/outputs/apk/debug/pad-debug.apk pad-shots
 
-      - name: TEMP shots
-        if: always()
-        run: |
-          python3 -m pip install -q pillow --break-system-packages || true
-          python3 - <<'P'
-          import glob,base64,io,textwrap
-          from PIL import Image
-          fs=sorted(glob.glob('pad-shots/*.png'))
-          ims=[Image.open(f).convert('RGB') for f in fs]
-          for i in ims: i.thumbnail((640,640))
-          if ims:
-              o=Image.new('RGB',(sum(i.width+8 for i in ims),640),'white');x=0
-              for i in ims: o.paste(i,(x,0)); x+=i.width+8
-              b=io.BytesIO(); o.save(b,'JPEG',quality=70)
-              print(fs)
-              for l in textwrap.wrap(base64.b64encode(b.getvalue()).decode(),4000): print('B64:'+l)
-          P
-
       - uses: actions/upload-artifact@v4
         if: always()
         with:
