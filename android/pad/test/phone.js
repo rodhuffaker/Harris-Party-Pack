@@ -84,9 +84,22 @@ const step = (s) => console.log('  ok  ' + s);
   });
   await sleep(1000);
   shot('1-name');
-  sh('input', 'text', 'Nathan');
-  sh('input', 'keyevent', '66');
-  await until('the party pack', async () => /waiting for a game/i.test(await text()));
+  await until('the typed name', async () => {
+    if ((await page('document.querySelector("#name").value')) === 'Nathan') return true;
+    tapButton('Got it'); // the note can come back, and takes the typing
+    await tap('#name');
+    await page('document.querySelector("#name").value = "", 1');
+    sh('input', 'text', 'Nathan');
+    await sleep(1500);
+    return false;
+  });
+  await until('the party pack', async () => {
+    const t = await text();
+    if (/your name/i.test(t)) { sh('input', 'keyevent', '66'); await sleep(1500); }
+    // an emulator can reach this computer at two addresses: either will do
+    if (/which one is yours/i.test(t)) await tap('#packs button');
+    return /waiting for a game/i.test(t);
+  });
   shot('2-waiting');
   const id = await page('PartyPad.id()');
   assert.match(id, /^[0-9a-f]{20}$/);
