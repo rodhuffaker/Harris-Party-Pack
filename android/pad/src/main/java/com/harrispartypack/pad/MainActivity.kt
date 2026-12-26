@@ -95,6 +95,7 @@ class MainActivity : Activity() {
             insets
         }
         setContentView(frame)
+        web.requestFocus()                    // typing goes to the page
         applyFullscreen()
 
         // quick Wi-Fi while playing (a phone otherwise naps between messages)

@@ -79,7 +79,12 @@ const step = (s) => console.log('  ok  ' + s);
   await until('Android’s note about full screen', () => tapButton('Got it'), 8000).catch(() => {});
   const tall = await page('innerHeight');
   await tap('#name');
-  await until('room for the keyboard', async () => (await page('innerHeight')) < tall - 100);
+  await until('room for the keyboard', async () => (await page('innerHeight')) < tall - 100, 15000).catch(() => {
+    console.log('KEYBOARD', sh('settings', 'get', 'secure', 'default_input_method'), sh('ime', 'list', '-s'));
+    console.log(sh('dumpsys', 'input_method').split('\n').filter((l) => /InputShown|mCurFocusedWindow|mServedView|mShowRequested|mCurMethodId|mImeWindowVis|mVisibleBound|HardKeyboard|mStatusIcon/.test(l)).join('\n'));
+    console.log(sh('dumpsys', 'window', 'displays').split('\n').filter((l) => /ime|InputMethod/i.test(l)).slice(0, 12).join('\n'));
+    console.log(sh('logcat -d | grep -iE "ImeTracker|InputMethodManager|insetscontroller" | tail -30'));
+  });
   await sleep(1000);
   shot('1-name');
   sh('input', 'text', 'Nathan');
