@@ -19,7 +19,6 @@ import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.net.ConnectivityManager
-import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.Uri
 import android.net.wifi.WifiManager
@@ -64,7 +63,7 @@ class MainActivity : Activity() {
 
     private lateinit var web: WebView
     private lateinit var profile: Profile
-    private val pipe = Pipe { wifi()?.socketFactory ?: SocketFactory.getDefault() }
+    private val pipe = Pipe { if (overWifi) ways().first().sockets else SocketFactory.getDefault() }
     private var base = ""
     private var wifiLock: WifiManager.WifiLock? = null
     private var mediaAsk: PermissionRequest? = null
@@ -116,24 +115,25 @@ class MainActivity : Activity() {
 
     // ---- the network the party is on -------------------------------------------------------
     // A Wi-Fi without internet (a tablet's hotspot) isn't the phone's default network, so
-    // a browser may go looking for the big screen over mobile data. The app asks for Wi-Fi.
+    // a browser may go looking for the big screen over mobile data. The app asks for Wi-Fi
+    // first, and then looks the ordinary way (this phone may be the hotspot itself).
+    private class Way(val name: String, val sockets: SocketFactory, val addresses: List<String>)
+
+    // The way that reached the party pack. Not the network itself: Wi-Fi that drops and comes back is a new one.
+    @Volatile private var overWifi = false
+
     @Suppress("DEPRECATION")
-    private fun wifi(): Network? {
+    private fun ways(): List<Way> {
         val cm = getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager
-        return cm.allNetworks.firstOrNull { n ->
-            val c = cm.getNetworkCapabilities(n) ?: return@firstOrNull false
+        val wifi = cm.allNetworks.filter { n ->
+            val c = cm.getNetworkCapabilities(n) ?: return@filter false
             !c.hasTransport(NetworkCapabilities.TRANSPORT_VPN) &&
                 (c.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) || c.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET))
+        }.map { n ->
+            Way("network $n", n.socketFactory, cm.getLinkProperties(n)?.linkAddresses.orEmpty().map { it.address }.filterIsInstance<Inet4Address>().mapNotNull { it.hostAddress })
         }
-    }
-
-    private fun myAddresses(net: Network?): List<String> {
-        if (net != null) {
-            val cm = getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager
-            return cm.getLinkProperties(net)?.linkAddresses.orEmpty().map { it.address }.filterIsInstance<Inet4Address>().mapNotNull { it.hostAddress }
-        }
-        // no Wi-Fi: this phone may be the hotspot itself. Leave mobile data and VPNs alone.
-        return try {
+        val own = try {
+            // leave mobile data and VPNs alone
             Collections.list(NetworkInterface.getNetworkInterfaces())
                 .filter { it.isUp && !it.isLoopback && !it.isPointToPoint && !it.name.matches(Regex("(rmnet|ccmni|pdp|tun|ppp|v4-|clat|dummy).*")) }
                 .flatMap { Collections.list(it.inetAddresses) }
@@ -141,6 +141,25 @@ class MainActivity : Activity() {
         } catch (e: IOException) {
             emptyList()
         }
+        return wifi + Way("the default network", SocketFactory.getDefault(), own)
+    }
+
+    /** Every party pack in reach, looking one way after another until there is one. */
+    private fun lookAround(): List<String> {
+        for (way in ways()) {
+            val found = try { Finder.find(way.sockets, way.addresses) } catch (e: InterruptedException) { emptyList() }
+            Log.i("PartyPad", "looked from ${way.addresses} on ${way.name}: found $found; ${Finder.failures}")
+            if (found.isNotEmpty()) return found
+        }
+        return emptyList()
+    }
+
+    /** Is the party pack at this address? Remembers which way it was reached. */
+    private fun reach(address: String): Boolean {
+        val ways = ways()
+        val way = ways.firstOrNull { Finder.isPack(it.sockets, address) } ?: return false
+        overWifi = way !== ways.last()
+        return true
     }
 
     // ---- what the pages can ask the app ----------------------------------------------------
@@ -154,12 +173,8 @@ class MainActivity : Activity() {
         @JavascriptInterface
         fun search(all: Boolean) {
             Thread {
-                val net = wifi()
-                val sockets = net?.socketFactory ?: SocketFactory.getDefault()
                 val last = profile.lastPack
-                val list = if (!all && last != null && Finder.isPack(sockets, last)) listOf(last)
-                    else try { Finder.find(sockets, myAddresses(net)) } catch (e: InterruptedException) { emptyList() }
-                Log.i("PartyPad", "looked from ${myAddresses(net)} on ${net ?: "no Wi-Fi"}, last $last: found $list")
+                val list = if (!all && last != null && reach(last)) listOf(last) else lookAround()
                 js("window.PAD && PAD.found(${JSONArray(list)})")
             }.start()
         }
@@ -169,7 +184,7 @@ class MainActivity : Activity() {
         fun connect(typed: String) {
             Thread {
                 val address = Finder.address(typed)
-                val ok = address != null && Finder.isPack(wifi()?.socketFactory ?: SocketFactory.getDefault(), address)
+                val ok = address != null && reach(address)
                 if (ok) {
                     pipe.setTarget(address)
                     profile.lastPack = address

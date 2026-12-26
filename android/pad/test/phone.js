@@ -153,6 +153,7 @@ const step = (s) => console.log('  ok  ' + s);
   step('Back leaves the game, and Join goes back to it');
 
   await browser.close();
+  console.log(sh('logcat -d -s PartyPad'));
   console.log('\nall good');
   process.exit(0);
 })().catch((e) => {

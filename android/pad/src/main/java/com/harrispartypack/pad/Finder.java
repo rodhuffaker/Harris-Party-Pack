@@ -17,7 +17,9 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -31,6 +33,9 @@ public final class Finder {
 
     private Finder() { }
 
+    /** How the knocks of the last search failed, and how many each way (for the phone's log). */
+    public static final Map<String, Integer> failures = new ConcurrentHashMap<>();
+
     /** Every party pack ("ip:port") on the same networks as these addresses of ours. */
     public static List<String> find(SocketFactory sockets, Collection<String> mine) throws InterruptedException {
         Set<String> ips = new LinkedHashSet<>();
@@ -40,6 +45,7 @@ public final class Finder {
 
     /** Every party pack ("ip:port") at these addresses. */
     public static List<String> among(SocketFactory sockets, Collection<String> ips) throws InterruptedException {
+        failures.clear();
         // first the usual port everywhere, then the other ports of whoever is there
         Set<String> there = Collections.synchronizedSet(new LinkedHashSet<>());
         Set<String> found = Collections.synchronizedSet(new LinkedHashSet<>());
@@ -65,6 +71,7 @@ public final class Finder {
             s.connect(new InetSocketAddress(ip, port), KNOCK_MS);
             there.add(ip);
         } catch (IOException e) {
+            failures.merge((e.getClass().getSimpleName() + " " + e.getMessage()).replaceAll("[/(]?\\d+\\.\\d+\\.\\d+\\.\\d+\\)?", "*").replaceAll("port \\d+", "port *"), 1, Integer::sum);
             // "refused" comes from a device that is on, with nothing at this port
             if (String.valueOf(e.getMessage()).toLowerCase(java.util.Locale.ROOT).contains("refused")) there.add(ip);
             return;
