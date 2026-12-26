@@ -96,7 +96,7 @@ const step = (s) => console.log('  ok  ' + s);
     await show(`/games/${g}/`);
     await until(`the ${g} controller`, async () => (await page('location.pathname')) === `/games/${g}/pad/`);
     if (g === 'garbageband') await until('a seat', async () => /Nathan/.test(await text())); else await onTv('Nathan');
-    await sleep(1500);
+    await sleep(5000); // an emulator draws late
     shot('3-' + g);
     step(`joins ${g} without a scan or a tap`);
   }
@@ -105,7 +105,7 @@ const step = (s) => console.log('  ok  ' + s);
   await until('the ricochet controller', async () => (await page('location.pathname')) === '/games/ricochet/pad/');
   await tv.getByText('Play', { exact: true }).first().click();
   await onTv('Nathan');
-  await sleep(1500);
+  await sleep(6000);
   shot('3-ricochet');
   step('joins ricochet under the player’s own name');
 
@@ -114,7 +114,7 @@ const step = (s) => console.log('  ok  ' + s);
   await onTv('Nathan');
   await page('localStorage.clear(), sessionStorage.clear(), 1');
   sh('am', 'force-stop', APP);
-  await sleep(1500);
+  await sleep(6000);
   launch();
   await until('the farms controller', async () => (await page('location.pathname')) === '/games/farms/pad/');
   assert.equal(await page('PHONE.id'), id);
