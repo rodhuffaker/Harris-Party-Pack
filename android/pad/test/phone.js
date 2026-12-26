@@ -154,6 +154,8 @@ const step = (s) => console.log('  ok  ' + s);
   process.exit(0);
 })().catch((e) => {
   console.error('FAIL ', e);
+  try { console.error(sh('logcat -d -s PartyPad | tail -12; ip -4 addr | grep inet; dumpsys connectivity | grep "NetworkAgentInfo{" | cut -c1-300')); } catch (x) { /* no phone */ }
+  try { console.error('knock:', sh('echo | nc -w 3 10.0.2.2 8080; echo $?')); } catch (x) { console.error('knock failed'); }
   try { shot('failed'); fs.writeFileSync(path.join(shots, 'logcat.txt'), adb('logcat', '-d', '-t', '1500')); } catch (x) { /* no phone */ }
   text().then((t) => console.error('the page said:', t)).catch(() => {}).finally(() => process.exit(1));
 });

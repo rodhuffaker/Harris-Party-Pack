@@ -30,6 +30,7 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.MediaStore
 import android.util.Base64
+import android.util.Log
 import android.view.View
 import android.view.WindowInsets
 import android.view.WindowInsetsController
@@ -158,6 +159,7 @@ class MainActivity : Activity() {
                 val last = profile.lastPack
                 val list = if (!all && last != null && Finder.isPack(sockets, last)) listOf(last)
                     else try { Finder.find(sockets, myAddresses(net)) } catch (e: InterruptedException) { emptyList() }
+                Log.i("PartyPad", "looked from ${myAddresses(net)} on ${net ?: "no Wi-Fi"}, last $last: found $list")
                 js("window.PAD && PAD.found(${JSONArray(list)})")
             }.start()
         }
