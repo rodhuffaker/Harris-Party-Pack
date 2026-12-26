@@ -59,7 +59,10 @@
   let card = null;      // this player's lobby card (newer games send it)
   let waitingForLobby = false; // turned away during a match; retrying until the lobby takes us
 
+  const APP = window.PartyPad || null; // (party pack) the Harris Party Pad app: it knows who the player is
+  let named = false;
   const padId = (() => {
+    if (APP) return APP.id();
     try {
       let id = sessionStorage.getItem('rr-pad-id');
       if (!id) {
@@ -72,7 +75,7 @@
     }
   })();
   const ua = navigator.userAgent;
-  const deviceName = /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? 'Android phone' : 'Phone';
+  const deviceName = APP ? APP.name() : /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? 'Android phone' : 'Phone';
 
   function connect() {
     const q = new URLSearchParams({ role: 'pad', id: padId, slot: params.get('slot') || '', name: deviceName });
@@ -362,6 +365,7 @@
   function goFullscreen() {
     if (triedFullscreen) return;
     triedFullscreen = true;
+    if (APP) { APP.landscape(); return; } // (party pack) already full screen
     const el = document.documentElement;
     if (el.requestFullscreen && !document.fullscreenElement) {
       el.requestFullscreen({ navigationUI: 'hide' })
@@ -392,7 +396,8 @@
     const state = conn === 'full' ? 'full' : conn === 'busy' || (waitingForLobby && conn !== 'kicked') ? 'busy' : null;
     const msg = {
       full: ['The lobby is full', 'All four spots are taken. When someone leaves, tap Try again.', true],
-      busy: ['A match is being played', 'You\'ll join automatically as soon as the game is back in the lobby.', false],
+      // (party pack) the app is here before the lobby is, too: no match may be on yet
+      busy: APP ? ['Waiting for the lobby', '', false] : ['A match is being played', 'You\'ll join automatically as soon as the game is back in the lobby.', false],
     }[state];
     $('notice').classList.toggle('hidden', !msg);
     if (msg) {
@@ -450,6 +455,12 @@
     r.textContent = card.ready ? 'Ready! ✓ (tap to cancel)' : 'Ready';
     $('lobby-hint').textContent = card.hint || '';
     showLobby();
+    // (party pack) in the app: play under the player's own name
+    if (APP && !named && conn === 'connected') {
+      named = true;
+      const n = APP.name().slice(0, 12).trim();
+      if (n && n !== card.name) sendProfile({ name: n });
+    }
   }
   $('lobby-team').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => sendProfile({ team: Number(b.dataset.t) })));
   $('lobby-ready').addEventListener('click', () => sendProfile({ ready: 'toggle' }));

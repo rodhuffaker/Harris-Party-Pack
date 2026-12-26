@@ -6,6 +6,7 @@ local.properties
 android/.gradle/
 android/build/
 android/app/build/
+android/pad/build/
 web/build.json
 *.apk
 app/dist/

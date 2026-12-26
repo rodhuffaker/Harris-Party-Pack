@@ -1,0 +1,90 @@
+# Builds Harris Party Pad, the phone app that is the controller (android/pad). Pushes to
+# main publish it on the "pad-latest" release, so one fixed link always downloads the
+# newest build, and the app offers it when it's newer. The games come from the big screen,
+# so this only runs when the app itself changes.
+name: Party Pad app
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: &paths
+      - 'android/pad/**'
+      - 'android/*.kts'
+      - 'android/gradle/**'
+      - '.github/workflows/pad.yml'
+  pull_request:
+    paths: *paths
+
+permissions:
+  contents: write
+
+concurrency:
+  group: pad-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Test finding the big screen and the pipe to it
+        run: android/pad/test/run.sh
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Build APK
+        working-directory: android
+        run: |
+          ./gradlew --no-daemon :pad:assembleRelease
+          cp pad/build/outputs/apk/release/pad-release.apk ../HarrisPartyPad.apk
+
+      - name: Try it on an emulated phone, against the real party pack
+        env:
+          CHROME: /usr/bin/google-chrome
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          (cd android && ./gradlew --no-daemon :pad:assembleDebug)
+          npm install --no-save --no-package-lock --prefix android/pad/test playwright-core@1
+          bin=$ANDROID_HOME/cmdline-tools/latest/bin
+          yes | "$bin/sdkmanager" --licenses > /dev/null || true
+          "$bin/sdkmanager" emulator platform-tools 'system-images;android-35;google_apis;x86_64' > /dev/null
+          echo no | "$bin/avdmanager" create avd -n phone -d pixel_6 -k 'system-images;android-35;google_apis;x86_64'
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -camera-back emulated > emulator.log 2>&1 &
+          timeout 300 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 1; done; settings put global window_animation_scale 0'
+          node android/pad/test/phone.js android/pad/build/outputs/apk/debug/pad-debug.apk pad-shots
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phone-screenshots
+          path: |
+            pad-shots
+            emulator.log
+          if-no-files-found: ignore
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HarrisPartyPad-apk
+          path: HarrisPartyPad.apk
+
+      - name: Publish "pad-latest" release
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete pad-latest --yes --cleanup-tag || true
+          gh release create pad-latest HarrisPartyPad.apk \
+            --target "$GITHUB_SHA" \
+            --prerelease \
+            --title "Harris Party Pad for Android, build ${GITHUB_RUN_NUMBER}" \
+            --notes "The phone app for Harris Party Pack: install HarrisPartyPad.apk on an Android phone (Android 8.0 or newer)."

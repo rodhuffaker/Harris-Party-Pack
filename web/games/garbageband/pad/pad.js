@@ -264,6 +264,12 @@
   $('save').addEventListener('click', () => {
     const t = S.tape;
     if (!t) return;
+    if (window.PartyPad) { // the phone app: a page can't download there, so the app saves it
+      const r = new FileReader();
+      r.onload = () => PartyPad.saveFile(`${t.title} by Garbage Band.wav`, 'audio/wav', r.result.slice(r.result.indexOf(',') + 1));
+      r.readAsDataURL(SOUND.wav(SOUND.mix(t.taps), 44100));
+      return;
+    }
     if (!saved || saved.tape !== t) {
       if (saved) URL.revokeObjectURL(saved.url);
       saved = { tape: t, url: URL.createObjectURL(SOUND.wav(SOUND.mix(t.taps), 44100)) };

@@ -13,14 +13,19 @@
   if (!store.get('hpp-id') && store.get('alc-id')) store.set('hpp-id', store.get('alc-id'));
   if (!store.get('hpp-name') && store.get('alc-name')) store.set('hpp-name', store.get('alc-name'));
 
+  // In the Harris Party Pad app (android/pad) the player's id and name live in the app, so they're
+  // the same on every big screen. The app's page has put them in localStorage already.
+  const APP = window.PartyPad || null;
+
   let id = store.get('hpp-id');
   if (!id) { id = Math.random().toString(36).slice(2, 12); store.set('hpp-id', id); }
 
   window.PHONE = {
     store,
     id,
+    app: !!APP, // in the app: the player has told us who they are, so join without asking
     name: () => store.get('hpp-name') || '',
-    setName: (n) => store.set('hpp-name', n),
+    setName: (n) => { store.set('hpp-name', n); if (APP) APP.setName(n); },
     // The query string for /ws: which game this page belongs to ('' for the menu page).
     query: (game) => `id=${encodeURIComponent(id)}&slot=${encodeURIComponent(game)}&name=${encodeURIComponent(store.get('hpp-name') || '')}`,
     // The same words and the same crown on every game's waiting screen.

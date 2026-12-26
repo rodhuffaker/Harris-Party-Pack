@@ -1,0 +1,147 @@
+// The whole app on an Android phone (an emulator, or one plugged in) against the real party
+// pack: finding it, joining each game as the same player, sensors, leaving and coming back.
+//   node android/pad/test/phone.js <debug apk> [folder for screenshots]
+// Needs adb, playwright-core and Chrome (CHROME=/path); see .github/workflows/pad.yml.
+'use strict';
+const { execFileSync } = require('child_process');
+const fs = require('fs');
+const path = require('path');
+const assert = require('assert');
+const { chromium } = require('playwright-core');
+const server = require('../../../app/lib/server.js');
+
+const APP = 'com.harrispartypack.pad';
+const [apk, shots = 'pad-shots'] = process.argv.slice(2);
+const adb = (...a) => execFileSync('adb', a, { maxBuffer: 1 << 26 });
+const sh = (...a) => adb('shell', ...a).toString().trim();
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+async function until(what, fn, ms = 40000) {
+  const end = Date.now() + ms;
+  let last;
+  while (Date.now() < end) {
+    try { last = await fn(); if (last) return last; } catch (e) { last = e.message; }
+    await sleep(400);
+  }
+  throw new Error(`waited for ${what}; last: ${last}`);
+}
+
+// run something in the app's page (debug builds allow it)
+async function page(code) {
+  const pid = sh('pidof', APP);
+  adb('forward', 'tcp:9333', `localabstract:webview_devtools_remote_${pid}`);
+  const [t] = await (await fetch('http://127.0.0.1:9333/json')).json();
+  const ws = new WebSocket(t.webSocketDebuggerUrl);
+  try {
+    await new Promise((ok, no) => { ws.onopen = ok; ws.onerror = () => no(new Error('devtools')); });
+    const answer = new Promise((ok, no) => {
+      ws.onmessage = (e) => { const m = JSON.parse(e.data); if (m.id === 1) ok(m); };
+      ws.onclose = () => no(new Error('page left'));
+      setTimeout(() => no(new Error('no answer')), 15000);
+    });
+    ws.send(JSON.stringify({ id: 1, method: 'Runtime.evaluate', params: { expression: code, awaitPromise: true, returnByValue: true, userGesture: true } }));
+    const { result } = await answer;
+    if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception.description);
+    return result.result.value;
+  } finally { ws.close(); }
+}
+const text = () => page('document.body.innerText');
+const shot = (name) => fs.writeFileSync(path.join(shots, name + '.png'), adb('exec-out', 'screencap', '-p'));
+const launch = () => sh('am', 'start', '-W', '-n', `${APP}/.MainActivity`);
+function tapButton(label) {
+  sh('uiautomator', 'dump', '/sdcard/ui.xml');
+  const m = new RegExp(`text="${label}"[^>]*bounds="\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]"`, 'i').exec(sh('cat', '/sdcard/ui.xml'));
+  if (!m) return false;
+  sh('input', 'tap', String((+m[1] + +m[3]) >> 1), String((+m[2] + +m[4]) >> 1));
+  return true;
+}
+const step = (s) => console.log('  ok  ' + s);
+
+(async () => {
+  fs.mkdirSync(shots, { recursive: true });
+  const { port } = await server.start({ root: () => path.join(__dirname, '../../../web') });
+  const browser = await chromium.launch({ executablePath: process.env.CHROME, args: ['--no-sandbox', '--enable-unsafe-swiftshader'] });
+  const tv = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+  const show = (p) => tv.goto(`http://localhost:${port}${p}`);
+  const onTv = (s) => until(`"${s}" on the big screen`, () => tv.evaluate((n) => document.body.innerText.toLowerCase().includes(n) || [...document.querySelectorAll('input')].some((i) => i.value.toLowerCase() === n), s.toLowerCase()));
+
+  adb('install', '-r', apk);
+  sh('pm', 'clear', APP);
+  await show('/');
+  launch();
+  await until('the name form', async () => /your name/i.test(await text()));
+  await until('the keyboard', () => /mInputShown=true/.test(sh('dumpsys', 'input_method')), 15000).catch(() => console.log('      (no keyboard came up by itself)'));
+  shot('1-name');
+  await page('document.querySelector("#name").focus()');
+  sh('input', 'text', 'Nathan');
+  sh('input', 'keyevent', '66');
+  await until('the party pack', async () => /waiting for a game/i.test(await text()));
+  shot('2-waiting');
+  const id = await page('PartyPad.id()');
+  assert.match(id, /^[0-9a-f]{20}$/);
+  step('asks for a name once, and finds the party pack by itself');
+
+  for (const g of ['farms', 'cutitout', 'settlers', 'westbound', 'garbageband', 'alcatraz']) {
+    await show(`/games/${g}/`);
+    await until(`the ${g} controller`, async () => (await page('location.pathname')) === `/games/${g}/pad/`);
+    if (g === 'garbageband') await until('a seat', async () => /Nathan/.test(await text())); else await onTv('Nathan');
+    await sleep(1500);
+    shot('3-' + g);
+    step(`joins ${g} without a scan or a tap`);
+  }
+
+  await show('/games/ricochet/');
+  await until('the ricochet controller', async () => (await page('location.pathname')) === '/games/ricochet/pad/');
+  await tv.getByText('Play', { exact: true }).first().click();
+  await onTv('Nathan');
+  await sleep(1500);
+  shot('3-ricochet');
+  step('joins ricochet under the player’s own name');
+
+  // the same player after the app is closed and everything a browser keeps is gone
+  await show('/games/farms/');
+  await onTv('Nathan');
+  await page('localStorage.clear(), sessionStorage.clear(), 1');
+  sh('am', 'force-stop', APP);
+  await sleep(1500);
+  launch();
+  await until('the farms controller', async () => (await page('location.pathname')) === '/games/farms/pad/');
+  assert.equal(await page('PHONE.id'), id);
+  await sleep(2500);
+  assert.equal(await page('document.querySelectorAll("#who li").length'), 1, 'took a second seat');
+  step('is the same player, in the same seat, after closing the app and clearing its web data');
+
+  // the phone's sensors, with the ordinary web calls
+  assert.equal(await page('isSecureContext'), true);
+  await page(`new Promise((ok, no) => { addEventListener('devicemotion', (e) => { if (e.accelerationIncludingGravity && e.accelerationIncludingGravity.x !== null) ok(1); }); setTimeout(() => no(new Error('no motion')), 8000); })`);
+  step('motion');
+  // Android asks the first time: allow it
+  await page(`navigator.mediaDevices.getUserMedia({ audio: true }).then((s) => { window.MIC = s.getAudioTracks()[0].label || 'mic'; }, (e) => { window.MIC = 'error ' + e; }), 1`);
+  await until('Android’s microphone question', () => { return tapButton('(?:While using the app|Allow)'); });
+  assert.doesNotMatch(await until('the microphone', () => page('window.MIC')), /^error/);
+  step('microphone, after Android asks');
+  sh('pm', 'grant', APP, 'android.permission.CAMERA');
+  await page(`navigator.mediaDevices.getUserMedia({ video: true }).then((s) => { window.CAM = 'camera'; s.getTracks().forEach((t) => t.stop()); }, (e) => { window.CAM = 'error ' + e; }), 1`);
+  assert.equal(await until('the camera', () => page('window.CAM')), 'camera');
+  step('camera');
+  assert.equal(await page(`PartyPad.saveFile('A song.wav', 'audio/wav', btoa('RIFF'))`), true);
+  assert.match(sh('ls', '/sdcard/Download'), /A song\.wav/);
+  step('saves a recording to Downloads');
+
+  // Back asks, leaves, and doesn't jump straight back in
+  sh('input', 'keyevent', '4');
+  await until('the question', () => tapButton('Leave'));
+  await until('the app’s own page', async () => /a game is on/i.test(await text()));
+  shot('4-left');
+  await page('document.querySelector("#join").click(), 1');
+  await until('the game again', async () => (await page('location.pathname')) === '/games/farms/pad/');
+  await onTv('Nathan');
+  step('Back leaves the game, and Join goes back to it');
+
+  await browser.close();
+  console.log('\nall good');
+  process.exit(0);
+})().catch((e) => {
+  console.error('FAIL ', e);
+  try { shot('failed'); fs.writeFileSync(path.join(shots, 'logcat.txt'), adb('logcat', '-d', '-t', '1500')); } catch (x) { /* no phone */ }
+  text().then((t) => console.error('the page said:', t)).catch(() => {}).finally(() => process.exit(1));
+});

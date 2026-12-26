@@ -42,6 +42,10 @@ The tablet (or TV) becomes the big screen; phones join it over Wi-Fi the same wa
 On an Android TV, which has no Chrome, install the free **Downloader** app (by AFTVnews), allow it under **Settings → Apps → Security & restrictions → Unknown sources**, and type the link above into it.
 The TV remote moves a yellow highlight between the buttons, **OK** presses, and **Back** goes back (on the home screen, press it twice to close the app).
 
+### Android phones: Harris Party Pad
+
+The controller as an app (optional; the browser works the same). Install **https://github.com/trout1758-cpu/Harris-Party-Pack/releases/download/pad-latest/HarrisPartyPad.apk** on the phone, the same way as above. It asks for a name once, finds the party pack on the Wi-Fi and joins whichever game is on, as the same player every time.
+
 The old **Alcatraz** Android app is a separate app; once the pack is installed you can uninstall it.
 
 ### In a browser (no install)
@@ -129,6 +133,10 @@ android/                 the Android tablet / TV app: full-screen WebView, local
   …/GameServer.java      the same server in Java
   …/Updater.java         "Update now": downloads the newest web/ from GitHub
   …/assets/pack-android/bridge.js   gives the pages the same window.packApp as the desktop app
+android/pad/             Harris Party Pad, the phone app: shows the same phone pages, keeps who the player is
+  …/Finder.java          finds the big screen on the Wi-Fi
+  …/Pipe.java            passes the pages' connections on, from http://localhost to the big screen
+  …/MainActivity.kt      window.PartyPad, what the pages can ask the app (PHONE.app is true in it)
 launcher/                the browser-mode servers: server.py (macOS / Linux), PartyPackServer.cs (Windows)
 test/                    each game's rules tests
 tools/                   each game's helper tools
@@ -139,12 +147,18 @@ A small local server (one of four twins: the desktop app's, the Android app's, a
 
 GitHub builds the apps: **Desktop app** (`.github/workflows/app.yml`) builds the Windows installer and the Mac app and publishes them on the Releases page whenever `web/` or `app/` changes on `main`; **Android app** (`.github/workflows/android.yml`) publishes the APK on the `android-latest` release.
 
+### Using the phone's sensors in a game
+
+In Harris Party Pad, a game's phone page runs at `http://localhost`, which browsers count as secure, so `getUserMedia` (microphone, camera), `devicemotion` and `deviceorientation` work with the ordinary web calls, and Android asks the player the first time. In a phone's browser the page is at `http://192.168.…`, where browsers turn those off (`window.isSecureContext` is false): a game that uses them needs another way to play there.
+
 ### Tests
 
 ```
 node --test test/*/*.test.js     # every game's rules
 cd app && npm install && npm test # the desktop app's server, relay and updater
 android/test/run.sh              # the Android app's server, relay and updater (needs Java 17)
+android/pad/test/run.sh          # the phone app's search and connection (needs Java 17)
+node android/pad/test/phone.js <debug apk>  # the phone app on an emulator, in every game (GitHub runs this)
 ```
 
 To run the desktop app from the repository: `cd app`, `npm install`, `npm start`.

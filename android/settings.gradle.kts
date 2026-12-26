@@ -15,4 +15,5 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "HarrisPartyPack"
-include(":app")
+include(":app") // Harris Party Pack, the big screen
+include(":pad") // Harris Party Pad, the phones
