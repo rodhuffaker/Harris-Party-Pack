@@ -140,7 +140,7 @@ const step = (s) => console.log('  ok  ' + s);
   launch();
   await until('the farms controller', async () => (await page('location.pathname')) === '/games/farms/pad/');
   assert.equal(await until('its script', () => page('window.PHONE && PHONE.id')), id);
-  await sleep(2500);
+  await until('the seats', () => page('document.querySelectorAll("#who li").length'));
   assert.equal(await page('document.querySelectorAll("#who li").length'), 1, 'took a second seat');
   step('is the same player, in the same seat, after closing the app and clearing its web data');
 
@@ -175,7 +175,6 @@ const step = (s) => console.log('  ok  ' + s);
   step('Back leaves the game, and Join goes back to it');
 
   await browser.close();
-  console.log(sh('logcat -d -s PartyPad'));
   console.log('\nall good');
   process.exit(0);
 })().catch((e) => {
