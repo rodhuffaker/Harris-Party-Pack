@@ -65,7 +65,7 @@ public class PadTest {
         int p1 = one.start(8080, 8090), p2 = two.start(8080, 8090), p3 = other.start(8080, 8090);
 
         test("finds every party pack on the network, on whichever port, and nothing else", () -> {
-            List<String> found = Finder.find(sockets, List.of("127.0.0.1"));
+            List<String> found = Finder.among(sockets, List.of("127.0.0.1", "127.0.0.2"));
             check(found.contains("127.0.0.1:" + p1) && found.contains("127.0.0.1:" + p2), "missing one: " + found);
             check(!found.contains("127.0.0.1:" + p3), "took another server for the party pack");
         });

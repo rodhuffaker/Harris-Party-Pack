@@ -25,7 +25,9 @@ import javax.net.SocketFactory;
 
 public final class Finder {
     public static final int FIRST_PORT = 8080, LAST_PORT = 8090;
-    private static final int KNOCK_MS = 700, ASK_MS = 2500, AT_ONCE = 64;
+    // Wi-Fi drops the odd packet, and a lost first knock is only repeated after a second:
+    // wait long enough for the second one to be answered
+    private static final int KNOCK_MS = 1800, ASK_MS = 3500, AT_ONCE = 128;
 
     private Finder() { }
 
@@ -33,6 +35,11 @@ public final class Finder {
     public static List<String> find(SocketFactory sockets, Collection<String> mine) throws InterruptedException {
         Set<String> ips = new LinkedHashSet<>();
         for (String ip : mine) ips.addAll(neighbours(ip));
+        return among(sockets, ips);
+    }
+
+    /** Every party pack ("ip:port") at these addresses. */
+    public static List<String> among(SocketFactory sockets, Collection<String> ips) throws InterruptedException {
         // first the usual port everywhere, then the other ports of whoever is there
         Set<String> there = Collections.synchronizedSet(new LinkedHashSet<>());
         Set<String> found = Collections.synchronizedSet(new LinkedHashSet<>());

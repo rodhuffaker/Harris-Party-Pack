@@ -12,7 +12,7 @@ const server = require('../../../app/lib/server.js');
 
 const APP = 'com.harrispartypack.pad';
 const [apk, shots = 'pad-shots'] = process.argv.slice(2);
-const adb = (...a) => execFileSync('adb', a, { maxBuffer: 1 << 26 });
+const adb = (...a) => execFileSync('adb', a, { maxBuffer: 1 << 26, timeout: 120000 });
 const sh = (...a) => adb('shell', ...a).toString().trim();
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function until(what, fn, ms = 40000) {
