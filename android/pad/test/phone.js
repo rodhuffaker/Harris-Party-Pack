@@ -128,7 +128,11 @@ const step = (s) => console.log('  ok  ' + s);
   step('motion');
   // Android asks the first time: allow it
   await page(`navigator.mediaDevices.getUserMedia({ audio: true }).then((s) => { window.MIC = s.getAudioTracks()[0].label || 'mic'; }, (e) => { window.MIC = 'error ' + e; }), 1`);
-  await until('Android’s microphone question', () => { return tapButton('(?:While using the app|Allow)'); });
+  await until('Android’s microphone question', () => tapButton('(?:While using the app|Allow)')).catch(async (e) => {
+    console.error('MIC', await page('String(window.MIC)').catch((x) => x.message), '| on screen:', [...sh('cat', '/sdcard/ui.xml').matchAll(/ text="([^"]+)"/g)].map((m) => m[1]).join(' / '));
+    console.error(sh('dumpsys activity activities | grep -E "ResumedActivity|topResumed"; logcat -d | grep -iE "GrantPermissions|cr_media|audio_capture|getUserMedia|permission" | tail -15'));
+    throw e;
+  });
   assert.doesNotMatch(await until('the microphone', () => page('window.MIC')), /^error/);
   step('microphone, after Android asks');
   sh('pm', 'grant', APP, 'android.permission.CAMERA');
