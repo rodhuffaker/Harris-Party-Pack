@@ -929,6 +929,6 @@
   let rejoin = false;
   try { rejoin = sessionStorage.getItem('settlers-joined') === '1'; } catch (e) { /* fine */ }
   // a phone that already joined this game (a reload, a dropped connection) goes straight back in
-  if (rejoin && PHONE.name()) join();
+  if ((rejoin || PHONE.app) && PHONE.name()) join();
   else show('join');
 })();

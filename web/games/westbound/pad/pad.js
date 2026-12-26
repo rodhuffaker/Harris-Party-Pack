@@ -762,6 +762,6 @@
   try { rejoin = sessionStorage.getItem('settlers-joined') === '1'; } catch (e) { /* fine */ }
   // a phone that already joined (a reload, a dropped connection, or the lobby switching over from
   // the island: the same key) goes straight back in
-  if (rejoin && PHONE.name()) join();
+  if ((rejoin || PHONE.app) && PHONE.name()) join();
   else show('join');
 })();

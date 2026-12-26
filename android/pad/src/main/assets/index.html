@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Harris Party Pad</title>
+<link rel="stylesheet" href="pack.css">
+<link rel="stylesheet" href="home.css">
+</head>
+<body>
+<main>
+  <h1>Harris<br>Party Pad</h1>
+
+  <form id="who" class="hidden" autocomplete="off">
+    <label for="name">What’s your name?</label>
+    <input id="name" maxlength="16" autocapitalize="words" autocomplete="off" spellcheck="false" enterkeyhint="done">
+    <button class="big">Save</button>
+  </form>
+
+  <div id="main" class="hidden">
+    <p class="you"><span id="me"></span> <button id="rename" class="link">Change name</button></p>
+    <p id="title" class="title" role="status"></p>
+    <p id="text" class="msg"></p>
+    <div id="packs"></div>
+    <button id="join" class="big hidden">Join the game</button>
+    <p id="more" class="hidden"><button id="again" class="link">Look again</button><button id="typing" class="link">Type the address</button></p>
+    <form id="type" class="hidden" autocomplete="off">
+      <label for="address">The address under the QR code</label>
+      <input id="address" inputmode="url" autocapitalize="off" spellcheck="false" placeholder="192.168.1.20:8080" enterkeyhint="go">
+      <button class="big">Connect</button>
+    </form>
+  </div>
+</main>
+<footer id="update" class="hidden"><button class="link">Get the new version of this app</button></footer>
+<script src="home.js"></script>
+</body>
+</html>

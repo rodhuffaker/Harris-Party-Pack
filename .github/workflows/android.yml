@@ -9,6 +9,7 @@ on:
   push:
     paths:
       - 'android/**'
+      - '!android/pad/**' # the phone app: see pad.yml
       - 'web/**'
       - 'test/**'
       - '.github/workflows/android.yml'
@@ -57,7 +58,7 @@ jobs:
 
       - name: Build APK
         working-directory: android
-        run: ./gradlew --no-daemon assembleRelease
+        run: ./gradlew --no-daemon :app:assembleRelease
 
       - name: Rename APK
         run: cp android/app/build/outputs/apk/release/app-release.apk HarrisPartyPack.apk

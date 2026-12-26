@@ -1,0 +1,29 @@
+/* Harris Party Pad: the app's own page. Colors and fonts come from the pack (pack.css). */
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  margin: 0; color: var(--pk-ink); font: 18px/1.5 Rubik, system-ui, sans-serif;
+  background: radial-gradient(120% 80% at 50% 0%, var(--pk-wall-2) 0, var(--pk-wall) 80%) fixed;
+  display: flex; flex-direction: column; align-items: center;
+  padding: max(24px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+  -webkit-tap-highlight-color: transparent; user-select: none;
+}
+main { width: 100%; max-width: 420px; margin: auto 0; }
+h1 { font: 400 44px/.95 Bungee, Rubik, sans-serif; color: var(--pk-lamp); margin: 0 0 36px; text-shadow: 0 3px 0 var(--pk-wood); }
+label { display: block; font-weight: 600; margin-bottom: 8px; }
+input { width: 100%; font: inherit; font-size: 22px; padding: 14px 16px; border-radius: 12px; border: 2px solid #ffffff30; background: #0003; color: inherit; }
+input:focus { outline: none; border-color: var(--pk-lamp); }
+input::placeholder { color: var(--pk-dim); opacity: .7; }
+button { font: inherit; border: 0; cursor: pointer; }
+.big { display: block; margin-top: 16px; width: 100%; background: var(--pk-lamp); color: #2a1a06; font: 400 22px/1.1 Bungee, Rubik, sans-serif; padding: 17px 16px; border-radius: 14px; }
+.big:active { background: #e9b64d; }
+.link { background: none; color: var(--pk-lamp); padding: 10px 0; text-decoration: underline; text-underline-offset: 3px; }
+.you { font-size: 20px; margin: 0 0 28px; padding-bottom: 14px; border-bottom: 2px solid #ffffff14; display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+.you .link { font-size: 16px; flex: none; }
+#me { font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+.title { font-size: 24px; line-height: 1.25; font-weight: 600; margin: 0 0 8px; }
+.msg { color: var(--pk-dim); margin: 0 0 8px; }
+#more { display: flex; gap: 28px; margin: 12px 0; }
+#type { margin-top: 12px; }
+footer { font-size: 16px; }
+.hidden { display: none !important; }

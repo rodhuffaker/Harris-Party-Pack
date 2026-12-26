@@ -4,8 +4,11 @@ __pycache__/
 .DS_Store
 local.properties
 android/.gradle/
+android/.kotlin/
 android/build/
 android/app/build/
+android/pad/build/
 web/build.json
 *.apk
 app/dist/
+android/pad/test/node_modules/
