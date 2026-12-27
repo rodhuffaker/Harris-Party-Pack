@@ -266,5 +266,8 @@ export function createFleet(world, root, island, fx) {
   }
   const find = (seat, hex) => { const b = boats.find((x) => x.seat === seat && x.hex === hex); return b ? b.obj : null; };
   const ofSeat = (seat) => boats.filter((b) => b.seat === seat).map((b) => ({ kind: 'caravel', obj: b.obj }));
-  return { sync, course, fogAhead, frame, find, ofSeat, get boats() { return boats; } };
+  // is anyone still on the way somewhere?
+  const sailing = () => courses.length > 0 || boats.some((b) => b.legs.length > 0);
+
+  return { sync, course, sailing, fogAhead, frame, find, ofSeat, get boats() { return boats; } };
 }

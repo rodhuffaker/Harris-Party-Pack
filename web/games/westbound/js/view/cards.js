@@ -97,5 +97,5 @@ export function createCards(world, size = 40) {
     }
   });
 
-  return { fly };
+  return { fly, get flying() { return flying.length > 0; } };
 }

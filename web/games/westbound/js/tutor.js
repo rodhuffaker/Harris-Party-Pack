@@ -15,7 +15,7 @@
     const v = m.view, pend = m.pending || null, rolling = !!m.rolling;
     const setup = v.phase === 'setup', playing = !setup && v.phase !== 'over';
     // something this player has to settle before anything else
-    const needed = !!(v.owe || pend || (v.mine && ['outlaw', 'steal', 'track', 'discard'].includes(v.phase)));
+    const needed = !rolling && !!(v.owe || pend || (v.mine && ['outlaw', 'steal', 'track', 'discard'].includes(v.phase)));
     const free = playing && v.mine && v.phase === 'main' && !needed && !rolling;
     return {
       v, tv: !!m.tv, pend, rolling, sheet: sheet || 'home', offer: !!offer, needed, setup,

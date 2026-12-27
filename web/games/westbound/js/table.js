@@ -8,6 +8,9 @@
 // Whatever goes on the board is "pending" first: its spots glow, a tap picks one, and only the
 // player whose piece it is can Confirm. On a TV (deps.tv) phones aim it themselves
 // (view/remote.js), and place() puts it down with no tap and no Confirm.
+//
+// deps.busy(): is the screen still acting something out? Phones wait for it (see `held`), and
+// T.reveal(), called often, lets them catch up the moment it is done.
 (function (root) {
   'use strict';
   const req = (name, file) => root[name] || (typeof require === 'function' ? require(file) : null);
@@ -19,6 +22,7 @@
   const CPU_AFTER_ROLL = 3600; // let the dice land and the cards fly first
   const CPU_ANSWER = 2000;     // a computer player "thinks" before answering an offer
   const DICE_HIDE = 2100;      // phones see the roll only once the dice have landed
+  const HOLD_MAX = 60000;      // phones never wait longer than this for the screen, whatever happens to it
   const AWAY_DISCARD = 30000;
   const BUILD_MS = 30000;      // building between turns: this long doing nothing passes it on
   // what a phone may pass straight to the rules
@@ -113,6 +117,7 @@
       // while the dice are still tumbling, phones keep the hand they had
       const base = { t: 'state', you: you(seat), names: names(), tv: onTv(), tutor: tutor() };
       if (T.veil && T.veil.before.has(seat)) { deps.send(pad, Object.assign(base, { view: T.veil.before.get(seat), pending: null, rolling: true })); return; }
+      if (isHeld(seat)) { deps.send(pad, Object.assign(base, { view: held.get(seat).view, pending: null, rolling: true, scene: true })); return; }
       const q = T.pending;
       let p = null;
       if (q && q.seat === seat) {
@@ -133,8 +138,31 @@
     function broadcast() { for (const pad of pads.keys()) sendTo(pad); }
     function changed() { refreshPending(); broadcast(); }
 
+    // While the shared screen acts something out (a scene, the dice, cards or a train on their
+    // way), phones keep what they showed before it, so they never give away how it ends.
+    // deps.busy(): is anything still playing there? seat -> { view, news }
+    const held = new Map();
+    let heldAt = 0;
+    const isHeld = (seat) => held.has(seat);
+    const viewsNow = () => (deps.busy ? T.state.seats.map((_, k) => JSON.stringify(RULES.view(T.state, k))) : null);
+    // only: hold just this seat (the others are in the middle of their own building)
+    function holdPhones(before, only = null) {
+      if (!before || !deps.busy()) return;
+      heldAt = now();
+      before.forEach((v, k) => { if (!held.has(k) && (only === null || only === k)) held.set(k, { view: JSON.parse(v), news: [] }); });
+    }
+    // called often: the moment the screen is done, phones catch up
+    T.reveal = () => {
+      if (!held.size || (deps.busy() && now() - heldAt < HOLD_MAX)) return;
+      const news = [...held].flatMap(([seat, h]) => h.news.map((text) => [seat, text]));
+      held.clear();
+      broadcast();
+      for (const [seat, text] of news) tell(seat, text);
+      deps.emit({ t: 'unveil' });
+    };
+
     // private news for a phone
-    function tell(seat, text) { for (const pad of padsOfSeat(seat)) deps.send(pad, { t: 'news', text }); }
+    function tell(seat, text) { if (isHeld(seat)) held.get(seat).news.push(text); else for (const pad of padsOfSeat(seat)) deps.send(pad, { t: 'news', text }); }
     function news(events) {
       for (const e of events) {
         if (e.t === 'steal') {
@@ -147,11 +175,13 @@
     }
 
     function run(seat, action) {
+      const before = viewsNow();
       const r = RULES.apply(T.state, seat, action);
       if (!r.ok) return r;
       deps.emit({ t: 'rules', events: r.events });
-      news(r.events);
       if (T.state.phase === 'over') deps.emit({ t: 'over', seat: T.state.winner });
+      holdPhones(before);
+      news(r.events);
       changed();
       return r;
     }
@@ -159,12 +189,14 @@
     function roll(seat, power, angle) {
       const before = new Map(T.state.seats.map((_, k) => [k, RULES.view(T.state, k)]));
       const badges = RULES.badges(T.state);
+      const views = viewsNow();
       const r = RULES.apply(T.state, seat, { t: 'roll' });
       if (!r.ok) return r;
       T.veil = { until: now() + DICE_HIDE, before, badges };
       deps.emit({ t: 'throw', seat, edge: entry(seat).edge, power, angle, dice: r.events[0].dice.slice() });
       deps.emit({ t: 'rules', events: r.events });
       if (T.state.phase === 'over') deps.emit({ t: 'over', seat: T.state.winner });
+      holdPhones(views);
       changed();
       return r;
     }
@@ -249,6 +281,7 @@
       for (const k of Object.keys(awaySince)) delete awaySince[k];
       T.seats.started = false;
       T.state = T.pending = T.veil = null;
+      held.clear();
       T.seed = (Math.imul(T.seed, 1664525) + 1013904223) >>> 0;
       turnKey = '';
       deps.emit({ t: 'seats' });
@@ -268,7 +301,7 @@
     // on a TV: who has a piece to put down now, and where it may go
     T.placements = () => {
       const p = T.pending;
-      if (!p || robot(p.seat)) return [];
+      if (!p || robot(p.seat) || isHeld(p.seat)) return [];
       return p.spots.length ? [{ seat: p.seat, kind: p.kind, what: p.what || null, unit: p.unit, shape: SHAPE[p.kind], ids: p.spots, first: p.kind === 'move' ? p.from : null }] : [];
     };
     // put this seat's piece down on a spot, with no Confirm
@@ -318,6 +351,7 @@
       }
       if (m.t === 'start') { if (!T.state && seat === hostSeat()) T.start(); return; }
       if (!T.state || T.state.phase === 'over') return;
+      if (isHeld(seat)) return; // its phone is a step behind: nothing on it counts yet
       switch (m.t) {
         case 'want': {
           if (actor() !== seat || !['main', 'extra'].includes(T.state.phase) || T.veil) return;
@@ -390,7 +424,8 @@
     T.tick = () => {
       const s = T.state, t = now();
       if (T.veil && t >= T.veil.until) { T.veil = null; refreshPending(); broadcast(); deps.emit({ t: 'unveil' }); }
-      if (T.veil || !s || s.phase === 'over') return; // nothing moves on until the dice land
+      T.reveal();
+      if (T.veil || held.size || !s || s.phase === 'over') return; // nothing moves on until the dice land and the scenes are over
 
       // whose turn it is changed: restart the turn timer
       const extra = RULES.building(s), p = T.pending;
@@ -419,7 +454,7 @@
       for (const k of RULES.acting(s)) {
         const act = robot(k) && CPU.next(s, k);
         if (!act) continue;
-        if (act.t === 'roll') { roll(k, 0.4 + ((t / 250) % 5) / 10, 0); cpuAt = t + CPU_AFTER_ROLL; } else { run(k, act); cpuAt = t + CPU_STEP; }
+        if (act.t === 'roll') { roll(k, 0.4 + ((t / 250) % 5) / 10, 0); cpuAt = Math.max(cpuAt, t + CPU_AFTER_ROLL); } else { run(k, act); cpuAt = Math.max(cpuAt, t + CPU_STEP); }
         return;
       }
     };

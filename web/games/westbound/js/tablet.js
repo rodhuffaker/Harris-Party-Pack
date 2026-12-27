@@ -88,6 +88,7 @@ const cine = createCutscenes({
   color: (seat) => (entry(seat) ? entry(seat).color : '#ffcf6b'),
   edge: (seat) => edgeOf(seat),
   turnEdge,
+  won: () => { ending = false; T.reveal(); }, // the title is up: phones may say it too
   sting: () => { if (MUSIC.on) MUSIC.sting('win'); else sfx.play('win'); }, // one jingle, not two
   winLine: () => `All ${T.state.goods} goods delivered`,
 });
@@ -109,7 +110,12 @@ function send(pad, msg) {
   ws.send(out);
 }
 
-const deps = { send, emit, tv: () => tv, tutor: () => tutor, now: () => Date.now(), seed: (Math.random() * 2 ** 32) >>> 0 };
+// Is anything still being acted out? Phones show what came of an action only when this is over
+// (table.js, `held`). A new kind of animation that gives something away belongs in here.
+let tumbling = false; // the dice are in the air
+let ending = false; // someone has won, but the screen hasn't said so yet
+const busy = () => (T.state && T.state.phase === 'over' ? ending : tumbling || cine.playing || cards.flying || onRoad() > 0);
+const deps = { send, emit, busy, tv: () => tv, tutor: () => tutor, now: () => Date.now(), seed: (Math.random() * 2 ** 32) >>> 0 };
 let T = TABLE.create(deps);
 
 function actor() {
@@ -129,10 +135,17 @@ let diceBusy = Promise.resolve();
 let diceAway = 0;
 // seconds until whoever set out last gets there
 const onRoad = () => Math.max(0, labelsAt - performance.now()) / 1000;
+// now, or once the dice have landed. (At once if it can be, so that busy() knows about the scenes
+// it starts before the phones are told anything.)
+function landed(fn) {
+  const safe = () => { try { fn(); } catch (e) { console.error(e); } };
+  if (tumbling) diceBusy.then(safe); else safe();
+}
 function emit(ev) {
   switch (ev.t) {
     case 'start':
       cine.reset();
+      ending = false;
       showMap(T.state.board);
       camera.reset();
       lastActor = null;
@@ -143,9 +156,11 @@ function emit(ev) {
       break;
     case 'throw': {
       sfx.play('dice');
+      tumbling = true;
       clearTimeout(diceAway);
       const v = camera.rig.state;
       diceBusy = dice.roll(Object.assign({}, ev, { edge: tv ? 0 : ev.edge, at: v.focus.slice(), dist: v.dist })).then(() => {
+        tumbling = false;
         sfx.play('land');
         diceAway = setTimeout(() => dice.clear(), 3500); // off the board before they hide a number
       });
@@ -154,11 +169,12 @@ function emit(ev) {
     case 'rules':
       for (const e of ev.events) if (e.t === 'move') setOut(e);
       // what a roll pays out shows once the dice have landed
-      diceBusy.then(() => { for (const e of ev.events) story(e, ev.events); });
+      landed(() => { for (const e of ev.events) story(e, ev.events); });
       break;
     case 'over':
       // the win plays out on the board, then the scores
-      diceBusy.then(() => arrived(() => cine.win(ev.seat, () => { showWin(); MUSIC.play('lobby'); })));
+      ending = true;
+      landed(() => arrived(() => cine.win(ev.seat, () => { ending = false; showWin(); MUSIC.play('lobby'); })));
       break;
     default:
   }
@@ -519,6 +535,7 @@ function drawJoin(url) {
 
 // phones drop a quiet connection after 4.5 s, so say something every second
 setInterval(() => { for (const pad of pads) send(pad, { t: 'hb' }); }, 1000);
+setInterval(() => T.reveal(), 50); // phones catch up as soon as a scene is over
 setInterval(() => T.tick(), 250);
 
 // on a TV the player whose turn it is can skip a cutscene from their phone
