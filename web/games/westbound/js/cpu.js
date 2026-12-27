@@ -172,7 +172,7 @@
     const cards = RULES.view(s, seat).options.cards;
     if (cards.cattleDrive === '') return { t: 'play', card: 'cattleDrive' };
     if (cards.engineer === '' && plan.way && plan.way.left >= 2) return { t: 'play', card: 'engineer' };
-    if (cards.scout === '') return RULES.unitsOf(s, seat, 'settler').length ? { t: 'play', card: 'scout', unit: RULES.unitsOf(s, seat, 'settler')[0].id } : { t: 'play', card: 'scout', gold: true };
+    if (cards.scout === '') return RULES.unitsOf(s, seat, 'settler').length ? { t: 'play', card: 'scout' } : { t: 'play', card: 'scout', gold: true };
     if (cards.rightOfWay === '' && p.ready && plan.way && plan.way.edge === null) return { t: 'play', card: 'rightOfWay' };
     const short = (cost) => RES.flatMap((r) => Array(Math.max(0, (cost[r] || 0) - hand[r])).fill(r));
     const lack = plan.list.map(short).find((x) => x.length) || [];

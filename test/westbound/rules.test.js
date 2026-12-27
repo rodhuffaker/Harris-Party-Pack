@@ -176,7 +176,7 @@ test('Right of Way moves one train 5 corners with no coal and no gold; Scout is 
   const s = main(), me = s.turn, you = (me + 1) % 3, u = RULES.unitsOf(s, me, 'train')[0], v = G.vertices[u.at];
   s.rails = { [v.edges[0]]: you };
   s.seats[me].devs = ['rightOfWay', 'scout', 'cavalry'];
-  ok(s, me, { t: 'play', card: 'rightOfWay', unit: u.id });
+  ok(s, me, { t: 'play', card: 'rightOfWay' });
   const way = RULES.reach(s, me, RULES.unitsOf(s, me, 'train')[0]).get(v.adj[0]);
   assert.deepEqual([way.fuel, way.gold], [0, 0]);
   ok(s, me, { t: 'move', unit: u.id, to: v.adj[0] });
@@ -251,4 +251,26 @@ test('an action nobody should send is refused and changes nothing', () => {
   const s = main(), was = JSON.stringify(s), me = s.turn;
   for (const a of [null, 5, {}, { t: 'toString' }, { t: 'win' }, { t: 'build', piece: 'constructor', at: 0 }, { t: 'move', unit: 'x', to: -1 }, { t: 'skipTurn', seat: me }, { t: 'bankTrade', give: '__proto__', get: 'ore' }, { t: 'offer', give: { wood: -1 }, get: { ore: 1 }, to: [1] }]) assert.ok(!RULES.apply(s, me, a).ok, JSON.stringify(a));
   assert.equal(JSON.stringify(s), was);
+});
+
+test('a free move from a card goes to whichever piece is moved first, and is gone with the turn', () => {
+  const s = main(), me = s.turn, you = (me + 1) % 3, at = RULES.unitsOf(s, me, 'train')[0].at;
+  s.units.push({ id: 900, seat: me, kind: 'settler', at, left: 0 }, { id: 901, seat: me, kind: 'settler', at, left: 0 });
+  s.seats[me].devs = ['scout'];
+  s.phase = 'roll'; // before the dice, too
+  ok(s, me, { t: 'play', card: 'scout' });
+  s.phase = 'main';
+  const v = RULES.view(s, me), see = (id) => v.units.find((x) => x.id === id);
+  assert.deepEqual(v.gift, { card: 'scout', kind: 'settler', steps: 5 });
+  assert.ok(see(900).can && see(901).can);
+  assert.ok(!v.units.find((x) => x.kind === 'train').gift);
+  assert.equal(RULES.view(s, you).gift, null);
+  const second = s.units.find((x) => x.id === 901), to = [...RULES.reach(s, me, second)].find(([c, w]) => w.steps === 5 && RULES.targets(s, me, second).includes(c))[0];
+  ok(s, me, { t: 'move', unit: 901, to });
+  assert.equal(RULES.view(s, me).gift, null);
+  no(s, me, { t: 'move', unit: 900, to: G.vertices[at].adj[0] }, /can't get there/);
+  s.gift = { card: 'scout', kind: 'settler', steps: 5 }; // never used
+  ok(s, me, { t: 'endTurn' });
+  while (s.phase === 'extra') ok(s, s.extra[0], { t: 'passBuild' });
+  assert.equal(s.gift, null);
 });
