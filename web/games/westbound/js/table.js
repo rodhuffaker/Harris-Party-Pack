@@ -179,6 +179,15 @@
       heldAt = now();
       before.forEach((v, k) => { if (!held.has(k) && (only === null || only === k)) held.set(k, { view: JSON.parse(v), news: [] }); });
     }
+    // what a player pays is gone from their hand the moment they confirm; only what comes of it
+    // waits. (Cards the same action won them are left out: they may be the surprise.)
+    function spend(seat, before, events) {
+      if (!before || !isHeld(seat)) return;
+      const was = JSON.parse(before[seat]).hand, is = T.state.seats[seat].hand, shown = held.get(seat).view.hand;
+      // (gold comes and goes in one move: what went is the tolls)
+      const tolls = events.reduce((n, e) => n + (e.t === 'move' ? e.tolls.length : 0), 0);
+      for (const r of Object.keys(shown)) shown[r] -= r === 'gold' ? tolls : Math.max(0, was[r] - is[r]);
+    }
     // called often: the moment the screen is done, phones catch up
     T.reveal = () => {
       if (!held.size || (deps.busy() && now() - heldAt < HOLD_MAX)) return;
@@ -213,6 +222,7 @@
       deps.emit({ t: 'rules', events: r.events });
       if (T.state.phase === 'over') deps.emit({ t: 'over', seat: T.state.winner });
       holdPhones(before);
+      spend(seat, before, r.events);
       news(r.events);
       changed();
       return r;
