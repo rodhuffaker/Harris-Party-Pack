@@ -80,6 +80,7 @@ The game has its own folder and doesn't load the island's rules or board. The tw
 web/games/westbound/
   index.html, css/tablet.css   the shared screen
   js/tablet.js                 connects the referee to the 3D view and the phones
+                              (phones wait until busy() is over: see "Phones wait for the board" in settlers.md)
   js/table.js                  the referee: seats, turns, CPUs, timers, reconnects (no DOM)
   js/rules.js, js/cpu.js       the rules and the computer player (no DOM)
   js/playbook.js               the playbook's pages and the tutorial's steps
