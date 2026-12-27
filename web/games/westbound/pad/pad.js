@@ -175,7 +175,7 @@
     TR.take(v, m.names);
     if (S.sheet === 'trade' && !TR.mode(v)) S.sheet = null;
     const fresh = freeMove(m) && !freeMove(prev);
-    GB.take(v);
+    PICK.take(pickJob(v));
     if (v.phase !== 'steal') S.victim = S.taken = null;
     FLY.counted();
     // looking about ends with the turn, and with each piece put down
@@ -273,7 +273,7 @@
     if (v.phase === 'over') { shown = 'over'; html = `<div class="box win"><h2>${v.winner === v.seat ? 'You win!' : `${esc(nameOf(v.winner))} wins!`}</h2></div>`; }
     // (m.rolling: the main screen is busy, so what this phone last knew can be read but not acted on)
     else if (m().rolling) { /* the tiles */ }
-    else if (v.owe) { shown = 'owe'; box = GB.box('You have more than 7 cards.'); end = `<button class="big" data-do="give"${GB.full() ? '' : ' disabled'}>Give these back</button>`; }
+    else if (PICK.job()) { shown = 'pick'; box = PICK.box(); end = PICK.button(); }
     else if (pend && m().tv) { shown = 'aim'; }
     else if (pend) { shown = 'place'; box = placeBox(v, pend); }
     else if (S.looking) { shown = 'look'; }
@@ -298,7 +298,7 @@
     if (v.options.passBuild && !m().rolling && ['home', 'build', 'cards', 'move', 'rebuild'].includes(shown)) end = '<button class="big" data-do="pass">Done building</button>';
     if (shown !== 'trade') fill(foot, end);
     $('mid').classList.toggle('home', shown === 'home');
-    $('mid').classList.toggle('giving', shown === 'owe');
+    $('mid').classList.toggle('picks', shown === 'pick');
     $('mid').classList.toggle('fit', shown === 'trade'); // trading never scrolls (trade.css)
     if (shown !== middle) { middle = shown; $('mid').scrollTop = 0; }
   }
@@ -326,13 +326,20 @@
   }
   $('hand').addEventListener('click', (e) => {
     const b = e.target.closest('[data-res]');
-    if (b && giving(S.m.view)) GB.tap(S.m.view, b.dataset.res);
+    if (b && picking()) PICK.tap(b.dataset.res);
     else if (b && trading(S.m.view)) TR.tapHand(S.m.view, b.dataset.res);
   });
 
-  // ---- a 7: giveback.js draws the cards going back, and the hand above them loses them -------
-  const GB = GIVEBACK.create({ icon: ICON, name: RES_NAME, toast, buzz, redraw: () => draw(), keeps: { gold: 'Gold does not count. You keep it.' } });
-  const giving = (v) => !!v.owe && !m().rolling;
+  // ---- picking some cards: cardpick.js draws the space they go to, and the hand above loses them ----
+  const PICK = CARDPICK.create({ icon: ICON, name: RES_NAME, toast, buzz, redraw: () => draw() });
+  const picking = () => !m().rolling && !!PICK.job() && PICK.job().hand;
+  // what has to be picked now, or null
+  function pickJob(v) {
+    return v.owe ? {
+      id: 'owe', n: v.owe, from: v.hand, hand: true, ask: 'Give back', why: 'You have more than 7 cards.', button: 'Give these back',
+      keeps: { gold: 'Gold does not count. You keep it.' }, done: (cards) => act({ t: 'discard', cards }),
+    } : null;
+  }
 
   // ---- the playbook and the tutorial: book.js draws them ----------------------------------------
   const BK = BOOK.create({
@@ -431,7 +438,7 @@
     } else if (d.card) openViewer(d.card, !!d.fresh, false, b.querySelector('.dc'));
     else if (d.play) act({ t: 'play', card: d.play });
     else if (d.read) openViewer(d.read, false, false, b.querySelector('.dc'));
-    else if (d.do === 'give') { if (GB.full()) { act({ t: 'discard', cards: GB.cards() }); buzz(20); } }
+    else if (d.do === 'picked') PICK.done();
     else if (d.do) { S.sheet = null; act({ t: d.do === 'pass' ? 'passBuild' : 'endTurn' }); }
   });
 
@@ -585,8 +592,8 @@
   // a stolen card on its way in or out (stolen.js): its pile counts it when it gets there
   const FLY = STOLEN.create({ toast, buzz, icon: ICON, name: RES_NAME, live: () => S.screen === 'game', redraw: () => { if (S.m && S.m.t === 'state') drawHand(S.m.view); } });
   function drawHand(v) {
-    // while trading or giving back, the cards laid down have left the hand, and a tap lays another
-    const h = giving(v) ? { left: GB.left(v.hand), badge: {}, tap: true } : trading(v) ? TR.hand(v) : { left: v.hand, badge: {}, tap: false }, tag = h.tap ? 'button' : 'div';
+    // while trading or picking, the cards laid down have left the hand, and a tap lays another
+    const h = picking() ? { left: PICK.left(v.hand), badge: {}, tap: true } : trading(v) ? TR.hand(v) : { left: v.hand, badge: {}, tap: false }, tag = h.tap ? 'button' : 'div';
     const away = FLY.off(), n = (r) => Math.max(0, h.left[r] + (away[r] || 0));
     const card = (r) => `<${tag} class="card res-${r} ${n(r) ? '' : 'none'}"${h.tap ? ` data-res="${r}"` : ''}><span class="ic">${ICON[r]}</span><b>${n(r)}</b><small>${RES_NAME[r]}</small>${h.badge[r] ? `<span class="rate">${h.badge[r]}</span>` : ''}</${tag}>`;
     fill($('hand'), KINDS.map(card).join(''));

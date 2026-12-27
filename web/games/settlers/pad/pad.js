@@ -25,14 +25,12 @@
   };
   const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const total = (c) => ALL.reduce((n, r) => n + ((c && c[r]) || 0), 0);
-  const zero = () => ({ wood: 0, brick: 0, wool: 0, grain: 0, ore: 0 });
 
   const S = {
     ws: null, lastMsg: 0, rejected: false, joined: false,
     m: null,          // the last lobby or state message
     sheet: null,      // what the middle shows instead of the action tiles: 'build', 'cards', 'trade', 'fish', 'voyage', 'upgrades' or 'knights'
     view: null,       // the development card opened up to read (see openViewer)
-    gold: zero(),     // gold picks (Seafarers)
     victim: null,     // steal: who
     taken: null,      // steal: the card tapped, until the answer comes
     fishUse: null,    // the fish sheet: 'steal', 'bank' or 'deck' while picking who or what
@@ -189,8 +187,7 @@
     TR.take(v, m.names);
     if (S.sheet === 'trade' && !TR.mode(v)) S.sheet = null;
     if (S.sheet === 'fish' && !v.options.trade) S.sheet = null;
-    GB.take(v);
-    if (!v.gold) S.gold = zero();
+    PICK.take(pickJob(v));
     if (v.phase !== 'steal') S.victim = S.taken = null;
     FLY.counted();
     // looking about ends with the turn, and with each piece put down
@@ -298,8 +295,7 @@
     if (v.phase === 'over') { shown = 'over'; html = `<div class="box win"><h2>${v.winner === v.seat ? 'You win!' : `${esc(nameOf(v.winner))} wins!`}</h2></div>`; }
     // (m.rolling: the main screen is busy, so what this phone last knew can be read but not acted on)
     else if (m().rolling) { /* the tiles */ }
-    else if (v.owe) { shown = 'owe'; box = GB.box(v.cities ? '' : 'You have more than 7 cards.'); end = `<button class="big" data-do="give"${GB.full() ? '' : ' disabled'}>Give these back</button>`; }
-    else if (v.gold) { shown = 'gold'; box = goldBox(v); }
+    else if (PICK.job()) { shown = 'pick'; box = PICK.box(); end = PICK.button(); }
     else if (v.cities && v.cities.task) { shown = 'task'; box = CP.taskBox(v); }
     else if (pend && m().tv) { shown = 'aim'; }
     else if (pend) { shown = 'place'; box = placeBox(v, pend); }
@@ -333,7 +329,7 @@
     }
     if (shown !== 'trade') fill(foot, end);
     $('mid').classList.toggle('home', shown === 'home');
-    $('mid').classList.toggle('giving', shown === 'owe');
+    $('mid').classList.toggle('picks', shown === 'pick');
     $('mid').classList.toggle('fit', shown === 'trade'); // trading never scrolls (trade.css)
     if (shown !== middle) { middle = shown; $('mid').scrollTop = 0; }
   }
@@ -362,19 +358,32 @@
   }
   $('hand').addEventListener('click', (e) => {
     const b = e.target.closest('[data-res]');
-    if (b && giving(S.m.view)) GB.tap(S.m.view, b.dataset.res);
+    if (b && picking()) PICK.tap(b.dataset.res);
     else if (b && trading(S.m.view)) TR.tapHand(S.m.view, b.dataset.res);
   });
 
-  // ---- a 7: giveback.js draws the cards going back, and the hand above them loses them -------
-  const GB = GIVEBACK.create({ icon: ICON, name: RES_NAME, toast, buzz, redraw: () => draw() });
-  const giving = (v) => !!v.owe && !m().rolling;
+  // ---- picking some cards: cardpick.js draws the space they go to, and the hand above loses them ----
+  const PICK = CARDPICK.create({ icon: ICON, name: RES_NAME, toast, buzz, redraw: () => draw() });
+  const picking = () => !m().rolling && !!PICK.job() && PICK.job().hand;
+  // what has to be picked now, or null
+  function pickJob(v) {
+    if (v.owe) return { id: 'owe', n: v.owe, from: v.hand, hand: true, ask: 'Give back', why: v.cities ? '' : 'You have more than 7 cards.', button: 'Give these back', done: (cards) => act({ t: 'discard', cards }) };
+    if (v.gold) {
+      // gold pays any cards you like, from what the bank has
+      const aqueduct = v.cities && v.cities.aqueduct;
+      return {
+        id: aqueduct ? 'aqueduct' : 'gold', n: v.gold, from: Object.fromEntries(RES.map((r) => [r, v.bank[r]])), ask: 'Pick', button: 'Take these',
+        why: aqueduct ? 'Your Aqueduct pays any resource you like.' : 'A gold field pays any resource you like.', done: (cards) => act({ t: 'pickGold', cards }),
+      };
+    }
+    return v.cities && v.cities.task ? CP.pickJob(v) : null;
+  }
 
   // ---- Cities & Knights: cities.js draws its screens ----------------------------------------
   const CP = CITIESPAD.create({
     act, send, buzz, esc, who, nameOf, total,
     redraw: () => draw(), nav: (t) => nav(t), art: (id) => BUILDART.html(id, m().you.color, pics),
-    chips: (cost, hand) => costChips(cost, hand), resourceRow: (...a) => resourceRow(...a), steppers: (...a) => steppers(...a), pips: (n) => pips(n),
+    chips: (cost, hand) => costChips(cost, hand), resourceRow: (...a) => resourceRow(...a), pips: (n) => pips(n),
   });
 
   // ---- the playbook and the tutorial: book.js draws them ----------------------------------------
@@ -485,7 +494,7 @@
     } else if (d.card) openViewer(d.card, !!d.fresh, false, b.querySelector('.dc'));
     else if (d.play) act({ t: 'play', card: d.play });
     else if (d.read) openViewer(d.read, false, false, b.querySelector('.dc'));
-    else if (d.do === 'give') { if (GB.full()) { act({ t: 'discard', cards: GB.cards() }); buzz(20); } }
+    else if (d.do === 'picked') PICK.done();
     else if (d.do) { S.sheet = null; act({ t: d.do === 'pass' ? 'passBuild' : 'endTurn' }); }
   });
 
@@ -590,26 +599,6 @@
     return box;
   }
 
-  // Seafarers: gold pays any cards you like, from what the bank has
-  function goldBox(v) {
-    const box = document.createElement('div');
-    box.className = 'box gold';
-    const chosen = total(S.gold);
-    const cards = `${v.gold} card${v.gold === 1 ? '' : 's'}`;
-    box.innerHTML = v.cities && v.cities.aqueduct ? `<h3>Aqueduct: pick ${cards}</h3><p>Take any resource from the bank. (${chosen} of ${v.gold})</p>`
-      : `<h3>Gold! Pick ${cards}</h3><p>A gold field pays any resource you like. (${chosen} of ${v.gold})</p>`;
-    const cap = {};
-    for (const r of RES) cap[r] = Math.min(v.bank[r], S.gold[r] + v.gold - chosen);
-    box.appendChild(steppers(S.gold, cap, () => draw(), true));
-    const b = document.createElement('button');
-    b.className = 'big';
-    b.textContent = 'Take these';
-    b.disabled = chosen !== v.gold;
-    b.addEventListener('click', () => { act({ t: 'pickGold', cards: Object.assign({}, S.gold) }); buzz(20); });
-    box.appendChild(b);
-    return box;
-  }
-
   // the robber: pick who, then pick one of their face-down cards
   function stealBox(v) {
     const box = document.createElement('div');
@@ -654,31 +643,6 @@
     back.addEventListener('click', () => { S.victim = null; draw(); });
     if (v.victims.length > 1) box.appendChild(back);
     return box;
-  }
-
-  // +/- for each resource. into: the counts being picked; max: a cap per resource (or null)
-  function steppers(into, max, changed, quiet) {
-    const wrap = document.createElement('div');
-    wrap.className = 'steps';
-    for (const r of max ? ALL.filter((x) => x in max && (max[x] || into[x] || (!COM.includes(x) && !('paper' in max)))) : RES) {
-      const row = document.createElement('div');
-      row.className = `step res-${r}`;
-      const cap = max ? max[r] : 19;
-      row.innerHTML = `<span class="ic">${ICON[r]}</span><span class="nm">${RES_NAME[r]}${max && !quiet ? ` <small>of ${max[r]}</small>` : ''}</span>`;
-      const minus = document.createElement('button');
-      minus.textContent = '−';
-      minus.disabled = !into[r];
-      minus.addEventListener('click', () => { into[r]--; changed(); });
-      const n = document.createElement('b');
-      n.textContent = into[r] || 0;
-      const plus = document.createElement('button');
-      plus.textContent = '+';
-      plus.disabled = (into[r] || 0) >= cap;
-      plus.addEventListener('click', () => { into[r] = (into[r] || 0) + 1; changed(); });
-      row.append(minus, n, plus);
-      wrap.appendChild(row);
-    }
-    return wrap;
   }
 
   // ---- fish: what they buy --------------------------------------------------------
@@ -751,8 +715,8 @@
   // a stolen card on its way in or out (stolen.js): its pile counts it when it gets there
   const FLY = STOLEN.create({ toast, buzz, icon: ICON, name: RES_NAME, live: () => S.screen === 'game', redraw: () => { if (S.m && S.m.t === 'state') drawHand(S.m.view); } });
   function drawHand(v) {
-    // while trading or giving back, the cards laid down have left the hand, and a tap lays another
-    const h = giving(v) ? { left: GB.left(v.hand), badge: {}, tap: true } : trading(v) ? TR.hand(v) : { left: v.hand, badge: {}, tap: false }, tag = h.tap ? 'button' : 'div';
+    // while trading or picking, the cards laid down have left the hand, and a tap lays another
+    const h = picking() ? { left: PICK.left(v.hand), badge: {}, tap: true } : trading(v) ? TR.hand(v) : { left: v.hand, badge: {}, tap: false }, tag = h.tap ? 'button' : 'div';
     const away = FLY.off(), n = (r) => Math.max(0, h.left[r] + (away[r] || 0));
     const card = (r) => `<${tag} class="card res-${r} ${n(r) ? '' : 'none'}"${h.tap ? ` data-res="${r}"` : ''}><span class="ic">${ICON[r]}</span><b>${n(r)}</b><small>${RES_NAME[r]}</small>${h.badge[r] ? `<span class="rate">${h.badge[r]}</span>` : ''}</${tag}>`;
     // the commodities stand in a smaller row under the resources
