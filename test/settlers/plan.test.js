@@ -255,3 +255,26 @@ test('whatever is laid out is exactly what the rules build one by one', () => {
     }
   }
 });
+
+test('phones held back by a scene show the hand from before the first piece, then all of them', () => {
+  let busy = false, t = 0;
+  const got = [];
+  const T = TABLE.create({ send: (p, m) => { if (p === 1) got.push(m); }, emit: () => {}, now: () => t, seed: 7, first: () => 0, busy: () => busy });
+  T.join({ pad: 1, phone: 'p1', name: 'N1' }); T.addCpu(); T.start();
+  const seat = T.seats.list.find((e) => !e.cpu).seat;
+  for (let i = 0; i < 200 && T.state.phase === 'setup'; i++) {
+    const p = T.pending;
+    if (p.seat === seat) { T.tap('vertex', p.spots[0]); T.tap('edge', T.pending.roadSpots[0]); T.message(1, { t: 'confirm' }); } else { t += 3000; T.tick(); }
+  }
+  T.state.turn = seat; T.state.phase = 'main'; T.state.rolled = true;
+  empty(T.state, seat); give(T.state, seat, { grain: 4, ore: 6 });
+  T.message(1, { t: 'want', piece: 'city' });
+  T.tap('vertex', T.pending.more[0]); T.tap('vertex', T.pending.more[0]);
+  busy = true;
+  T.message(1, { t: 'confirm' });
+  assert.equal(Object.values(T.state.buildings).filter((b) => b.seat === seat && b.kind === 'city').length, 2);
+  assert.equal(got[got.length - 1].view.hand.ore, 6);
+  busy = false;
+  T.reveal();
+  assert.equal(got[got.length - 1].view.hand.ore, 0);
+});

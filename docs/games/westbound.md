@@ -40,6 +40,8 @@ It is modeled on the board game *Settlers of America: Trails to Rails*, with its
 | Scout | 2 | A settler goes up to 5 corners for free, or take 3 gold |
 | Native Support | 2 | Choose the dice result instead of rolling |
 
+Playing a Scout (for the move) or a Right of Way opens the phone's Move screen: the first settler or train its player moves that turn gets the free steps. Played before the roll, the screen opens once the dice are settled.
+
 ### What differs from the board game
 
 The rules and cards follow the [official rulebook](https://www.catan.com/sites/default/files/2021-06/catan_soa_rules_eng_180705_0.pdf) (the cards' words are in its picture on page 2). The map has the original board's layout: its tiles, printed numbers, cities, gold and train tracks were read off the picture of the board on the rulebook's first page, and checked against the back of the box. The art is our own. Five city names in the Rockies and Arizona (Helena, Billings, Pocatello, Casper and Flagstaff) are too small to read for certain in either picture, so those are best readings.
@@ -81,6 +83,7 @@ The game has its own folder and doesn't load the island's rules or board. The tw
 web/games/westbound/
   index.html, css/tablet.css   the shared screen
   js/tablet.js                 connects the referee to the 3D view and the phones
+                              (phones wait until busy() is over: see "Phones wait for the board" in settlers.md)
   js/table.js                  the referee: seats, turns, CPUs, timers, reconnects (no DOM)
   js/rules.js, js/cpu.js       the rules and the computer player (no DOM)
   js/playbook.js               the playbook's pages and the tutorial's steps

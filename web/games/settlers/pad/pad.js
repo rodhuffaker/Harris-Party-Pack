@@ -278,6 +278,8 @@
     if (!rolling) resetDice();
     let shown = '', box = null, html = '', end = '';
     if (v.phase === 'over') { shown = 'over'; html = `<div class="box win"><h2>${v.winner === v.seat ? 'You win!' : `${esc(nameOf(v.winner))} wins!`}</h2></div>`; }
+    // (m.rolling: the main screen is busy, so what this phone last knew can be read but not acted on)
+    else if (m().rolling) { /* the tiles */ }
     else if (v.owe) { shown = 'owe'; box = discardBox(v); }
     else if (v.gold) { shown = 'gold'; box = goldBox(v); }
     else if (v.cities && v.cities.task) { shown = 'task'; box = CP.taskBox(v); }
@@ -300,7 +302,7 @@
       // build has skipped (or finished), the next turn starts without waiting out the clock.
       shown = 'window';
       fill(main, buildScreen(v, true) + (v.cities ? CP.upgrades(v) : ''));
-      end = `<button class="big" data-do="pass">${v.builtInWindow ? 'Done' : 'Skip'}</button>`;
+      if (!m().rolling) end = `<button class="big" data-do="pass">${v.builtInWindow ? 'Done' : 'Skip'}</button>`;
     } else if (S.sheet === 'build') { shown = 'build'; fill(main, buildScreen(v)); }
     else if (S.sheet === 'cards') { shown = 'cards'; fill(main, v.cities ? CP.cardsScreen(v) : cardsScreen(v)); }
     else if (S.sheet === 'voyage' && v.explorers) { shown = 'voyage'; fill(main, VP.screen(v)); }
@@ -309,7 +311,7 @@
     else {
       shown = 'home';
       fill(main, homeScreen(v));
-      if (v.options.endTurn) end = '<button class="big" data-do="end">End turn</button>';
+      if (v.options.endTurn && !m().rolling) end = '<button class="big" data-do="end">End turn</button>';
     }
     if (shown !== 'trade') fill(foot, end);
     $('mid').classList.toggle('home', shown === 'home');
@@ -366,7 +368,7 @@
   // ---- the action tiles --------------------------------------------------------------
   const busy = (v) => !!m().pending || !!m().rolling || !!v.owe || v.phase !== 'main' || !v.mine;
   // why nothing can be done with a tile right now
-  const notNow = (v) => (m().rolling ? 'The dice are still rolling.' : !v.mine ? 'It’s not your turn.' : v.phase === 'roll' ? 'Roll the dice first.' : 'Finish what you are doing first.');
+  const notNow = (v) => (m().scene ? 'One moment.' : m().rolling ? 'The dice are still rolling.' : !v.mine ? 'It’s not your turn.' : v.phase === 'roll' ? 'Roll the dice first.' : 'Finish what you are doing first.');
   const canTrade = (v) => !m().pending && !m().rolling && !v.owe && !!TR.mode(v);
   function homeScreen(v) {
     const cards = v.cities ? v.cities.prog.length + v.cities.open.length : v.devs.length + v.newDevs.length;
@@ -390,7 +392,7 @@
   const points = (n) => `${n} point${n === 1 ? '' : 's'}`;
   function buildItems(v, between) {
     const o = v.options, x = v.expansions, w = o.buildWhy || {};
-    const piece = (id, label, worth) => ({ id, label, cost: COST[id], worth: points(worth), left: `${v.pieces[id]} left`, on: o.buildable[id] && (v.phase === 'main' || v.phase === 'special'), why: w[id] });
+    const piece = (id, label, worth) => ({ id, label, cost: COST[id], worth: points(worth), left: `${v.pieces[id]} left`, on: o.buildable[id] && !m().rolling && (v.phase === 'main' || v.phase === 'special'), why: m().rolling ? notNow(v) : w[id] });
     const devWhy = !v.mine ? 'It’s not your turn.' : v.phase !== 'main' && v.phase !== 'special' ? notNow(v) : !v.devLeft ? 'No development cards are left.' : 'You need 1 wool, 1 grain, 1 ore.';
     return [
       !between && piece('road', 'Road', 0),
@@ -403,7 +405,7 @@
       !between && x.explorers && Object.assign(piece('crew', 'Crew', 0), { worth: 'Goes aboard' }),
       !between && x.rivers && piece('bridge', 'Bridge', 0),
       x.cities && !between && { id: 'wall', label: 'City wall', cost: CITY_COST.wall, worth: 'Hold 2 more', left: `${v.pieces.wall} left`, on: !v.cities.why.wall, why: v.cities.why.wall },
-      !x.cities && !x.explorers && { id: 'dev', label: 'Dev Card', cost: COST.dev, worth: '0 or 1 point', left: `${v.devLeft} left`, on: o.buyDev, why: devWhy },
+      !x.cities && !x.explorers && { id: 'dev', label: 'Dev Card', cost: COST.dev, worth: '0 or 1 point', left: `${v.devLeft} left`, on: o.buyDev && !m().rolling, why: devWhy },
       !between && v.seafarers && { id: 'moveShip', label: 'Move ship', cost: null, worth: 'Once a turn', left: '', on: o.moveShip && !busy(v), why: o.moveWhy },
       !between && x.raids && { id: 'fight', label: 'Fight raiders', cost: FIGHT, worth: `${RAID.trophies} for 1 point`, left: `${v.trophies} won`, on: o.fight && !busy(v), why: o.fightWhy },
     ].filter(Boolean);
@@ -428,6 +430,7 @@
     const b = e.target.closest('[data-look], [data-open], [data-build], [data-card], [data-do], [data-play], [data-read], [data-improve], [data-man], [data-sea]');
     if (!b) return;
     const v = S.m.view, d = b.dataset;
+    if (m().rolling && (d.build || d.improve || d.sea || d.man || d.play || d.do)) { toast(notNow(v)); return; }
     if (d.look) { S.looking = true; draw(); return; }
     if (d.open) {
       if (d.open === 'trade') { if (canTrade(v)) { S.sheet = 'trade'; draw(); } else toast(busy(v) ? notNow(v) : 'You have no cards to trade.'); return; }
@@ -788,6 +791,7 @@
   // why the card in the middle can't be played right now
   function whyNot(v, card, fresh) {
     if (card === 'victoryPoint' || (v.cities && v.cities.open.includes(card))) return 'This card is counted automatically. It is never played.';
+    if (m().rolling) return notNow(v);
     if (v.cities) return v.cities.cardWhy[card];
     if (fresh) return 'Purchased this turn. This card may be played from your next turn.';
     if (!v.mine || v.phase === 'special') return 'This card may only be played during your turn.';
@@ -798,7 +802,7 @@
 
   function drawViewerFoot(v) {
     const { card, fresh, pick } = S.view;
-    const can = v.cities ? v.cities.prog.includes(card) && !v.cities.cardWhy[card] && !m().rolling : !fresh && v.options.playable.includes(card);
+    const can = !m().rolling && (v.cities ? v.cities.prog.includes(card) && !v.cities.cardWhy[card] : !fresh && v.options.playable.includes(card));
     if (!can) S.view.pick = null;
     const key = JSON.stringify([card, fresh, can, S.view.pick, v.bank, v.cities && v.cities.aim[card], v.cities && v.hand, can ? '' : whyNot(v, card, fresh)]);
     if (key === footKey) return;

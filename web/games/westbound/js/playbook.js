@@ -276,6 +276,7 @@
           ${piece(c, 'dev', 'Development card', COST.dev, `${deckSize} in the deck`)}
           <ul><li>You may play <b>1 card on each of your turns</b>, before or after the roll.</li>
           <li>You can’t play a card on the turn you bought it.</li>
+          <li><b>Scout</b> and <b>Right of Way</b> open the Move screen, where you pick the settler or train that goes for free. Played before the roll, they open it after the dice.</li>
           <li>Used cards are shuffled into a new deck when it runs out.</li></ul>
           <p>Your cards are secret. Open <b>Cards</b> and tap one to read or play it.</p>` },
         { id: 'dev-list', title: 'Every card', html: (c) => c.devCards() },
