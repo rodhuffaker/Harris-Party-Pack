@@ -123,6 +123,9 @@ test('fish: what they buy, and what is refused', () => {
   refuse(s, 0, { t: 'fish', use: 'steal', victim: 0 });
   refuse(s, 0, { t: 'fish', use: 'steal', victim: 9 });
   ok(s, 0, { t: 'fish', use: 'steal', victim: 1 });
+  assert.deepEqual([s.phase, s.rows], ['steal', { 1: ['ore'] }]); // now one of their face-down cards
+  ok(s, 0, { t: 'steal', victim: 1, pick: 0 });
+  assert.equal(s.phase, 'main');
   assert.deepEqual([me().hand.ore, s.seats[1].hand.ore, me().fish], [1, 0, 16]);
   refuse(s, 0, { t: 'fish', use: 'bank', res: 'gold' });
   assert.equal(me().fish, 16);

@@ -67,6 +67,10 @@ test('a scene: hands stay as they were, taps do nothing, news and the computers 
   g.T.reveal();
   assert.equal(g.last(me).view.hand.wood, 1);
   assert.match(g.last(me, 'news').text, /You stole 1 wood/);
+  assert.deepEqual([g.last(me, 'news').steal, g.last(you, 'news').steal], [{ res: 'wood', got: true }, { res: 'wood', got: false }]);
+  // (the phones move the card before they get the new hand)
+  const mine = g.sent.filter(([p]) => p === g.pad(me)).map(([, m]) => m.t);
+  assert.deepEqual(mine.slice(-2), ['news', 'state']);
   assert.match(g.last(you, 'news').text, /stole 1 wood from you/);
   g.T.message(g.pad(me), { t: 'act', a: { t: 'endTurn' } });
   assert.equal(s.turn, you);

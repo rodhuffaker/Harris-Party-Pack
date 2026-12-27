@@ -261,15 +261,19 @@
     // called often: the moment the screen is done, phones catch up
     T.reveal = () => {
       if (!held.size || (deps.busy() && now() - heldAt < HOLD_MAX)) return;
-      const news = [...held].flatMap(([seat, h]) => h.news.map((text) => [seat, text]));
+      const news = [...held].flatMap(([seat, h]) => h.news.map((n) => [seat, n.text, n.steal]));
       held.clear();
+      for (const n of news) tell(...n);
       broadcast();
-      for (const [seat, text] of news) tell(seat, text);
       deps.emit({ t: 'unveil' });
     };
 
-    // private news for a phone: what a steal took
-    function tell(seat, text) { if (isHeld(seat)) held.get(seat).news.push(text); else for (const pad of padsOfSeat(seat)) deps.send(pad, { t: 'news', text }); }
+    // private news for a phone. steal: { res, got } moves that card on it (pad/stolen.js), so it
+    // has to come before the hand that no longer has the card, or has it
+    function tell(seat, text, steal) {
+      if (isHeld(seat)) held.get(seat).news.push({ text, steal });
+      else for (const pad of padsOfSeat(seat)) deps.send(pad, { t: 'news', text, steal });
+    }
     const RES_NAME = { wood: 'wood', brick: 'brick', wool: 'wool', grain: 'grain', ore: 'ore', paper: 'paper', cloth: 'cloth', coin: 'coin' };
     function news(events) {
       for (const e of events) {
@@ -278,8 +282,8 @@
         if (e.t === 'spied') tell(e.from, `${name(e.to)} took one of your progress cards.`);
         if (e.t !== 'steal' || !e.res) continue;
         const thief = entry(e.to), victim = entry(e.from);
-        tell(e.to, `You stole 1 ${RES_NAME[e.res]} from ${victim ? victim.name : 'them'}.`);
-        tell(e.from, `${thief ? thief.name : 'Someone'} stole 1 ${RES_NAME[e.res]} from you.`);
+        tell(e.to, `You stole 1 ${RES_NAME[e.res]} from ${victim ? victim.name : 'them'}.`, { res: e.res, got: true });
+        tell(e.from, `${thief ? thief.name : 'Someone'} stole 1 ${RES_NAME[e.res]} from you.`, { res: e.res, got: false });
       }
     }
 
