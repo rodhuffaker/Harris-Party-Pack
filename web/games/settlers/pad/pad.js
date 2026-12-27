@@ -334,6 +334,7 @@
     if (shown !== 'trade') fill(foot, end);
     $('mid').classList.toggle('home', shown === 'home');
     $('mid').classList.toggle('giving', shown === 'owe');
+    $('mid').classList.toggle('fit', shown === 'trade'); // trading never scrolls (trade.css)
     if (shown !== middle) { middle = shown; $('mid').scrollTop = 0; }
   }
 
@@ -347,8 +348,9 @@
   }
   let tradeKey = null;
   function drawTrade(v) {
-    const { box, foot } = TR.draw(v);
+    const { box, foot, goods } = TR.draw(v);
     box.insertAdjacentHTML('afterbegin', nav(esc(TR.title(v))));
+    if (goods) box.firstChild.append(goods); // coins and fish sit beside the name
     // left alone while nothing changed, so a tap is never lost to a redraw
     const key = JSON.stringify([box.outerHTML, foot.outerHTML, v.hand, v.bank, v.options, v.offers]).replace(/ new\b/g, '');
     if (key === tradeKey) return;

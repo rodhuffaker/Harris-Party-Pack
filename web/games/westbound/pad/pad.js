@@ -299,6 +299,7 @@
     if (shown !== 'trade') fill(foot, end);
     $('mid').classList.toggle('home', shown === 'home');
     $('mid').classList.toggle('giving', shown === 'owe');
+    $('mid').classList.toggle('fit', shown === 'trade'); // trading never scrolls (trade.css)
     if (shown !== middle) { middle = shown; $('mid').scrollTop = 0; }
   }
 
