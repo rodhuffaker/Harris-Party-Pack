@@ -154,20 +154,24 @@
     // called often: the moment the screen is done, phones catch up
     T.reveal = () => {
       if (!held.size || (deps.busy() && now() - heldAt < HOLD_MAX)) return;
-      const news = [...held].flatMap(([seat, h]) => h.news.map((text) => [seat, text]));
+      const news = [...held].flatMap(([seat, h]) => h.news.map((n) => [seat, n.text, n.steal]));
       held.clear();
+      for (const n of news) tell(...n);
       broadcast();
-      for (const [seat, text] of news) tell(seat, text);
       deps.emit({ t: 'unveil' });
     };
 
-    // private news for a phone
-    function tell(seat, text) { if (isHeld(seat)) held.get(seat).news.push(text); else for (const pad of padsOfSeat(seat)) deps.send(pad, { t: 'news', text }); }
+    // private news for a phone. steal: { res, got } moves that card on it (pad/stolen.js), so it
+    // has to come before the hand that no longer has the card, or has it
+    function tell(seat, text, steal) {
+      if (isHeld(seat)) held.get(seat).news.push({ text, steal });
+      else for (const pad of padsOfSeat(seat)) deps.send(pad, { t: 'news', text, steal });
+    }
     function news(events) {
       for (const e of events) {
         if (e.t === 'steal') {
-          tell(e.to, `You stole 1 ${RULES.NAME[e.res]} from ${nameOf(e.from)}.`);
-          tell(e.from, `${nameOf(e.to)} stole 1 ${RULES.NAME[e.res]} from you.`);
+          tell(e.to, `You stole 1 ${RULES.NAME[e.res]} from ${nameOf(e.from)}.`, { res: e.res, got: true });
+          tell(e.from, `${nameOf(e.to)} stole 1 ${RULES.NAME[e.res]} from you.`, { res: e.res, got: false });
         } else if (e.t === 'move') for (const k of e.tolls) tell(k, `${nameOf(e.seat)} paid you 1 gold to use your rails.`);
         else if (e.t === 'link') for (const [k, n] of Object.entries(e.gains)) tell(Number(k), `Your rails joined two cities: ${n} gold.`);
         else if (e.t === 'found' && e.gold) tell(e.seat, `You found ${e.gold} gold there.`);

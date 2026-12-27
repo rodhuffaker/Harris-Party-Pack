@@ -392,18 +392,27 @@
     s.board.outlaw = a.hex;
     const near = [...new Set(G.hexes[a.hex].vertices.map((v) => s.cities[v]).filter((c) => c && c.seat !== seat && live(s, c.seat)).map((c) => c.seat))];
     for (const k of near) s.robbed[k] = (s.robbed[k] || 0) + 1;
-    s.victims = near.filter((k) => count(s.seats[k].hand) > 0).sort((x, y) => x - y);
+    layOut(s, near.filter((k) => count(s.seats[k].hand) > 0).sort((x, y) => x - y));
     s.phase = s.victims.length ? 'steal' : s.after;
     return [{ t: 'outlaw', hex: a.hex }].concat(standing(s));
   };
+  // each victim's cards are shuffled and laid face down before the thief picks, so every card on
+  // the thief's phone already is one of theirs (the phone is only told how many there are)
+  const shuffled = (s, k) => rshuffle(s, RES.flatMap((r) => Array(s.seats[k].hand[r]).fill(r)));
+  function layOut(s, victims) {
+    s.victims = victims;
+    s.rows = Object.fromEntries(victims.map((k) => [k, shuffled(s, k)]));
+  }
   H.steal = (s, seat, a) => {
     if (s.phase !== 'steal') return 'Not time to steal';
     if (seat !== s.turn) return 'Not your turn';
     if (!s.victims.includes(a.victim)) return "You can't steal from them";
-    const from = s.seats[a.victim].hand, all = RES.flatMap((r) => Array(from[r]).fill(r)), res = all[rint(s, all.length)];
-    from[res]--;
+    // (a game saved before there were rows has none)
+    const row = (s.rows && s.rows[a.victim]) || shuffled(s, a.victim), pick = Number.isInteger(a.pick) ? a.pick : 0;
+    const res = row[((pick % row.length) + row.length) % row.length];
+    s.seats[a.victim].hand[res]--;
     s.seats[seat].hand[res]++;
-    s.victims = [];
+    layOut(s, []);
     s.phase = s.after;
     return [{ t: 'steal', from: a.victim, to: seat, res }].concat(standing(s));
   };

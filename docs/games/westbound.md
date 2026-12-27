@@ -26,7 +26,7 @@ It is modeled on the board game *Settlers of America: Trails to Rails*, with its
 - **Rails** continue your own track or start at one of your cities, one to a side. A rail laid on a side marked with a train track brings the next one beside it for free. When rails first connect two cities, their owners earn 1 gold for each rail on the way.
 - **Trains** start at one of your cities, beside a rail of yours. With both of yours out, pay again to move one to another city. They go up to 3 corners on 1 coal, on anyone's rails. Each train pays 1 gold a turn to every other player whose rails it uses.
 - **Deliveries** happen by themselves: a train that reaches another player's city (or nobody's) leaves a good there if it has one. A city takes one good.
-- **A 7** pays nobody. Anyone with more than 7 cards gives back half (gold doesn't count), and the roller moves the outlaw to another tile with a number and takes a card.
+- **A 7** pays nobody. Anyone with more than 7 cards gives back half (gold doesn't count), and the roller moves the outlaw to another tile with a number and takes a card. As in Settlers, the face-down cards are laid out before the tap, and the stolen card flies between the phones (Settlers' `pad/stolen.js`).
 - **The bank** takes 3 of a kind for 1 card or 1 gold, or 2 gold for 1 card twice a turn. It has 19 cards of each resource.
 - **24 Development cards.** One a turn, before or after the roll, not on the turn it was bought. Used cards are shuffled into a new deck when it runs out.
 
@@ -99,7 +99,7 @@ web/games/westbound/
   js/view/overlay.js           name tags, banners and offers over the map
   js/rig.js, js/view/camera.js, remote.js, js/aim.js   the views, and steering from a phone on a TV
   sounds/                      see CREDITS.md there
-  pad/                         the phone page; book.js there draws the ? button, the playbook and the tutorial box, with Settlers' pad/book.css
+  pad/                         the phone page; book.js there draws the ? button, the playbook and the tutorial box, with Settlers' pad/book.css; a stolen card is Settlers' pad/stolen.js
 ```
 
 - The cities are in `tools/westbound/cities.js`; the tiles, numbers and train tracks are at the top of `tools/westbound/map.js`, which also bends public-domain coasts and state lines (Natural Earth and Census) to fit under them. Its first lines say how to run it. The suggested start is `FIRST` in `js/board.js`.

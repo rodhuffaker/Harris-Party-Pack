@@ -22,6 +22,7 @@
     view: null,       // the Development card opened up to read (see openViewer)
     discard: zero(),
     victim: null,     // steal: who
+    taken: null,      // steal: the card tapped, until the answer comes
     looking: false,   // on a TV: the touchpad moves the view, not the piece
     later: null,      // an offer put aside with Back, to look at something else first: its id
   };
@@ -77,13 +78,13 @@
       if (S.ws) S.ws.close();
       return;
     }
-    if (m.t === 'oops') { toast(m.why); if (thrown) resetDice(); return; }
+    if (m.t === 'oops') { S.taken = null; toast(m.why); if (thrown) resetDice(); return; }
     if (m.t === 'ask') { showAsk(m.choices || []); return; }
     if (m.t === 'watch') { show('watch'); return; }
     if (m.t === 'lobby') { S.m = m; S.sheet = null; closeViewer(); drawLobby(); return; }
     if (m.t === 'snap') { buzz(8); return; }
     if (m.t === 'cine') { $('skip').classList.toggle('hidden', !m.on); return; }
-    if (m.t === 'news') { toast(m.text); buzz(25); return; }
+    if (m.t === 'news') { if (m.steal) FLY.add(m.steal, m.text, S.taken); else { toast(m.text); buzz(25); } return; }
     if (m.t === 'state') { take(m); }
   }
 
@@ -177,7 +178,8 @@
     if (S.sheet === 'trade' && !TR.mode(v)) S.sheet = null;
     const fresh = freeMove(m) && !freeMove(prev);
     if (!v.owe) S.discard = zero();
-    if (v.phase !== 'steal') S.victim = null;
+    if (v.phase !== 'steal') S.victim = S.taken = null;
+    FLY.counted();
     // looking about ends with the turn, and with each piece put down
     if (!canLook(v) || (prev && JSON.stringify(prev.pending) !== JSON.stringify(m.pending))) S.looking = false;
     if (prev && prev.view.mine !== v.mine && v.mine) { buzz([30, 60, 30]); S.sheet = v.options.passBuild ? 'build' : null; }
@@ -505,6 +507,7 @@
   function stealBox(v) {
     const box = document.createElement('div');
     box.className = 'box';
+    if (v.victims.length === 1) S.victim = v.victims[0].seat; // nobody else to pick
     if (S.victim === null || !v.victims.some((x) => x.seat === S.victim)) {
       box.innerHTML = '<h3>Take a card from…</h3>';
       const row = document.createElement('div');
@@ -527,7 +530,14 @@
       const c = document.createElement('button');
       c.className = 'back';
       c.setAttribute('aria-label', `Card ${i + 1}`);
-      c.addEventListener('click', () => { act({ t: 'steal', victim: x.seat, pick: i }); buzz(20); });
+      c.addEventListener('click', () => {
+        if (S.taken !== null) return; // one is on its way
+        S.taken = i;
+        c.classList.add('taken');
+        act({ t: 'steal', victim: x.seat, pick: i });
+        buzz(20);
+        setTimeout(() => { if (S.taken === i) { S.taken = null; c.classList.remove('taken'); } }, 3000); // lost on the way: pick again
+      });
       fan.appendChild(c);
     }
     box.appendChild(fan);
@@ -579,10 +589,13 @@
   }
 
   // ---- the hand ---------------------------------------------------------------------
+  // a stolen card on its way in or out (stolen.js): its pile counts it when it gets there
+  const FLY = STOLEN.create({ toast, buzz, icon: ICON, name: RES_NAME, live: () => S.screen === 'game', redraw: () => { if (S.m && S.m.t === 'state') drawHand(S.m.view); } });
   function drawHand(v) {
     // while trading, the cards laid on the table have left the hand, and a tap lays another
     const h = trading(v) ? TR.hand(v) : { left: v.hand, badge: {}, tap: false }, tag = h.tap ? 'button' : 'div';
-    const card = (r) => `<${tag} class="card res-${r} ${h.left[r] ? '' : 'none'}"${h.tap ? ` data-res="${r}"` : ''}><span class="ic">${ICON[r]}</span><b>${h.left[r]}</b><small>${RES_NAME[r]}</small>${h.badge[r] ? `<span class="rate">${h.badge[r]}</span>` : ''}</${tag}>`;
+    const away = FLY.off(), n = (r) => Math.max(0, h.left[r] + (away[r] || 0));
+    const card = (r) => `<${tag} class="card res-${r} ${n(r) ? '' : 'none'}"${h.tap ? ` data-res="${r}"` : ''}><span class="ic">${ICON[r]}</span><b>${n(r)}</b><small>${RES_NAME[r]}</small>${h.badge[r] ? `<span class="rate">${h.badge[r]}</span>` : ''}</${tag}>`;
     fill($('hand'), KINDS.map(card).join(''));
     fill($('goods'), `<span class="good">📦 ${v.delivered} of ${v.goods} delivered</span><span class="good">🚂 ${v.ready} ready to deliver</span>`);
   }

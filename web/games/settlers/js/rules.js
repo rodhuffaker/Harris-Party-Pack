@@ -174,6 +174,7 @@
       dice: null,
       owed: {},
       victims: [],
+      rows: {},     // while someone picks: victim -> their cards in the order they lie face down (never shown)
       robbed: {},   // seat -> times the robber has stolen from or sat on them (CPUs spread it around)
       afterRobber: 'main',
       afterDiscard: 'robber',
@@ -562,6 +563,7 @@
       s.bishop = false;
       for (const k of s.victims.splice(0)) out.push(snatch(s, k, seat, rint(s, count(s.seats[k].hand))));
     }
+    layOut(s, s.victims);
     s.phase = s.victims.length ? 'steal' : s.afterRobber;
     return out;
   };
@@ -571,13 +573,21 @@
     if (!isTurn(s, seat)) return 'Not your turn';
     if (!s.victims.includes(a.victim)) return "You can't steal from them";
     const ev = snatch(s, a.victim, seat, Number.isInteger(a.pick) ? a.pick : 0);
-    s.victims = [];
+    layOut(s, []);
     s.phase = s.afterRobber;
     return [ev];
   };
-  // the victim's cards, face down in a shuffled row; the thief picks one
+  // each victim's cards are shuffled and laid face down before the thief picks, so every card on
+  // the thief's phone already is one of theirs (the phone is only told how many there are)
+  const shuffled = (s, k) => rshuffle(s, KINDS.flatMap((r) => Array(s.seats[k].hand[r] || 0).fill(r)));
+  function layOut(s, victims) {
+    s.victims = victims;
+    s.rows = Object.fromEntries(victims.map((k) => [k, shuffled(s, k)]));
+  }
+  // the thief takes the card at `pick`
   function snatch(s, victim, seat, pick) {
-    const row = rshuffle(s, KINDS.flatMap((r) => Array(s.seats[victim].hand[r] || 0).fill(r)));
+    // (nothing was laid out: the Bishop takes his at once, and so does a game saved before there were rows)
+    const row = (s.rows && s.rows[victim]) || shuffled(s, victim);
     const res = row[((pick % row.length) + row.length) % row.length];
     s.seats[victim].hand[res]--;
     s.seats[seat].hand[res]++;
@@ -773,11 +783,10 @@
     if (a.use === 'robber') { s.board.robber = robberHome(s); ev.hex = s.board.robber; if (on(s, 'explorers')) for (const k of Object.keys(s.pirates)) if (+k !== seat) delete s.pirates[k]; }
     else if (a.use === 'steal') {
       if (!live(s, a.victim) || a.victim === seat || !count(s.seats[a.victim].hand)) return 'Pick someone with cards';
-      const hand = s.seats[a.victim].hand;
-      const row = KINDS.flatMap((r) => Array(hand[r] || 0).fill(r));
-      const res = row[rint(s, row.length)];
-      hand[res]--; p.hand[res]++;
-      out.push({ t: 'steal', from: a.victim, to: seat, res });
+      // they pick one of the face-down cards, as with the robber
+      layOut(s, [a.victim]);
+      s.afterRobber = 'main';
+      s.phase = 'steal';
     } else if (a.use === 'bank') {
       if (!RES.includes(a.res)) return 'Pick a resource';
       if (s.bank[a.res] < 1) return `The bank is out of ${a.res}`;
