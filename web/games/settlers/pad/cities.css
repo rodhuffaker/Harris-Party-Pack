@@ -80,7 +80,10 @@
 .die-pick i { border-radius: 50%; margin: 1.5px; }
 .die-pick i.on { background: #2a2420; }
 .dice-row.red .die-pick, .die.red { background: #cf3b32; box-shadow: inset 0 -5px 0 #972722, 0 6px 12px #0005; }
-.dice-row.red .die-pick i.on, .die.red i.on { background: #ffe7a3; }
+.mini.red { background: #cf3b32; box-shadow: inset 0 -2px 0 #972722, 0 2px 5px #0006; }
+.mini.event { padding: 0; }
+.mini.event svg { grid-area: 1 / 1 / -1 / -1; width: 100%; height: 100%; display: block; }
+.dice-row.red .die-pick i.on, .die.red i.on, .mini.red i.on { background: #ffe7a3; }
 .die-pick.on { opacity: 1; outline: 3px solid var(--lamp); outline-offset: 2px; }
 .die.event { background: #f4ecd8; display: grid; place-items: center; grid-template-columns: 1fr; font-size: 38px; }
 

@@ -212,6 +212,22 @@
     return seat === v.seat ? 'Your turn' : `${nameOf(seat)}’s turn`;
   }
 
+  // the last roll, by the ? until the next one lands
+  let rolled = '';
+  function drawRoll(v) {
+    const box = $('last-roll'), r = v.lastRoll;
+    box.classList.toggle('hidden', !r);
+    const key = r ? JSON.stringify(r) : '';
+    if (key === rolled) return;
+    rolled = key;
+    if (!r) return;
+    box.innerHTML = r.dice.map((n) => `<span class="mini">${pips(n)}</span>`).join('');
+    box.setAttribute('aria-label', `Last roll: ${r.dice.join(' and ')}`);
+    box.classList.remove('new');
+    void box.offsetWidth; // so that the little hop starts over
+    box.classList.add('new');
+  }
+
   function draw() {
     const m = S.m, v = m.view;
     show('game');
@@ -220,6 +236,7 @@
     $('me-name').textContent = m.you.name;
     $('me-dot').style.background = m.you.color;
     $('status').textContent = status(v);
+    drawRoll(v);
     document.body.classList.toggle('my-turn', v.mine && v.phase !== 'over');
     drawHand(v);
     drawMiddle(v);

@@ -703,3 +703,27 @@ test('5-6 players: when everyone in the window skips, the next turn starts at on
   assert.equal(r.T.state.phase, 'roll'); // no waiting out the clock
   assert.equal(r.T.state.turn, 1);
 });
+
+test('phones keep the last roll in their corner, and get a new one only once the dice land', () => {
+  const r = started();
+  while (r.T.state.phase === 'setup') setupStep(r);
+  const corner = () => [1, 2, 3].map((pad) => r.last(pad, 'state').view.lastRoll);
+  assert.deepEqual(corner(), [null, null, null]);
+  const roll = (sum) => {
+    rigDice(r.T.state, sum);
+    r.T.message(padOf(r, r.T.state.turn), { t: 'throw', power: 0.5, angle: 0 });
+    return { dice: r.T.state.dice.slice(), event: null, turn: r.T.state.turnNo };
+  };
+  const first = roll(5);
+  assert.deepEqual(corner(), [null, null, null]);
+  r.run(3000);
+  assert.deepEqual(corner(), [first, first, first]);
+  // it stays when the turn passes, and while the next dice are in the air
+  r.T.message(padOf(r, r.T.state.turn), { t: 'act', a: { t: 'endTurn' } });
+  assert.equal(r.T.state.phase, 'roll');
+  assert.deepEqual(corner(), [first, first, first]);
+  const second = roll(9);
+  assert.deepEqual(corner(), [first, first, first]);
+  r.run(3000);
+  assert.deepEqual(corner(), [second, second, second]);
+});
