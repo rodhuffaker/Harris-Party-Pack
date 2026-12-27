@@ -272,7 +272,6 @@
       };
       if (v.expansions.rivers || v.expansions.explorers) good('coins', `Pay ${COINS} 🪙`, v.options.coinTrades > 0);
       if (v.expansions.fishermen) good('fish', `Pay ${FISH} 🐟`, v.options.fish.includes('bank'));
-      if (goods.children.length) box.appendChild(goods);
       box.appendChild(tableBox(t.give, t.get, false, t.pay));
       box.append(label('Cards you want'), wants(v, t.bank ? v.bank : null), label('Trade with'));
       const seats = others(v), row = el('div', 'tt-with');
@@ -295,6 +294,7 @@
       foot.appendChild(t.bank
         ? button('big', 'Trade with the bank', () => { io.act(d); io.buzz(20); t.give = zero(); t.get = zero(); t.pay = null; io.redraw(); }, !d)
         : button('big', 'Send offer', () => { io.act({ t: 'offer', give: Object.assign({}, t.give), get: Object.assign({}, t.get), to: [...t.to] }); io.buzz(15); }, !offerable(t)));
+      return goods.children.length ? goods : null;
     }
 
     const cards = (c) => ALL.filter((r) => c[r]).map((r) => `<span>${c[r]} ${ICON[r]}</span>`).join(' ');
@@ -356,14 +356,14 @@
       foot.append(button('big', 'Accept', () => { io.act({ t: 'answer', offer: o.id, answer: 'accept' }); io.buzz(15); }, !has(v.hand, o.get)), row);
     }
 
-    // the middle of the screen and the buttons for its foot, or null when there's nothing to trade
+    // the middle of the screen, the buttons for its foot, and what to pay with beside its name; or null when there's nothing to trade
     function draw(v) {
       const m = mode(v);
       if (!m) return null;
       const box = el('div', `trade trade-${m}`), foot = el('div', 'tt-foot');
-      ({ make, answers, reply: answer })[m](v, box, foot);
+      const goods = ({ make, answers, reply: answer })[m](v, box, foot) || null;
       dropped = null;
-      return { box, foot };
+      return { box, foot, goods };
     }
     return { take, mode, ready, title, hand, tapHand, draw };
   }

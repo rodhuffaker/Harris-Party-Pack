@@ -300,6 +300,7 @@
     if (v.options.passBuild && !m().rolling && ['home', 'build', 'cards', 'move', 'rebuild'].includes(shown)) end = '<button class="big" data-do="pass">Done building</button>';
     if (shown !== 'trade') fill(foot, end);
     $('mid').classList.toggle('home', shown === 'home');
+    $('mid').classList.toggle('fit', shown === 'trade'); // trading never scrolls (trade.css)
     if (shown !== middle) { middle = shown; $('mid').scrollTop = 0; }
   }
 

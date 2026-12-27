@@ -1,16 +1,23 @@
 /* Westbound — trading on the phone (trade.js): cards laid on a table, under the hand. */
-.trade { display: flex; flex-direction: column; gap: 11px; }
+/* The whole panel fits between the hand and the buttons, on any phone: the table takes what is
+   left over, and everything gives way as the space (cqh: 1% of the middle's height) gets
+   shorter. It only scrolls when even the smallest sizes don't fit (a step of the tutorial above). */
+.mid.fit { display: flex; flex-direction: column; container-type: size; padding-bottom: 6px; }
+.fit .panel { flex: 1; min-height: 0; }
+.trade { height: 100%; display: flex; flex-direction: column; gap: 11px; gap: clamp(5px, 2.2cqh, 11px); }
+.trade > * { flex: none; }
 .trade .nav { margin: 0; }
 .tt-foot { display: grid; gap: 10px; }
 .tt-foot .big { margin: 0; }
 .tt-label { font-weight: 800; font-size: 15px; line-height: 1.2; color: #c3d5e0; }
-.tt { position: relative; display: grid; grid-template-columns: 1fr 1fr; padding: 10px 0 6px; border-radius: 20px; background: #0b2131; box-shadow: inset 0 0 0 2px #ffffff26; text-align: center; }
-.tt-half { min-width: 0; }
+.trade > .tt { flex: 0 4 156px; min-height: 62px; }
+.tt { position: relative; display: grid; grid-template-columns: 1fr 1fr; padding: 8px 0 4px; border-radius: 20px; background: #0b2131; box-shadow: inset 0 0 0 2px #ffffff26; text-align: center; }
+.tt-half { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 .tt-half + .tt-half { border-left: 2px solid #ffffff1f; }
-.tt-pile { --w: 78px; display: flex; justify-content: center; align-items: center; height: 128px; padding: 0 20px; }
+.tt-pile { --w: 78px; --w: clamp(48px, 18cqh, 78px); flex: 1; min-height: 0; display: flex; justify-content: center; align-items: center; padding: 5px 20px; }
 /* the more cards, the more they overlap, so any pile fits its half */
 .tt-card {
-  position: relative; flex: 0 1 var(--w); min-width: 0; height: 110px; margin: 0; border: 0; padding: 0; font: inherit; color: #fff; border-radius: 12px;
+  position: relative; flex: 0 1 var(--w); min-width: 0; height: 100%; max-height: 110px; margin: 0; border: 0; padding: 0; font: inherit; color: #fff; border-radius: 12px;
   display: flex; flex-direction: column; align-items: center; justify-content: center; text-shadow: 0 1px 3px #000a; box-shadow: inset 0 0 0 3px #ffffff40, 0 6px 12px #0006;
   transform: rotate(-3deg);
 }
@@ -23,32 +30,63 @@
 .tt-swap { position: absolute; left: 50%; top: 50%; width: 34px; height: 34px; margin: -6px 0 0 -17px; pointer-events: none; }
 .tt-swap svg { display: block; }
 .tt-wants { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
-.tt-want { border: 0; padding: 0; height: 64px; border-radius: 12px; color: #fff; box-shadow: inset 0 0 0 3px #ffffff40, 0 5px 10px #0005; }
+.tt-want { border: 0; padding: 0; height: 64px; height: clamp(40px, 13cqh, 64px); border-radius: 12px; color: #fff; box-shadow: inset 0 0 0 3px #ffffff40, 0 5px 10px #0005; }
 .tt-want .ic { font-size: 26px; }
 .tt-want.off { opacity: .35; }
 .tt-want:active, .tt-with button:active { transform: translateY(2px); }
 .tt-with { display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: 8px; }
 .tt-with button { border: 0; border-radius: 14px; background: #0b2131; color: var(--ink); box-shadow: inset 0 0 0 2px #ffffff26; font-weight: 800; font-size: 15px; }
-.tt-with button { min-height: 56px; padding: 6px 4px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; }
+.tt-with button { height: 56px; height: clamp(36px, 11.5cqh, 56px); padding: 0 4px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; }
 .tt-with svg { width: 24px; height: 20px; }
 .tt-with .nm { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tt-with button.on { background: var(--paper); color: var(--paper-ink); box-shadow: 0 0 0 3px var(--lamp); }
-.tt-answers { display: grid; gap: 9px; }
-.tt-answer { display: flex; align-items: center; gap: 10px; min-height: 62px; padding: 8px 10px 8px 14px; border-radius: 16px; background: var(--paper); color: var(--paper-ink); }
+.trade > .tt-answers { flex: 0 1 auto; min-height: 0; }
+.tt-answers { display: flex; flex-direction: column; gap: 9px; gap: clamp(4px, 1.8cqh, 9px); }
+.tt-answer { display: flex; align-items: center; gap: 10px; flex: 0 1 62px; min-height: 32px; padding: 3px 10px 3px 14px; border-radius: 16px; background: var(--paper); color: var(--paper-ink); }
 .tt-answer.out { background: #a9a698; }
-.tt-answer .tx { flex: 1; min-width: 0; line-height: 1.3; }
+.tt-answer .tx { flex: 1; min-width: 0; font-size: 15px; line-height: 1.2; }
 .tt-answer .tx b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tt-answer .tx span { white-space: nowrap; }
-.tt-answer .small { margin: 0; min-height: 44px; }
+.tt-answer .small { margin: 0; padding-block: 0; height: 100%; max-height: 44px; }
 /* five answers: one line each, so they all fit */
-.tt-answers.many { gap: 7px; }
-.tt-answers.many .tt-answer { min-height: 52px; padding-block: 4px; }
-.tt-answers.many .tx { display: flex; align-items: baseline; gap: 10px; }
-.tt-no { flex: none; width: 44px; height: 44px; border: 0; border-radius: 12px; background: #0000000f; color: var(--paper-ink); }
+.tt-answers.many .tt-answer { flex-basis: 52px; }
+.tt-answers.many .tx { font-size: 14px; line-height: 1.15; display: flex; align-items: center; gap: 8px; }
+.tt-answers.many .tx b { flex: none; max-width: 45%; }
+.tt-answers.many .tt-no { width: 36px; }
+.tt-no { flex: none; width: 44px; height: 100%; max-height: 44px; padding: 0; border: 0; border-radius: 12px; background: #0000000f; color: var(--paper-ink); }
 .tt-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .tt-wait { margin: 0; padding: 14px; text-align: center; font-weight: 800; border-radius: 16px; background: var(--good); color: #14210f; }
-/* a short phone: smaller piles */
-@media (max-height: 700px) { .tt-pile { --w: 58px; height: 96px; } .tt-card { height: 82px; } .tt-want { height: 54px; } }
+/* a short middle: the words that only name a row go, and what stood on two lines stands on one */
+@container (max-height: 400px) {
+  .trade > .tt-label { display: none; }
+  .tt-label { font-size: 13px; }
+  .tt { padding-top: 5px; border-radius: 16px; }
+  .tt-pile { padding-block: 3px; }
+  .tt-card { flex-direction: row; gap: 3px; }
+  .tt-card .ic, .tt-want .ic { font-size: 22px; }
+  .tt-card b { font-size: 15px; }
+  .trade .back-btn { height: 38px; }
+  .tt-with { gap: 6px; }
+  .tt-with button { flex-direction: row; gap: 7px; }
+  .tt-with svg { flex: none; width: 19px; height: 16px; }
+  .tt-answer .tx { font-size: 14px; line-height: 1.15; display: flex; align-items: center; gap: 8px; }
+  .tt-answer .tx b { flex: none; max-width: 45%; }
+  .tt-answer .tt-no { width: 36px; }
+}
+/* very short: my offer moves up beside the panel's name, to leave the room to the answers */
+@container (max-height: 300px) {
+  .trade-answers:has(> .tt) { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: 40px minmax(0, 1fr); gap: 5px 12px; }
+  .trade-answers > .tt { min-height: 0; padding: 0; }
+  .trade-answers > .tt .tt-label { display: none; }
+  .trade-answers > .tt .tt-swap { margin-top: -17px; }
+  .trade-answers > .tt-answers { grid-column: 1 / -1; }
+}
+/* a short phone: lower buttons, a counter-offer's two side by side */
+@media (max-height: 700px) {
+  .tt-foot { gap: 8px; }
+  .tt-foot .big { padding: 11px 6px; font-size: 17px; }
+  .tt-foot:has(> .big + .big) { grid-template-columns: 1fr 1fr; }
+}
 @media (prefers-reduced-motion: reduce) { .tt-card.new { animation: none; } }
 /* the bank's price, on the card in the hand */
 .hand .card { position: relative; border: 0; padding: 0; font: inherit; font-weight: inherit; }
