@@ -326,6 +326,7 @@ export function createCutscenes(deps) {
         }
         if (!said && k >= 4.4) {
           said = true;
+          if (deps.won) deps.won();
           caption(`${deps.name(seat)} wins!`, deps.winLine ? deps.winLine(seat) : '', edge, color, true);
         }
       },

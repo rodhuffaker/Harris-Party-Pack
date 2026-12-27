@@ -254,6 +254,8 @@
     if (!rolling) resetDice();
     let shown = '', box = null, html = '', end = '';
     if (v.phase === 'over') { shown = 'over'; html = `<div class="box win"><h2>${v.winner === v.seat ? 'You win!' : `${esc(nameOf(v.winner))} wins!`}</h2></div>`; }
+    // (m.rolling: the main screen is busy, so what this phone last knew can be read but not acted on)
+    else if (m().rolling) { /* the tiles */ }
     else if (v.owe) { shown = 'owe'; box = discardBox(v); }
     else if (pend && m().tv) { shown = 'aim'; }
     else if (pend) { shown = 'place'; box = placeBox(v, pend); }
@@ -274,9 +276,9 @@
     else {
       shown = 'home';
       fill(main, homeScreen(v));
-      if (v.options.endTurn) end = '<button class="big" data-do="end">End turn</button>';
+      if (v.options.endTurn && !m().rolling) end = '<button class="big" data-do="end">End turn</button>';
     }
-    if (v.options.passBuild && ['home', 'build', 'cards', 'move', 'rebuild'].includes(shown)) end = '<button class="big" data-do="pass">Done building</button>';
+    if (v.options.passBuild && !m().rolling && ['home', 'build', 'cards', 'move', 'rebuild'].includes(shown)) end = '<button class="big" data-do="pass">Done building</button>';
     if (shown !== 'trade') fill(foot, end);
     $('mid').classList.toggle('home', shown === 'home');
     if (shown !== middle) { middle = shown; $('mid').scrollTop = 0; }
@@ -319,7 +321,7 @@
   // ---- the action tiles --------------------------------------------------------------
   const busy = (v) => !!m().pending || !!m().rolling || !!v.owe || v.phase !== 'main' || !v.mine;
   // why nothing can be done with a tile right now
-  const notNow = (v) => (m().rolling ? 'The dice are still rolling.' : !v.mine ? 'It’s not your turn.' : v.extra ? 'You can only build and buy cards now.' : v.phase === 'roll' ? 'Roll the dice first.' : 'Finish what you are doing first.');
+  const notNow = (v) => (m().scene ? 'One moment.' : m().rolling ? 'The dice are still rolling.' : !v.mine ? 'It’s not your turn.' : v.extra ? 'You can only build and buy cards now.' : v.phase === 'roll' ? 'Roll the dice first.' : 'Finish what you are doing first.');
   const canTrade = (v) => !m().pending && !m().rolling && !v.owe && !!TR.mode(v);
   function homeScreen(v) {
     const wait = v.mine && v.phase === 'discard' ? 'Waiting for others to give back cards' : '';
@@ -384,6 +386,7 @@
     const b = e.target.closest('[data-look], [data-open], [data-build], [data-card], [data-do], [data-play], [data-read], [data-unit], [data-rebuild]');
     if (!b) return;
     const v = S.m.view, d = b.dataset;
+    if (m().rolling && (d.rebuild || d.play || d.do)) { toast(notNow(v)); return; }
     if (d.look) { S.looking = true; draw(); return; }
     if (d.open) {
       if (d.open === 'trade') { if (canTrade(v)) { S.sheet = 'trade'; draw(); } else toast(busy(v) ? notNow(v) : 'You have no cards to trade.'); return; }
@@ -627,7 +630,7 @@
 
   function drawViewerFoot(v) {
     const { card, fresh, pick } = S.view;
-    const why = fresh ? 'Purchased this turn. This card may be played from your next turn.' : m().rolling ? 'The dice are still rolling.' : v.options.cards[card], can = !why;
+    const why = fresh ? 'Purchased this turn. This card may be played from your next turn.' : m().rolling ? notNow(v) : v.options.cards[card], can = !why;
     if (!can) S.view.pick = null;
     const key = JSON.stringify([card, fresh, can, S.view.pick, v.bank, v.units, why]);
     if (key === footKey) return;

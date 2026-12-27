@@ -15,7 +15,7 @@
     const v = m.view, pend = m.pending || null, rolling = !!m.rolling;
     const setup = v.phase === 'setup', playing = !setup && v.phase !== 'over';
     // something this player has to settle before anything else
-    const needed = !!(v.owe || v.gold || (v.cities && v.cities.task) || pend || (v.mine && ['robber', 'steal', 'roadBuilding', 'caravan', 'discard', 'tasks'].includes(v.phase)));
+    const needed = !rolling && !!(v.owe || v.gold || (v.cities && v.cities.task) || pend || (v.mine && ['robber', 'steal', 'roadBuilding', 'caravan', 'discard', 'tasks'].includes(v.phase)));
     const free = playing && v.mine && v.phase === 'main' && !needed && !rolling;
     return {
       v, ex: v.expansions || {}, tv: !!m.tv, pend, rolling, sheet: sheet || 'home', offer: !!offer, needed, setup,

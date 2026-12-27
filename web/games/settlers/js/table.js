@@ -7,6 +7,9 @@
 // deps.tv(): is the game on a TV? Then phones aim the pieces themselves (view/remote.js) and
 // place() puts one down, with no tap on the board and no Confirm.
 //
+// deps.busy(): is the screen still acting something out? Phones wait for it (see `held`), and
+// T.reveal(), called often, lets them catch up the moment it is done.
+//
 // deps.tutor(): the parts of the tutorial switched on in Settings, for the phones (js/tutor.js).
 //
 // Phones send { t: 'hb' | 'name' | 'claim' | 'want' | 'confirm' | 'cancel' | 'throw' | 'act' }.
@@ -30,6 +33,7 @@
   const WINDOW_GRACE = 10000; // ...kept open up to this much longer while someone has a spot picked
   const DICE_HIDE = 2100;     // phones see the roll only once the dice have landed
   const AWAY_DISCARD = 30000;
+  const HOLD_MAX = 60000;     // phones never wait longer than this for the screen, whatever happens to it
   // what a phone may pass straight to the rules
   const ACTS = ['discard', 'pickGold', 'steal', 'buyDev', 'play', 'bankTrade', 'offer', 'answer', 'counter', 'confirmTrade', 'cancelOffer', 'endTurn', 'endRoadBuilding', 'passBuild', 'fish', 'passBoot', 'coinTrade', 'improve', 'progress', 'task', 'wind'];
   const MIN = 2;      // fewest players a game starts with (CPUs count)
@@ -184,6 +188,10 @@
         deps.send(pad, { t: 'state', view: T.veil.before.get(seat), you: you(seat), names: names(), pending: null, rolling: true, tv: onTv(), tutor: tutor() });
         return;
       }
+      if (isHeld(seat)) {
+        deps.send(pad, { t: 'state', view: held.get(seat).view, you: you(seat), names: names(), pending: null, rolling: true, scene: true, tv: onTv(), tutor: tutor() });
+        return;
+      }
       deps.send(pad, { t: 'state', view: RULES.view(T.state, seat), you: you(seat), names: names(), pending: p, tv: onTv(), tutor: tutor() });
     }
     function sendTo(pad) {
@@ -199,8 +207,31 @@
       broadcast();
     }
 
+    // While the shared screen acts something out (a scene, the dice, cards or a train on their
+    // way), phones keep what they showed before it, so they never give away how it ends.
+    // deps.busy(): is anything still playing there? seat -> { view, news }
+    const held = new Map();
+    let heldAt = 0;
+    const isHeld = (seat) => held.has(seat);
+    const viewsNow = () => (deps.busy ? T.state.seats.map((_, k) => JSON.stringify(RULES.view(T.state, k))) : null);
+    // only: hold just this seat (the others are in the middle of their own building)
+    function holdPhones(before, only = null) {
+      if (!before || !deps.busy()) return;
+      heldAt = now();
+      before.forEach((v, k) => { if (!held.has(k) && (only === null || only === k)) held.set(k, { view: JSON.parse(v), news: [] }); });
+    }
+    // called often: the moment the screen is done, phones catch up
+    T.reveal = () => {
+      if (!held.size || (deps.busy() && now() - heldAt < HOLD_MAX)) return;
+      const news = [...held].flatMap(([seat, h]) => h.news.map((text) => [seat, text]));
+      held.clear();
+      broadcast();
+      for (const [seat, text] of news) tell(seat, text);
+      deps.emit({ t: 'unveil' });
+    };
+
     // private news for a phone: what a steal took
-    function tell(seat, text) { for (const pad of padsOfSeat(seat)) deps.send(pad, { t: 'news', text }); }
+    function tell(seat, text) { if (isHeld(seat)) held.get(seat).news.push(text); else for (const pad of padsOfSeat(seat)) deps.send(pad, { t: 'news', text }); }
     const RES_NAME = { wood: 'wood', brick: 'brick', wool: 'wool', grain: 'grain', ore: 'ore', paper: 'paper', cloth: 'cloth', coin: 'coin' };
     function news(events) {
       for (const e of events) {
@@ -215,12 +246,15 @@
     }
 
     function run(seat, action) {
+      const before = viewsNow(), building = T.state.phase === 'special';
       const r = RULES.apply(T.state, seat, action);
       if (!r.ok) return r;
       if (T.log) RECAP.note(T.log, T.state, r.events);
       deps.emit({ t: 'rules', events: r.events });
-      news(r.events);
       if (T.state.phase === 'over') deps.emit({ t: 'over', seat: T.state.winner });
+      // (in the building window the others go on building while one player's piece goes up)
+      holdPhones(before, building && T.state.phase === 'special' ? seat : null);
+      news(r.events);
       changed();
       return r;
     }
@@ -230,6 +264,7 @@
       const badges = RULES.badges(T.state);
       const raids = Object.assign({}, T.state.raids);
       // (the barbarians a roll brings do their worst once the dice have landed)
+      const views = viewsNow();
       const { buildings, men, ship, landed } = JSON.parse(JSON.stringify(T.state));
       const r = RULES.apply(T.state, seat, { t: 'roll' });
       if (!r.ok) return r;
@@ -237,6 +272,7 @@
       T.veil = { until: now() + DICE_HIDE, before, badges, raids, board: Object.assign({ buildings }, men ? { men, ship, landed } : {}) };
       deps.emit({ t: 'throw', seat, edge: entry(seat).edge, power, angle, dice: T.state.dice.slice(), event: T.state.event || null });
       deps.emit({ t: 'rules', events: r.events });
+      holdPhones(views);
       changed();
       return r;
     }
@@ -350,6 +386,7 @@
       T.log = null;
       T.pending = null;
       T.wpend = {};
+      held.clear();
       windowKey = '';
       T.seed = (Math.imul(T.seed, 1664525) + 1013904223) >>> 0;
       for (const k of Object.keys(awaySince)) delete awaySince[k];
@@ -386,12 +423,13 @@
     T.placements = () => {
       const out = [], p = T.pending;
       if (p && !robot(p.seat)) {
+        if (isHeld(p.seat)) return out;
         const two = stepOf(p) === 2;
         const shape = p.kind === 'setup' ? (two ? 'edge' : 'vertex') : TAP_KIND[p.kind];
         const ids = two ? p.roadSpots : p.spots;
         if (ids.length) out.push({ seat: p.seat, kind: p.kind, step: stepOf(p), shape, ids, first: two ? p.at : null, shape0: p.kind === 'setup' ? 'vertex' : shape, window: false });
       } else if (!p) {
-        for (const w of Object.values(T.wpend)) if (!robot(w.seat) && w.spots.length) out.push({ seat: w.seat, kind: w.kind, step: 1, shape: TAP_KIND[w.kind], ids: w.spots, first: null, shape0: null, window: true });
+        for (const w of Object.values(T.wpend)) if (!robot(w.seat) && !isHeld(w.seat) && w.spots.length) out.push({ seat: w.seat, kind: w.kind, step: 1, shape: TAP_KIND[w.kind], ids: w.spots, first: null, shape0: null, window: true });
       }
       return out;
     };
@@ -481,6 +519,7 @@
       }
       if (m.t === 'start') { if (!T.state && seat === hostSeat()) T.start(); return; }
       if (!T.state || T.state.phase === 'over') return;
+      if (isHeld(seat)) return; // its phone is a step behind: nothing on it counts yet
       switch (m.t) {
         case 'want': {
           if (actor() !== seat && !(T.state.special && T.state.special.open.includes(seat))) return;
@@ -577,7 +616,8 @@
     T.tick = () => {
       const s = T.state;
       if (T.veil && now() >= T.veil.until) { T.veil = null; refreshPending(); broadcast(); deps.emit({ t: 'unveil' }); }
-      if (T.veil) return; // nothing moves on (timers, CPUs, away discards) until the dice land
+      T.reveal();
+      if (T.veil || held.size) return; // nothing moves on (timers, CPUs, away discards) until the dice land and the scenes are over
       if (!s || s.phase === 'over') return;
       const t = now();
 
@@ -639,8 +679,8 @@
         if (!robot(k)) continue;
         const act = CPU.next(s, k);
         if (!act) continue;
-        if (act.t === 'roll') { roll(k, 0.4 + ((t / 250) % 5) / 10, 0); cpuAt = t + CPU_AFTER_ROLL; }
-        else { run(k, act); cpuAt = t + (act.t === 'passBuild' ? CPU_PASS : CPU_STEP); }
+        if (act.t === 'roll') { roll(k, 0.4 + ((t / 250) % 5) / 10, 0); cpuAt = Math.max(cpuAt, t + CPU_AFTER_ROLL); }
+        else { run(k, act); cpuAt = Math.max(cpuAt, t + (act.t === 'passBuild' ? CPU_PASS : CPU_STEP)); }
         return;
       }
     };
