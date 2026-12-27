@@ -149,7 +149,7 @@
       { id: 'roll', page: 'roll', title: 'Your turn: roll the dice', urgent: true, when: (c) => c.v.options.roll && !c.needed && !['cards', 'card'].includes(c.sheet),
         did: (was, c) => was.v.options.roll && !was.rolling && c.rolling, point: '#tray-roll',
         text: 'Drag the dice, shake them, and flick them up off the top. Everyone collects from the tiles with that number.' },
-      { id: 'discard', page: 'seven', title: 'A 7: give back half', urgent: true, when: (c) => c.v.owe > 0, did: settled((c) => c.v.owe > 0),
+      { id: 'discard', page: 'seven', title: 'A 7: give back half', urgent: true, when: (c) => c.v.owe > 0, did: settled((c) => c.v.owe > 0), point: '#hand',
         text: `A 7 was rolled while you held more than ${LIMIT} cards. Keep the cards that pay for what you plan to do next.` },
       { id: 'outlaw', page: 'outlaw-move', title: 'Move the outlaw', urgent: true, when: outlaw, did: settled(outlaw),
         text: (c) => `${place(c, 'tile')} That tile pays nobody while the outlaw is there. Then you steal a card from a player beside it.` },

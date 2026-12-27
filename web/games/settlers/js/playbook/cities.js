@@ -90,7 +90,7 @@
         text: 'You helped hold off the barbarians. Trade cards bring in cards, Politics cards help your knights, and Science cards help you build.' },
       { id: 'drop', page: 'progress-rules', title: 'Too many progress cards', urgent: true, when: task('drop'), did: settled(task('drop')),
         text: `You may hold ${HOLD}. Return the one you need least.` },
-      { id: 'aqueduct', page: 'improve', title: 'Your Aqueduct pays', urgent: true, when: (c) => c.v.gold > 0 && c.v.cities.aqueduct,
+      { id: 'aqueduct', page: 'improve', title: 'Your Aqueduct pays', urgent: true, when: (c) => c.v.gold > 0 && c.v.cities.aqueduct, point: '#panel .cp-from',
         text: 'The roll gave you nothing, so you may take any 1 resource.' },
       // your turn, and while waiting
       { id: 'event-die', page: 'event-die', title: 'The third die', when: (c) => c.idle && !!c.v.cities.event,

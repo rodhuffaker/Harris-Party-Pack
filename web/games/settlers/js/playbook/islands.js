@@ -66,7 +66,7 @@
         text: 'New land lies hidden in the fog. A settlement on the coast lets you build ships toward it.' },
       { id: 'pirate', page: 'pirate', title: 'Robber or pirate?', urgent: true, when: (c) => c.pend && c.pend.piece === 'robber' && !c.ex.explorers,
         text: 'Pick a land tile to move the robber, or a sea tile to move the pirate. The pirate blocks ships and steals from their owners.' },
-      { id: 'gold', page: 'gold', title: 'Gold: take what you need', urgent: true, when: (c) => c.v.gold > 0 && !(c.v.cities && c.v.cities.aqueduct), did: (was, c) => was.v.gold > 0 && !c.v.gold,
+      { id: 'gold', page: 'gold', title: 'Gold: take what you need', urgent: true, when: (c) => c.v.gold > 0 && !(c.v.cities && c.v.cities.aqueduct), did: (was, c) => was.v.gold > 0 && !c.v.gold, point: '#panel .cp-from',
         text: 'Gold gives you any resource you like. Pick the cards that finish your next building.' },
       { id: 'build-ship', page: 'ships', title: 'You can build a ship', when: (c) => c.free && c.v.options.buildable.ship, did: (was, c) => was.v.phase === 'main' && c.v.pieces.ship < was.v.pieces.ship, sheets: ['home', 'build'], point: '[data-open="build"], [data-build="ship"]',
         text: 'Sail toward the fog. Touching a fog tile turns it over, and land pays you a card.' },

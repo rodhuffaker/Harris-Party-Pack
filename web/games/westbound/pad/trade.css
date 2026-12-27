@@ -89,5 +89,5 @@
 }
 @media (prefers-reduced-motion: reduce) { .tt-card.new { animation: none; } }
 /* the bank's price, on the card in the hand */
-.hand .card { position: relative; border: 0; padding: 0; font: inherit; font-weight: inherit; }
+.hand .card { min-width: 0; position: relative; border: 0; padding: 0; font: inherit; font-weight: inherit; }
 .rate { position: absolute; top: -7px; right: -3px; padding: 1px 7px; border-radius: 99px; background: var(--lamp); color: #2a1a06; font-size: 13px; font-weight: 800; line-height: 1.4; text-shadow: none; }

@@ -6,10 +6,9 @@
   const { CITIES, PROGRESSCARDS: CARDS } = root;
   const { TRACKS, COST, COM } = CITIES;
 
-  // io: { act, send, buzz, redraw, close: back to the main tiles, nav, art, chips, who, nameOf, resourceRow, steppers, total, esc }
+  // io: { act, send, buzz, redraw, close: back to the main tiles, nav, art, chips, who, nameOf, resourceRow, total, esc }
   function create(io) {
     let choice = null;  // the card tapped while returning or taking one
-    let counts = {};    // cards picked to give or take
     let taskKey = '';
     const el = (cls, html) => { const e = document.createElement('div'); e.className = cls; e.innerHTML = html || ''; return e; };
     const button = (cls, html, fn, off) => {
@@ -126,7 +125,7 @@
     function taskBox(v) {
       const t = v.cities.task;
       const key = JSON.stringify([t.k, t.from, t.to, t.n]);
-      if (key !== taskKey) { taskKey = key; choice = null; counts = {}; }
+      if (key !== taskKey) { taskKey = key; choice = null; }
       const settle = (a) => { io.act(Object.assign({ t: 'task', k: t.k }, a)); io.buzz(20); taskKey = ''; };
       if (t.k === 'deck') {
         const box = el('box', '<h3>Draw 1 progress card</h3>');
@@ -153,14 +152,18 @@
         box.appendChild(io.resourceRow((r) => v.hand[r] > 0, (r) => settle({ com: r }), COM));
         return box;
       }
-      // give, loot: some cards out of a hand
-      const from = t.k === 'loot' ? t.hand : v.hand, n = io.total(counts);
-      const box = el('box', `<h3>${t.k === 'loot' ? `Take ${plural(t.n, 'card')} from ${io.esc(io.nameOf(t.from))}` : `Give ${io.esc(io.nameOf(t.to))} ${plural(t.n, 'card')}`}</h3><p>${n} of ${t.n}</p>`);
-      const cap = {};
-      for (const r of Object.keys(from)) if (from[r]) cap[r] = Math.min(from[r], (counts[r] || 0) + t.n - n);
-      box.appendChild(io.steppers(counts, cap, io.redraw, true));
-      box.appendChild(button('big', t.k === 'loot' ? 'Take these' : 'Give these', () => settle({ cards: Object.assign({}, counts) }), n !== t.n));
-      return box;
+      return null;
+    }
+    // cards to give away or to take from someone (cardpick.js draws the picking), or null
+    function pickJob(v) {
+      const t = v.cities.task, loot = t.k === 'loot';
+      if (!loot && t.k !== 'give') return null;
+      const from = loot ? Object.fromEntries(Object.entries(t.hand).filter(([, n]) => n)) : v.hand;
+      return {
+        id: JSON.stringify([t.k, t.from, t.to, t.n, from]), n: t.n, from, hand: !loot, counts: loot,
+        ask: loot ? 'Take' : `Give ${io.nameOf(t.to)}`, after: loot ? ` from ${io.nameOf(t.from)}` : '', button: loot ? 'Take these' : 'Give these',
+        done: (cards) => io.act({ t: 'task', k: t.k, cards }),
+      };
     }
 
     // what a placement on the board is called
@@ -170,7 +173,7 @@
       diplomat: 'Remove a road', pillage: 'The barbarians pillage 1 of your cities', metropolis: 'Place the metropolis', retreat: 'Move your displaced knight', deserter: 'Place a knight',
     };
 
-    return { eventDie, EVENT_NAME, strip, upgrades, upgradesScreen, knightsScreen, cardsScreen, list, ask, ASKS, onBoard, taskBox, PLACE };
+    return { eventDie, EVENT_NAME, strip, upgrades, upgradesScreen, knightsScreen, cardsScreen, list, ask, ASKS, onBoard, taskBox, pickJob, PLACE };
   }
 
   root.CITIESPAD = { create };
