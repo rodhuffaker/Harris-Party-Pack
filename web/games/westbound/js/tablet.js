@@ -308,18 +308,23 @@ function draw() {
   const id = tv && p ? remote.at(p.seat) : null, place = tv && p ? T.placements()[0] : null;
   if (id !== null && place) pieces.hold(pieceFor(p), id, color, () => remote.pull(p.seat));
   else pieces.hold(null);
-  const key = JSON.stringify([tv, color, id, p && [p.kind, p.unit, p.spots, p.at]]);
+  const key = JSON.stringify([tv, color, id, p && [p.kind, p.unit, p.spots, p.at, p.put]]);
   if (key !== glowKey) {
+    const put = (p && p.put) || [];
     glowKey = key;
     if (!p) map.setGlow(null);
     else if (tv) { if (place) map.setGlow(place.shape, place.ids, id, null, color); else map.setGlow(null); }
-    else map.setGlow({ rail: 'edge', outlaw: 'hex' }[p.kind] || 'vertex', p.spots, p.at, null, color);
-    pieces.ghost(p && p.at !== null ? pieceFor(p) : null, p && p.at, color, 0);
+    else map.setGlow({ rail: 'edge', outlaw: 'hex' }[p.kind] || 'vertex', p.spots, p.put || p.at, null, color);
+    pieces.ghost(p && !p.put && p.at !== null ? pieceFor(p) : null, p && p.at, color, 0);
+    // the pieces laid out to be built with one Confirm
+    for (let k = 0; k < Math.max(put.length, laid); k++) pieces.ghost(k < put.length ? p.kind : null, put[k], color, 1 + k);
+    laid = put.length;
   }
 
   overlay.seats(T.badges(), { mode: 'game', active: a, tv });
   drawOffer(s);
 }
+let laid = 0;
 const pieceFor = (p) => (p.kind === 'move' ? p.what : p.kind);
 
 function drawOffer(s) {

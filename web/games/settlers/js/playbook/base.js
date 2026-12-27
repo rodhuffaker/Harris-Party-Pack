@@ -104,9 +104,9 @@
           <p>You have ${PIECES.city} cities. Upgrade the settlement on your best numbers first.</p>` },
         { id: 'placing', title: 'Placing a piece', html: (c) => (c.tv ? `
           <p>Choose the piece on your phone. It hangs over the board above an allowed spot.</p>
-          <ul><li><b>Slide your thumb</b> and it follows, from one allowed spot to the next.</li><li>A <b>quick flick</b> hops to the next spot that way.</li><li><b>Place</b> puts it down.</li><li>Two fingers slide and zoom the view.</li></ul>` : `
+          <ul><li><b>Slide your thumb</b> and it follows, from one allowed spot to the next.</li><li>A <b>quick flick</b> hops to the next spot that way.</li><li><b>Place</b> puts it down.</li><li>With cards for more of the same piece, place as many as you want, then press <b>Confirm</b>. <b>Undo</b> takes back the last one.</li><li>Two fingers slide and zoom the view.</li></ul>` : `
           <p>Choose the piece on your phone. Every spot where it may go glows on the board.</p>
-          <ol><li>Tap a glowing spot. A see-through piece appears there.</li><li>Tap another spot if you change your mind.</li><li>Press <b>Confirm</b> on your phone.</li></ol>
+          <ol><li>Tap a glowing spot. A see-through piece appears there.</li><li>With cards for more of the same piece, tap more spots to place several. Tap a see-through piece to take it back.</li><li>Press <b>Confirm</b> on your phone, and they are all built at once.</li></ol>
           <p>Only the player who is building can confirm, so nobody else can place a piece for you.</p>`) },
       ] },
       { id: 'trading', title: 'Trading', pages: [

@@ -86,6 +86,69 @@ test('on a TV a piece goes down with Place alone', () => {
   assert.equal(Object.keys(T.state.cities).length, 1);
 });
 
+test('several rails are laid out and built with one Confirm, free ones beside a track included', () => {
+  const { T, last, setup } = table();
+  join(T, 2);
+  T.start();
+  setup();
+  T.state.phase = 'main';
+  Object.assign(T.state.seats[0].hand, { wood: 3, ore: 3 });
+  T.message(1, { t: 'want', piece: 'rail' });
+  assert.equal(last(1).pending.max, 3);
+  const had = Object.keys(T.state.rails).length;
+  while (T.pending.more.length) assert.ok(T.tap('edge', T.pending.more[0]));
+  const put = T.pending.put.slice(), by = JSON.parse(JSON.stringify(T.state));
+  assert.ok(put.length >= 3);
+  for (const at of put) assert.ok(RULES.apply(by, 0, { t: 'build', piece: 'rail', at }).ok);
+  assert.equal(Object.keys(T.state.rails).length, had);
+  T.message(1, { t: 'confirm' });
+  assert.deepEqual(T.state, by);
+  assert.equal(T.state.seats[0].hand.wood, 0);
+});
+
+test('an Engineer lays both free rails with one Confirm and spends nothing', () => {
+  const { T, last, setup } = table();
+  join(T, 2);
+  T.start();
+  setup();
+  T.state.phase = 'main';
+  Object.assign(T.state.seats[0].hand, { wood: 3, ore: 3 });
+  T.state.seats[0].devs.push('engineer');
+  T.message(1, { t: 'act', a: { t: 'play', card: 'engineer' } });
+  assert.equal(last(1).pending.max, 2);
+  for (let i = 0; i < 9 && T.pending.more.length; i++) T.tap('edge', T.pending.more[0]);
+  assert.ok(T.pending.put.length >= 2);
+  T.message(1, { t: 'confirm' });
+  assert.equal(T.state.phase, 'main');
+  assert.equal(T.state.seats[0].hand.wood, 3);
+});
+
+test('never more than two trains or settlers, and a rebuilt train goes alone', () => {
+  const { T, last, setup } = table();
+  join(T, 2);
+  T.start();
+  setup();
+  T.state.phase = 'main';
+  Object.assign(T.state.seats[0].hand, { wood: 9, ore: 9, coal: 9, cattle: 9, grain: 9 });
+  const mine = (kind) => T.state.units.filter((u) => u.seat === 0 && u.kind === kind);
+  T.message(1, { t: 'want', piece: 'settler' });
+  assert.equal(last(1).pending.max, 2);
+  T.tap('vertex', T.pending.more[0]); T.tap('vertex', T.pending.more[0]);
+  assert.deepEqual(T.pending.more, []);
+  T.message(1, { t: 'confirm' });
+  assert.equal(mine('settler').length, 2);
+  T.message(1, { t: 'want', piece: 'train' });
+  assert.equal(last(1).pending.max, 1);
+  T.tap('vertex', T.pending.more[0]);
+  T.message(1, { t: 'confirm' });
+  assert.equal(mine('train').length, 2);
+  T.message(1, { t: 'want', piece: 'train', unit: mine('train')[0].id });
+  assert.equal(T.pending.put, undefined);
+  T.tap('vertex', T.pending.spots[0]);
+  T.message(1, { t: 'confirm' });
+  assert.equal(mine('train').length, 2);
+});
+
 test('after a turn a phone may build, and one that does nothing is passed over', () => {
   const { T, last, setup, tick } = table();
   join(T, 2);
