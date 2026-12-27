@@ -155,9 +155,13 @@
 
   // Where a unit can get to with what its player holds. A settler walks along any edges; a train
   // stays on the rails, and each pays 1 gold a turn to every other player whose rails it uses.
+  // a Scout or Right of Way that has been played and not used yet: the first settler or train its
+  // player moves gets the steps (s.gift: { card, kind, steps })
+  const gift = (s, unit) => (s.gift && unit.seat === s.turn && unit.kind === s.gift.kind ? s.gift.steps : 0);
   function reach(s, seat, unit, rich) {
+    const extra = gift(s, unit), left = unit.left + extra, free = unit.kind === 'train' ? (unit.free || 0) + extra : 0;
     const hand = s.seats[seat].hand, train = unit.kind === 'train';
-    const fuel = rich ? 99 : hand[FUEL[unit.kind]], gold = rich ? 99 : hand.gold, far = unit.left + fuel * STRIDE;
+    const fuel = rich ? 99 : hand[FUEL[unit.kind]], gold = rich ? 99 : hand.gold, far = left + fuel * STRIDE;
     const out = new Map(), seen = new Set([`${unit.at}:0`]);
     let edge = [{ v: unit.at, mask: 0, owners: [], path: [unit.at] }];
     for (let steps = 1; steps <= far && edge.length; steps++) {
@@ -168,14 +172,14 @@
           let { mask, owners } = x;
           if (train) {
             if (owner === undefined) return;
-            if (owner !== seat && live(s, owner) && steps > (unit.free || 0) && !s.paid.includes(`${unit.id}:${owner}`) && !(mask >> owner & 1)) { mask |= 1 << owner; owners = owners.concat(owner); }
+            if (owner !== seat && live(s, owner) && steps > free && !s.paid.includes(`${unit.id}:${owner}`) && !(mask >> owner & 1)) { mask |= 1 << owner; owners = owners.concat(owner); }
             if (owners.length > gold) return;
           }
           if (seen.has(`${to}:${mask}`)) return;
           seen.add(`${to}:${mask}`);
           const n = { v: to, mask, owners, path: x.path.concat(to) };
           next.push(n);
-          const f = Math.max(0, Math.ceil((steps - unit.left) / STRIDE)), was = out.get(to);
+          const f = Math.max(0, Math.ceil((steps - left) / STRIDE)), was = out.get(to);
           if (!was || f < was.fuel || (f === was.fuel && owners.length < was.gold)) out.set(to, { steps, path: n.path, fuel: f, gold: owners.length, owners });
         });
       }
@@ -462,6 +466,12 @@
     if (!u) return 'No such piece';
     if (!targets(s, seat, u).includes(a.to)) return "It can't get there";
     const way = reach(s, seat, u).get(a.to), hand = s.seats[seat].hand, fuel = FUEL[u.kind];
+    const extra = gift(s, u);
+    if (extra) {
+      u.left += extra;
+      if (u.kind === 'train') u.free = (u.free || 0) + extra;
+      s.gift = null;
+    }
     hand[fuel] -= way.fuel;
     s.bank[fuel] += way.fuel;
     for (const k of way.owners) { hand.gold--; s.seats[k].hand.gold++; s.paid.push(`${u.id}:${k}`); }
@@ -513,11 +523,9 @@
       p.hand.gold += CARD.scoutGold;
       ev.gains = { gold: CARD.scoutGold };
     } else if (a.card === 'scout' || a.card === 'rightOfWay') {
-      const kind = a.card === 'scout' ? 'settler' : 'train', all = unitsOf(s, seat, kind);
-      const u = a.unit === undefined ? all[0] : all.find((x) => x.id === a.unit);
-      if (!u) return `Pick one of your ${kind}s`;
-      u.left += CARD[a.card];
-      if (kind === 'train') u.free = CARD.rightOfWay;
+      const kind = a.card === 'scout' ? 'settler' : 'train';
+      if (!unitsOf(s, seat, kind).length) return `You have no ${kind} on the board`;
+      s.gift = { card: a.card, kind, steps: CARD[a.card] };
     } else if (a.card === 'nativeSupport') {
       if (!Number.isInteger(a.sum) || a.sum < 2 || a.sum > 12) return 'Pick a number from 2 to 12';
       ev.sum = a.sum;
@@ -604,7 +612,7 @@
   function nextTurn(s) {
     for (const p of s.seats) { p.devs.push(...p.newDevs); p.newDevs = []; }
     for (const u of s.units) { u.left = 0; delete u.free; }
-    Object.assign(s, { devPlayed: false, paid: [], goldTrades: 0, offers: [], crew: 0, beside: null, victims: [], owed: {}, extra: [], dice: null, phase: 'roll' });
+    Object.assign(s, { devPlayed: false, gift: null, paid: [], goldTrades: 0, offers: [], crew: 0, beside: null, victims: [], owed: {}, extra: [], dice: null, phase: 'roll' });
     s.turn = firstLive(s, (s.turn + 1) % s.seats.length);
     s.turnNo++;
     return [{ t: 'turn', seat: s.turn }];
@@ -700,15 +708,15 @@
       hand: Object.assign({}, p.hand), devs: p.devs.slice(), newDevs: p.newDevs.slice(),
       rails: p.rails, cities: p.cities, ready: p.ready, delivered: p.delivered, goods: s.goods, closed: !!s.closed,
       removed: p.removed, phase: s.phase, turn: s.turn, actor: actor(s), dice: s.dice, winner: s.winner,
-      owe: s.owed[seat] || 0, extra: building(s), devLeft: s.deck.length || s.played.length,
+      owe: s.owed[seat] || 0, extra: building(s), gift: mine && s.gift ? Object.assign({}, s.gift) : null, devLeft: s.deck.length || s.played.length,
       bank: Object.assign({}, s.bank),
       victims: mine && s.phase === 'steal' ? s.victims.map((k) => ({ seat: k, cards: count(s.seats[k].hand) })) : [],
       offers: clone(s.offers.filter((o) => o.from === seat || o.to.includes(seat))),
       units: unitsOf(s, seat).map((u) => ({
-        id: u.id, kind: u.kind, where: where(u.at), left: u.left, can: main && targets(s, seat, u).length > 0,
+        id: u.id, kind: u.kind, where: where(u.at), left: u.left, gift: gift(s, u), can: main && targets(s, seat, u).length > 0,
         why: !mine ? "It's not your turn." : !main ? (s.phase === 'roll' ? 'Roll the dice first.' : 'Finish what you are doing first.')
           : u.kind === 'train' && !G.vertices[u.at].edges.some((e) => s.rails[e] !== undefined) ? 'There is no rail here.'
-            : !u.left && !p.hand[FUEL[u.kind]] ? `You need 1 ${NAME[FUEL[u.kind]]}.` : 'It has nowhere to go.',
+            : !u.left && !gift(s, u) && !p.hand[FUEL[u.kind]] ? `You need 1 ${NAME[FUEL[u.kind]]}.` : 'It has nowhere to go.',
       })),
       options: {
         roll: mine && s.phase === 'roll',

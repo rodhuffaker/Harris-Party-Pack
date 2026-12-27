@@ -165,6 +165,8 @@
   $('ask-none').addEventListener('click', () => show('watch'));
 
   // ---- the game ------------------------------------------------------------------
+  // a free move from a card is waiting for its settler or train
+  const freeMove = (x) => !!x && !x.rolling && x.view.mine && x.view.phase === 'main' && !!x.view.gift;
   function take(m) {
     const prev = S.m && S.m.t === 'state' ? S.m : null;
     S.m = m;
@@ -173,6 +175,7 @@
     const answers = TR.ready(v);
     TR.take(v, m.names);
     if (S.sheet === 'trade' && !TR.mode(v)) S.sheet = null;
+    const fresh = freeMove(m) && !freeMove(prev);
     if (!v.owe) S.discard = zero();
     if (v.phase !== 'steal') S.victim = null;
     // looking about ends with the turn, and with each piece put down
@@ -183,6 +186,8 @@
       buzz(25);
       if (!v.mine) { S.sheet = null; closeViewer(); } // someone is waiting for an answer
     } else if (prev && answers > TR.ready(prev.view)) buzz(25);
+    // a Scout or Right of Way was played: on to picking what it moves (after the dice, if it was played before them)
+    if (fresh) S.sheet = 'move';
     // something needs doing: the card being read goes back in the hand
     const busy = (x) => !!(x && (x.view.owe || x.view.phase === 'over' || (x.view.mine && ['outlaw', 'steal', 'track'].includes(x.view.phase))));
     if (S.view && busy(m) && !busy(prev)) closeViewer();
@@ -320,7 +325,7 @@
     const wait = v.mine && v.phase === 'discard' ? 'Waiting for others to give back cards' : '';
     const tiles = [
       { id: 'build', art: 'rail', label: 'Build', on: true },
-      { id: 'move', art: 'move', label: 'Move', on: v.units.length > 0 },
+      { id: 'move', art: 'move', label: 'Move', on: v.units.length > 0, n: v.gift ? 1 : 0 },
       { id: 'trade', art: 'trade', label: 'Trade', on: canTrade(v), n: TR.mode(v) === 'reply' ? 1 : TR.ready(v) },
       { id: 'cards', art: 'dev', label: 'Cards', on: true, n: v.devs.length + v.newDevs.length },
     ];
@@ -352,10 +357,12 @@
   const spots = (n) => `${n} spot${n === 1 ? '' : 's'}`;
   function moveScreen(v) {
     const now = v.mine && v.phase === 'main' && !m().rolling;
-    return `${nav('Move')}<div class="units">${v.units.map((u) => {
+    const list = v.units.filter((u) => u.gift).concat(v.units.filter((u) => !u.gift)); // what a card moves for free comes first
+    const free = v.gift ? `<p class="gift"><b>${CARDS.CARDS[v.gift.card].name}</b>Pick a ${v.gift.kind} to move up to ${spots(v.gift.steps)} for free.</p>` : '';
+    return `${nav('Move')}${free}<div class="units">${list.map((u) => {
       const on = now && u.can, fuel = FUEL[u.kind];
       return `<button class="unit${on ? '' : ' off'}" data-unit="${u.id}"${on ? '' : ' aria-disabled="true"'}>${BUILDART.html(u.kind, m().you.color, pics)}<span><b>${u.kind === 'train' ? 'Train' : 'Settler'} ${esc(u.where)}</b>` +
-        `<small>${u.left ? `${spots(u.left)} left, then ` : ''}1 ${ICON[fuel]} for ${spots(STRIDE)}</small></span></button>`;
+        `<small>${u.gift ? `<em>${spots(u.left + u.gift)} free</em>, then ` : u.left ? `${spots(u.left)} left, then ` : ''}1 ${ICON[fuel]} for ${spots(STRIDE)}</small></span></button>`;
     }).join('')}</div>`;
   }
 
@@ -634,12 +641,13 @@
       b.addEventListener('click', fn);
       foot.appendChild(b);
     };
-    const play = (a) => { act(Object.assign({ t: 'play', card }, a)); buzz(20); S.sheet = null; closeViewer(); draw(); };
+    const moves = card === 'scout' || card === 'rightOfWay'; // these go on to the Move screen
+    const play = (a) => { act(Object.assign({ t: 'play', card }, a)); buzz(20); S.sheet = moves && !a.gold && v.phase === 'main' ? 'move' : null; closeViewer(); draw(); };
     if (!can) { line(why); return; }
-    const movers = v.units.filter((u) => u.kind === (card === 'scout' ? 'settler' : 'train'));
+    const settlers = v.units.some((u) => u.kind === 'settler');
     if (!pick) {
       button('Play', 'big', () => {
-        if (card === 'mineralRights' || card === 'nativeSupport' || (card === 'scout' && movers.length) || (card === 'rightOfWay' && movers.length > 1)) { S.view.pick = []; drawViewerFoot(S.m.view); } else play(card === 'scout' ? { gold: true } : {});
+        if (card === 'mineralRights' || card === 'nativeSupport' || (card === 'scout' && settlers)) { S.view.pick = []; drawViewerFoot(S.m.view); } else play(card === 'scout' ? { gold: true } : {}); // no settler to move: the gold
       });
       return;
     }
@@ -650,10 +658,10 @@
         const b = row.appendChild(Object.assign(document.createElement('button'), { className: `small${n === 6 || n === 8 ? ' hot' : ''}`, textContent: n }));
         b.addEventListener('click', () => play({ sum: n }));
       }
-    } else if (card === 'scout' || card === 'rightOfWay') {
-      line(card === 'scout' ? 'Move a settler, or take the gold?' : 'Which train?');
-      for (const u of movers) button(`${card === 'scout' ? 'Settler' : 'Train'} ${u.where}`, 'big quiet', () => play({ unit: u.id }));
-      if (card === 'scout') button(`Take ${window.RULES.CARD.scoutGold} gold`, 'big quiet', () => play({ gold: true }));
+    } else if (card === 'scout') {
+      line('Move a settler, or take the gold?');
+      button('Move a settler', 'big quiet', () => play({}));
+      button(`Take ${window.RULES.CARD.scoutGold} gold`, 'big quiet', () => play({ gold: true }));
     } else {
       line(pick.length ? `First card: ${RES_NAME[pick[0]]} ${ICON[pick[0]]}. Pick the second card.` : 'Pick the first card.');
       foot.appendChild(resourceRow((r) => v.bank[r] > pick.filter((x) => x === r).length, (r) => {
