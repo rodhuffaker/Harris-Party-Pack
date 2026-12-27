@@ -249,6 +249,7 @@ test('every kind of piece Cities & Knights picks on the board can be placed from
   give(T.state, seat, { wool: 3, ore: 3, grain: 3 });
   T.message(pad, { t: 'want', piece: 'knight' });
   assert.ok(T.place(seat, mine(T, seat).ids[0]));
+  T.message(pad, { t: 'confirm' }); // (there were cards for more)
   T.message(pad, { t: 'want', piece: 'activate' });
   assert.ok(T.place(seat, mine(T, seat).ids[0]));
   assert.ok(Object.values(T.state.men).some((m) => m.seat === seat && m.active));

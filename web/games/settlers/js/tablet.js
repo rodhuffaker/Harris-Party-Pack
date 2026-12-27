@@ -497,10 +497,12 @@ function draw() {
   if (tv) camera.wide(wp.length > 0);
   remote.sync();
   drawHeld(s, human ? p : null, wp);
-  const key = tv ? JSON.stringify(['tv', human ? [p.kind, p.spots, p.at, p.roadSpots, remote.at(p.seat)] : wp.map((w) => [w.seat, w.kind, w.spots, remote.at(w.seat)])]) : human ? JSON.stringify([p.kind, p.spots, p.at, p.road, p.roadSpots]) : wp.length ? JSON.stringify(wp.map((w) => [w.seat, w.kind, w.spots, w.at])) : '';
+  const key = tv ? JSON.stringify(['tv', human ? [p.kind, p.spots, p.at, p.roadSpots, p.put, remote.at(p.seat)] : wp.map((w) => [w.seat, w.kind, w.spots, w.put, remote.at(w.seat)])]) : human ? JSON.stringify([p.kind, p.spots, p.at, p.road, p.roadSpots, p.put]) : wp.length ? JSON.stringify(wp.map((w) => [w.seat, w.kind, w.spots, w.put])) : '';
+  if (key !== glowKey) laidOut(s, human ? [p] : wp);
   if (key !== glowKey && tv) {
     glowKey = key;
-    for (let k = 0; k < 8; k++) pieces.ghost(null, null, null, k);
+    pieces.ghost(null, null, null, 0);
+    pieces.ghost(null, null, null, 1);
     const all = human ? T.placements().filter((x) => x.seat === p.seat) : wp.length ? T.placements() : [];
     if (!all.length) island.setGlow(null);
     else {
@@ -515,14 +517,9 @@ function draw() {
     pieces.ghost(null, null, null, 0);
     pieces.ghost(null, null, null, 1);
     const ids = [...new Set(wp.flatMap((w) => w.spots))];
-    island.setGlow('vertex', ids, wp.map((w) => w.at).filter((x) => x !== null), stands);
-    for (let k = 0; k < 6; k++) {
-      const w = wp.find((x) => x.seat === k);
-      pieces.ghost(w && w.at !== null ? w.kind : null, w ? w.at : null, w ? entry(k).color : null, 2 + k);
-    }
+    island.setGlow('vertex', ids, wp.flatMap((w) => w.put), stands);
   } else if (key !== glowKey) {
     glowKey = key;
-    for (let k = 0; k < 6; k++) pieces.ghost(null, null, null, 2 + k);
     const KIND = { settlement: 'vertex', city: 'vertex', road: 'edge', bridge: 'edge', ship: 'edge', camel: 'edge', robber: 'hex', fight: 'hex' };
     Object.assign(KIND, CITIES.TAP, EXPLORERS.TAP);
     const color = human ? entry(p.seat).color : null;
@@ -537,8 +534,8 @@ function draw() {
     else if (CITIES.TWO.includes(p.kind) && p.at !== null) {
       // (a road the Diplomat lifts and one it lands on, or two knights, or two numbers)
       island.setGlow(KIND[p.kind], p.roadSpots.concat([p.at]), p.road === null ? p.at : [p.at, p.road], stands);
-    } else island.setGlow(KIND[p.kind], p.spots, p.at, stands);
-    pieces.ghost(human && p.at !== null ? pieceFor(p, s, p.at) : null, human ? p.at : null, color, 0, human ? p.seat : null);
+    } else island.setGlow(KIND[p.kind], p.spots, p.put || p.at, stands, p.put ? color : null);
+    pieces.ghost(human && !p.put && p.at !== null ? pieceFor(p, s, p.at) : null, human ? p.at : null, color, 0, human ? p.seat : null);
     const second = human && p.road !== null ? secondFor(p, s) : null;
     pieces.ghost(second, human ? p.road : null, color, 1);
   }
@@ -546,6 +543,15 @@ function draw() {
   overlay.barbarians(s.men ? foesNow(s) : null);
   overlay.seats(T.badges(), { mode: 'game', active: a, window: win, left: T.windowLeft(), tv });
   drawOffer(s);
+}
+
+// the pieces laid out to be built with one Confirm, see-through, each in its owner's color
+let laid = 0;
+function laidOut(s, list) {
+  let n = 0;
+  for (const p of list) for (const at of p.put || []) pieces.ghost(pieceFor(p, s, at), at, entry(p.seat).color, 2 + n++, p.seat);
+  for (let k = n; k < laid; k++) pieces.ghost(null, null, null, 2 + k);
+  laid = n;
 }
 
 // the piece that goes on the first spot picked, and on the second; null: a piece already

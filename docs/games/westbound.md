@@ -60,8 +60,9 @@ This game's own additions:
 
 - **Two views,** straight above and tilted; double-tap switches. One finger moves the map, two fingers also zoom. **The map never turns**: north stays where it is, and there is no rotation setting. The tilted view and the city names face the player whose turn it is.
 - A name strip under each city shows its owner's color and a small crate for each good delivered there. Open spots show the gold waiting on them.
+- **Building several:** with the cards for more than one rail, train or settler, tap as many spots as you like and one Confirm builds them all (`js/plan.js` in Settlers). Free rails beside a train track count along.
 - **Moving:** press Move on the phone, pick the train or settler, tap one of the glowing corners, Confirm. The phone shows the coal, grain and gold it will cost.
-- **On a TV** (Settings, Playing on): the phone is a touchpad. Slide a thumb to steer the piece and press Place.
+- **On a TV** (Settings, Playing on): the phone is a touchpad. Slide a thumb to steer the piece and press Place. With cards for more of the same piece, place several and press Confirm.
 - **Cutscenes** (the outlaw, each new city, the win) can be skipped with a tap, or from the phone on a TV.
 - **Graphics quality: Low** plants less scenery on every tile.
 - Leaving, coming back, computer takeover and resuming a saved game work as in Settlers.
