@@ -630,3 +630,11 @@ test('the tablet: someone away is settled for after a while, so the game goes on
   assert.equal(T.state.phase, 'main');
   assert.equal(T.state.seats[1].prog.length, 4);
 });
+
+test('the last roll the phones keep has the event die too', () => {
+  const s = setup(RULES.newGame({ seats: 3, seed: 4, expansions: { cities: true } }));
+  assert.equal(RULES.view(s, 1).lastRoll, null);
+  ok(s, s.turn, { t: 'roll' });
+  assert.deepEqual(RULES.view(s, 1).lastRoll, { dice: s.dice, event: s.event, turn: s.turnNo });
+  assert.ok(['ship', 'trade', 'politics', 'science'].includes(s.event));
+});

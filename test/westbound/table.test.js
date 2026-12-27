@@ -129,3 +129,23 @@ test('computers play whole games through the referee', () => {
   assert.ok(events.some((e) => e.t === 'over'));
   assert.ok(CPU);
 });
+
+test('phones keep the last roll in their corner, and get a new one only once the dice land', () => {
+  const { T, last, setup, tick } = table();
+  join(T, 2);
+  T.start();
+  setup();
+  assert.equal(last(1).view.lastRoll, null);
+  T.message(T.padsOfSeat(T.state.turn)[0], { t: 'throw', power: 0.5, angle: 0 });
+  const roll = { dice: T.state.dice.slice(), turn: T.state.turnNo };
+  for (const p of [1, 2]) assert.equal(last(p).view.lastRoll, null);
+  tick(3000);
+  for (const p of [1, 2]) assert.deepEqual(last(p).view.lastRoll, roll);
+  // it stays when the turn passes; a number named with a card isn't a roll
+  Object.assign(T.state, { phase: 'roll', turn: 1, turnNo: T.state.turnNo + 1, dice: null, devPlayed: false, owed: {} });
+  T.state.seats[1].devs = ['nativeSupport'];
+  T.message(T.padsOfSeat(1)[0], { t: 'act', a: { t: 'play', card: 'nativeSupport', sum: 8 } });
+  assert.equal(T.state.phase, 'main');
+  tick(3000);
+  for (const p of [1, 2]) assert.deepEqual(last(p).view.lastRoll, roll);
+});
