@@ -256,7 +256,7 @@ test('whatever is laid out is exactly what the rules build one by one', () => {
   }
 });
 
-test('phones held back by a scene show the hand from before the first piece, then all of them', () => {
+test('phones held back by a scene have paid for every piece, and see the rest once it is over', () => {
   let busy = false, t = 0;
   const got = [];
   const T = TABLE.create({ send: (p, m) => { if (p === 1) got.push(m); }, emit: () => {}, now: () => t, seed: 7, first: () => 0, busy: () => busy });
@@ -273,8 +273,11 @@ test('phones held back by a scene show the hand from before the first piece, the
   busy = true;
   T.message(1, { t: 'confirm' });
   assert.equal(Object.values(T.state.buildings).filter((b) => b.seat === seat && b.kind === 'city').length, 2);
-  assert.equal(got[got.length - 1].view.hand.ore, 6);
+  const shown = got[got.length - 1], cities = shown.view.pieces.city;
+  assert.equal(shown.rolling, true);
+  assert.equal(shown.view.hand.ore, 0);
   busy = false;
   T.reveal();
   assert.equal(got[got.length - 1].view.hand.ore, 0);
+  assert.equal(got[got.length - 1].view.pieces.city, cities - 2);
 });

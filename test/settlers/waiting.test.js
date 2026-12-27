@@ -2,7 +2,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { give, empty } = require('./helpers.js');
+const { BOARD, give, empty } = require('./helpers.js');
 const RULES_W = require('../../web/games/westbound/js/rules.js');
 const GAMES = {
   settlers: require('../../web/games/settlers/js/table.js'),
@@ -87,7 +87,7 @@ test('the building window: one player’s scene leaves the others free to build'
   const build = (k) => { g.T.message(g.pad(k), { t: 'want', piece: 'city' }); g.T.tap('vertex', g.T.wpend[k].spots[0]); g.T.message(g.pad(k), { t: 'confirm' }); };
   build(a);
   assert.equal(g.last(a).rolling, true);
-  assert.equal(g.last(a).view.hand.ore, 3);
+  assert.equal(g.last(a).view.hand.ore, 0); // paid for at once
   assert.ok(!g.last(b).rolling);
   build(b);                                   // the last one to finish ends the window
   assert.equal(s.seats[b].hand.ore, 0);
@@ -95,6 +95,62 @@ test('the building window: one player’s scene leaves the others free to build'
   g.screen.busy = false;
   g.T.reveal();
   for (const k of [me, a, b]) assert.ok(!g.last(k).rolling);
+});
+
+test('building: the cards go on Confirm, what it wins waits for the board', () => {
+  const g = game('settlers'), s = g.T.state, me = s.turn;
+  toMain(g);
+  empty(s, me);
+  give(s, me, { grain: 5, ore: 6 });
+  g.screen.scene = (e) => e.t === 'build';
+  g.T.message(g.pad(me), { t: 'want', piece: 'city' });
+  const [x, y] = g.T.pending.spots;
+  g.T.tap('vertex', x); g.T.tap('vertex', y);
+  const n = g.T.pending.put.length;
+  g.T.message(g.pad(me), { t: 'confirm' });
+  assert.equal(n, 2);
+  assert.equal(g.last(me).rolling, true);
+  assert.deepEqual([g.last(me).view.hand.grain, g.last(me).view.hand.ore], [1, 0]);
+  g.screen.busy = false;
+  g.T.reveal();
+  assert.deepEqual([g.last(me).view.hand.grain, g.last(me).view.hand.ore], [1, 0]);
+});
+
+test('building into the fog: the cost goes at once, the card found there only later', () => {
+  const g = game('settlers'), s = g.T.state, me = s.turn;
+  toMain(g);
+  empty(s, me);
+  give(s, me, { wood: 1, brick: 1 });
+  g.screen.scene = (e) => e.t === 'discover';
+  g.T.message(g.pad(me), { t: 'want', piece: 'road' });
+  const e = g.T.pending.spots.find((x) => BOARD.GRAPH.edges[x].hexes.length === 2);
+  // fog over one tile beside it, with a forest underneath: the road costs 1 wood and finds 1
+  const h = BOARD.GRAPH.edges[e].hexes[0];
+  s.board.terrain[h] = 'fog';
+  s.fog = { terrain: ['forest'], tokens: [5] };
+  g.T.tap('edge', e);
+  g.T.message(g.pad(me), { t: 'confirm' });
+  assert.equal(s.board.terrain[h], 'forest');
+  assert.equal(s.seats[me].hand.wood, 1);
+  assert.deepEqual([g.last(me).view.hand.wood, g.last(me).view.hand.brick], [0, 0]);
+  g.screen.busy = false;
+  g.T.reveal();
+  assert.equal(g.last(me).view.hand.wood, 1);
+});
+
+test('westbound: a move is paid for at once', () => {
+  const g = game('westbound'), s = g.T.state, me = s.turn;
+  toMain(g);
+  s.seats[me].hand.grain = s.seats[me].hand.coal = 3;
+  g.T.refresh();
+  g.screen.scene = (e) => e.t === 'move';
+  const u = g.last(me).view.units.find((x) => x.can), fuel = u.kind === 'train' ? 'coal' : 'grain';
+  g.T.message(g.pad(me), { t: 'want', piece: 'move', unit: u.id });
+  g.T.tap('vertex', g.T.pending.spots[0]);
+  g.T.message(g.pad(me), { t: 'confirm' });
+  assert.equal(g.last(me).rolling, true);
+  assert.ok(s.seats[me].hand[fuel] < 3);
+  assert.equal(g.last(me).view.hand[fuel], s.seats[me].hand[fuel]);
 });
 
 test('nothing playing: phones hear at once', () => {

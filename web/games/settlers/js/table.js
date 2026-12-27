@@ -258,6 +258,14 @@
       heldAt = now();
       before.forEach((v, k) => { if (!held.has(k) && (only === null || only === k)) held.set(k, { view: JSON.parse(v), news: [] }); });
     }
+    // what a player pays is gone from their hand the moment they confirm; only what comes of it
+    // waits. (Cards the same action won them are left out: they may be the surprise.)
+    function spend(seat, before, events) {
+      if (!before || !isHeld(seat)) return;
+      const was = JSON.parse(before[seat]).hand, is = T.state.seats[seat].hand, shown = held.get(seat).view.hand;
+      const won = (r) => events.reduce((n, e) => n + (e.t === 'gains' ? (e.gains[seat] || {})[r] || 0 : e.t === 'discover' && e.seat === seat ? (e.gains || {})[r] || 0 : 0), 0);
+      for (const r of Object.keys(shown)) shown[r] -= Math.max(0, was[r] + won(r) - is[r]);
+    }
     // called often: the moment the screen is done, phones catch up
     T.reveal = () => {
       if (!held.size || (deps.busy() && now() - heldAt < HOLD_MAX)) return;
@@ -296,6 +304,7 @@
       if (T.state.phase === 'over') deps.emit({ t: 'over', seat: T.state.winner });
       // (in the building window the others go on building while one player's piece goes up)
       holdPhones(before, building && T.state.phase === 'special' ? seat : null);
+      spend(seat, before, r.events);
       news(r.events);
       changed();
       return r;
