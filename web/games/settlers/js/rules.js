@@ -172,6 +172,7 @@
       turn: 0,
       setup: { index: 0, step: 'settlement', last: null },
       dice: null,
+      lastRoll: null, // { dice, event, turn }: stays after the turn is over, for the phones
       owed: {},
       victims: [],
       rows: {},     // while someone picks: victim -> their cards in the order they lie face down (never shown)
@@ -418,10 +419,12 @@
     if (!isTurn(s, seat)) return 'Not your turn';
     const dice = s.fixed || [rint(s, 6) + 1, rint(s, 6) + 1];
     s.dice = dice;
+    s.lastRoll = { dice: dice.slice(), event: null, turn: s.turnNo };
     if (!on(s, 'cities')) return settle(s, 'dice');
     // Cities & Knights: the event die comes first (the barbarians, progress cards), and what
     // it leaves to be settled is settled before the roll pays out
     const events = CK.rollEvent(s, seat, dice);
+    s.lastRoll.event = s.event;
     s.fixed = null;
     if (s.phase === 'tasks') return [{ t: 'dice', seat, dice, gains: {}, event: s.event }].concat(events);
     const out = settle(s, 'dice');
@@ -1441,6 +1444,7 @@
       mine,
       owe: s.owed[seat] || 0,
       dice: s.dice,
+      lastRoll: s.lastRoll || null, // (a game saved before there was one has none)
       freeRoads: mine ? s.freeRoads : 0,
       gold: (s.phase === 'gold' && s.gold[seat]) ? Math.min(s.gold[seat], goldLeft(s)) : 0,
       bank: Object.assign({}, s.bank),

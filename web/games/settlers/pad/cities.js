@@ -20,6 +20,16 @@
     };
     const plural = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
 
+    // ---- the event die's faces, as on the board (js/view/dice.js) -------------------------------
+    const EVENT_NAME = { ship: 'the barbarian ship', trade: 'trade', politics: 'politics', science: 'science' };
+    const EVENT_FACE = {
+      ship: ['#e8dfc8', '<path fill="#1c1c20" d="M62 18h5v66h-5z"/><path fill="#b3261e" d="M34 28q30 10 60 0-8 22 2 46-32-9-64 0 10-24 2-46z"/><path fill="#1c1c20" d="M14 66q4 22 18 22h64q14 0 18-26l5-4-3-8-12 8q-3 16-14 18H38Q24 76 22 62l-6-6z"/><path fill="#2f7fa3" d="M22 100q10-8 20 0t20 0 20 0 20 0 8 4v6H22z"/>'],
+      trade: ['#d99b1c', '<circle cx="64" cy="64" r="38" fill="#fff3cf"/><circle cx="64" cy="64" r="29" fill="none" stroke="#a87410" stroke-width="6"/><path fill="#a87410" d="M64 44l17 10v20l-17 10-17-10V54z"/>'],
+      politics: ['#2f6fd6', '<path fill="#fff3cf" d="M30 28h68v34q0 32-34 46-34-14-34-46z"/><path fill="#1f4f86" d="M38 36h52v26q0 26-26 37-26-11-26-37z"/><path fill="#ffcf6b" d="M64 46l14 8v17l-14 8-14-8V54z"/>'],
+      science: ['#3f9a4b', '<path fill="#fff3cf" d="M105.8 59.9L105.8 68.1L94.6 73.3L92.2 79.1L96.5 90.6L90.6 96.5L79.1 92.2L73.3 94.6L68.1 105.8L59.9 105.8L54.7 94.6L48.9 92.2L37.4 96.5L31.5 90.6L35.8 79.1L33.4 73.3L22.2 68.1L22.2 59.9L33.4 54.7L35.8 48.9L31.5 37.4L37.4 31.5L48.9 35.8L54.7 33.4L59.9 22.2L68.1 22.2L73.3 33.4L79.1 35.8L90.6 31.5L96.5 37.4L92.2 48.9L94.6 54.7z"/><circle cx="64" cy="64" r="14" fill="#2f6b34"/>'],
+    };
+    const eventDie = (what) => `<span class="mini event" style="background:${EVENT_FACE[what][0]}"><svg viewBox="0 0 128 128" aria-hidden="true">${EVENT_FACE[what][1]}</svg></span>`;
+
     // ---- how close the barbarians are, and whether the knights would hold ---------------------
     function strip(v) {
       const c = v.cities;
@@ -160,7 +170,7 @@
       diplomat: 'Remove a road', pillage: 'The barbarians pillage 1 of your cities', metropolis: 'Place the metropolis', retreat: 'Move your displaced knight', deserter: 'Place a knight',
     };
 
-    return { strip, upgrades, upgradesScreen, knightsScreen, cardsScreen, list, ask, ASKS, onBoard, taskBox, PLACE };
+    return { eventDie, EVENT_NAME, strip, upgrades, upgradesScreen, knightsScreen, cardsScreen, list, ask, ASKS, onBoard, taskBox, PLACE };
   }
 
   root.CITIESPAD = { create };

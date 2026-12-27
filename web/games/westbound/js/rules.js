@@ -84,6 +84,7 @@
       setup: { index: 0, step: 'city' }, // three rounds of cities, then one of rails and trains
       extra: [],           // after a turn: who may still build, the first of them now
       dice: null,
+      lastRoll: null,      // { dice, turn }: stays after the turn is over, for the phones (a number named with Native Support isn't a roll)
       owed: {},
       victims: [],
       robbed: {},
@@ -356,7 +357,9 @@
   H.roll = (s, seat) => {
     if (s.phase !== 'roll') return 'Not time to roll';
     if (seat !== s.turn) return 'Not your turn';
-    return settle(s, seat, [rint(s, 6) + 1, rint(s, 6) + 1]);
+    const dice = [rint(s, 6) + 1, rint(s, 6) + 1];
+    s.lastRoll = { dice: dice.slice(), turn: s.turnNo };
+    return settle(s, seat, dice);
   };
   function settle(s, seat, dice) {
     s.dice = dice;
@@ -716,7 +719,7 @@
       seat, mine,
       hand: Object.assign({}, p.hand), devs: p.devs.slice(), newDevs: p.newDevs.slice(),
       rails: p.rails, cities: p.cities, ready: p.ready, delivered: p.delivered, goods: s.goods, closed: !!s.closed,
-      removed: p.removed, phase: s.phase, turn: s.turn, actor: actor(s), dice: s.dice, winner: s.winner,
+      removed: p.removed, phase: s.phase, turn: s.turn, actor: actor(s), dice: s.dice, lastRoll: s.lastRoll || null, winner: s.winner,
       owe: s.owed[seat] || 0, extra: building(s), gift: mine && s.gift ? Object.assign({}, s.gift) : null, devLeft: s.deck.length || s.played.length,
       bank: Object.assign({}, s.bank),
       victims: mine && s.phase === 'steal' ? s.victims.map((k) => ({ seat: k, cards: count(s.seats[k].hand) })) : [],
