@@ -4,7 +4,7 @@
 //   { t: 'look', g: [gesture] }   gestures as in rig.js, in parts of the pad's short side from its middle
 //   { t: 'aim', dx, dy }          the thumb moved this far (same measure)
 //   { t: 'aimed', dx, dy }        the thumb was lifted; dx, dy: the direction, if it was a flick
-//   { t: 'place', piece }         put it where it is
+//   { t: 'place', piece, n }      put it where it is (n: how many are laid out already)
 const AIM = window.AIM;
 const REACH = 1.25; // a thumb across the pad goes a bit further than across the screen
 
@@ -24,7 +24,7 @@ export function createRemote({ table, map, camera, moved, send }) {
     const T = table(), all = on && T.state && map() ? T.placements() : [];
     for (const seat of aims.keys()) if (!all.some((p) => p.seat === seat)) aims.delete(seat);
     for (const place of all) {
-      const key = JSON.stringify([T.state.seats.length, place.kind, place.unit, place.first, place.ids]);
+      const key = JSON.stringify([T.state.seats.length, place.kind, place.unit, place.n, place.first, place.ids]);
       const was = aims.get(place.seat);
       if (was && was.key === key) continue;
       // (a train or a settler starts from where it stands)
@@ -60,7 +60,7 @@ export function createRemote({ table, map, camera, moved, send }) {
     if (!a) return;
     if (m.t === 'place') {
       // (a second press meant for the piece before doesn't drop this one)
-      if (m.piece === a.place.kind) { last.set(seat, a.aim.at.slice()); T.place(seat, a.aim.id); }
+      if (m.piece === a.place.kind && (m.n || 0) === a.place.n) { last.set(seat, a.aim.at.slice()); T.place(seat, a.aim.id); }
       return;
     }
     const rig = camera.rig, k = Math.min(rig.state.w, rig.state.h) * REACH, was = a.aim.id;

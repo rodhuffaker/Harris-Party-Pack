@@ -439,10 +439,12 @@
     $('touch').classList.toggle('hidden', !on);
     $('body').classList.toggle('touching', on);
     if (!on) { stepKey = ''; return; }
-    const two = !!pend && canLook(v), view = looking || (two && S.looking);
+    // with every piece laid out there is nothing left to steer, only the view
+    const full = !!pend && pend.n > 0 && !pend.more;
+    const two = !!pend && !full && canLook(v), view = looking || full || (two && S.looking);
     pad.aiming = !view;
     $('touchpad').classList.toggle('looking', view);
-    const key = pend ? `${v.actor} ${pend.piece} ${v.cities} ${v.rails}` : 'look';
+    const key = pend ? `${v.actor} ${pend.piece} ${v.cities} ${v.rails} ${pend.n}` : 'look';
     if (key !== stepKey) { stepKey = key; stepped = performance.now(); }
     if (!pend) {
       fill($('touch-head'), nav('Look around'));
@@ -453,10 +455,12 @@
     const title = placeTitle(pend);
     fill($('touch-head'), `<h3>${title}</h3>${two ? `<div class="touch-mode" role="group"><button data-touch="piece" aria-pressed="${!view}">Move piece</button><button data-touch="view" aria-pressed="${view}">Look around</button></div>` : ''}`);
     const id = pend.piece === 'move' ? pend.what : pend.piece;
-    fill($('touch-art'), view ? EYE : BUILDART.PICTURE[id] ? BUILDART.html(id, m().you.color, pics) : ARROWS);
+    fill($('touch-art'), view && !full ? EYE : BUILDART.PICTURE[id] ? BUILDART.html(id, m().you.color, pics) : ARROWS);
     // pieces that must be placed have no Cancel
     const btn = (id2, cls, text) => `<button class="${cls}" data-touch="${id2}">${text}</button>`;
-    fill($('touch-foot'), `<div class="row">${mustPlace(v, pend) ? '' : btn('cancel', 'big quiet', 'Cancel')}${btn('place', 'big', 'Place')}</div>${v.phase === 'track' ? `<div class="row">${btn('stop', 'small quiet', 'Stop laying free rails')}</div>` : ''}`);
+    const foot = !pend.n ? `<div class="row">${mustPlace(v, pend) ? '' : btn('cancel', 'big quiet', 'Cancel')}${btn('place', 'big', 'Place')}</div>`
+      : `<div class="row">${btn('back', 'big quiet', 'Undo')}${full ? '' : btn('place', 'big', 'Place')}</div><div class="row">${mustPlace(v, pend) ? '' : btn('cancel', 'big quiet', 'Cancel')}${btn('confirm', full ? 'big' : 'big quiet', confirmText(pend))}</div>`;
+    fill($('touch-foot'), `${foot}${v.phase === 'track' ? `<div class="row">${btn('stop', 'small quiet', 'Stop laying free rails')}</div>` : ''}`);
   }
   const EYE = '<svg viewBox="0 0 100 60" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 30q44-46 88 0-44 46-88 0z"/><circle cx="50" cy="30" r="12"/></g></svg>';
   const ARROWS = '<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 8v84M8 50h84M38 20l12-12 12 12M38 80l12 12 12-12M20 38 8 50l12 12M80 38l12 12-12 12" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -468,12 +472,18 @@
     if (d === 'done') { S.looking = false; draw(); } else if (d === 'piece' || d === 'view') { S.looking = d === 'view'; draw(); }
     else if (d === 'stop') act({ t: 'endTrack' });
     else if (!pend || performance.now() - stepped < 350) return; // a double press can't put down the next piece too
-    else if (d === 'place') { S.sheet = null; send({ t: 'place', piece: pend.piece }); buzz(15); }
+    else if (d === 'place') { leaveSheet(pend); send({ t: 'place', piece: pend.piece, n: pend.n || 0 }); buzz(15); }
+    else if (d === 'confirm') { leaveSheet(pend); send({ t: 'confirm' }); buzz(15); }
+    else if (d === 'back') send({ t: 'cancel', step: 1 });
     else if (d === 'cancel') send({ t: 'cancel' });
   });
   $('skip').addEventListener('click', () => { send({ t: 'skip' }); $('skip').classList.add('hidden'); });
 
-  const placeTitle = (pend) => ({ city: 'Place a city', rail: 'Lay a rail', settler: 'Place a settler', train: 'Place a train', outlaw: 'Move the outlaw', move: `Move the ${pend.what}` }[pend.piece]);
+  // rails, trains and settlers: several can be built with one Confirm
+  const confirmText = (pend) => (pend.n > 1 ? `Confirm ${pend.n} ${pend.piece}s` : 'Confirm');
+  // after something from the Build screen, back to it for whatever else there is to build
+  const leaveSheet = (pend) => { if (pend.n === undefined || S.sheet !== 'build') S.sheet = null; };
+  const placeTitle = (pend) => (pend.max > 1 ? `${pend.piece === 'rail' ? 'Lay' : 'Place'} up to ${pend.max} ${pend.piece}s` : '') || ({ city: 'Place a city', rail: 'Lay a rail', settler: 'Place a settler', train: 'Place a train', outlaw: 'Move the outlaw', move: `Move the ${pend.what}` }[pend.piece]);
   const mustPlace = (v, pend) => v.phase === 'setup' || pend.piece === 'outlaw' || v.phase === 'track';
 
   // placing a piece: tapped on the board, then Confirm here
@@ -484,14 +494,14 @@
     // what a move costs, once its end is picked
     const c = pend.cost, fare = !c ? '' : [c.fuel && `${c.fuel} ${ICON[FUEL[pend.what]]}`, c.gold && `${c.gold} 🪙`].filter(Boolean).join('  +  ') || 'Free';
     box.innerHTML = `${BUILDART.PICTURE[art] ? BUILDART.html(art, m().you.color, pics) : ''}<h3>${placeTitle(pend)}</h3>${pend.piece === 'move' ? `<p class="fare">${fare}</p>` : ''}` +
-      '<div class="row"><button class="big" id="p-confirm">Confirm</button><button class="big quiet" id="p-cancel">Cancel</button></div>';
+      `<div class="row"><button class="big" id="p-confirm">${confirmText(pend)}</button><button class="big quiet" id="p-cancel">Cancel</button></div>`;
     const ok = box.querySelector('#p-confirm');
     ok.disabled = !pend.ready;
-    ok.addEventListener('click', () => { S.sheet = null; send({ t: 'confirm' }); buzz(15); });
+    ok.addEventListener('click', () => { leaveSheet(pend); send({ t: 'confirm' }); buzz(15); });
     const cancel = box.querySelector('#p-cancel');
     const fixed = mustPlace(v, pend);
     // setup pieces, the outlaw and free rails must be placed: Cancel only clears the spot
-    cancel.textContent = fixed ? 'Clear spot' : 'Cancel';
+    cancel.textContent = fixed ? (pend.n > 1 ? 'Clear spots' : 'Clear spot') : 'Cancel';
     cancel.disabled = fixed && !pend.ready;
     cancel.addEventListener('click', () => send({ t: 'cancel' }));
     if (v.phase === 'track') {

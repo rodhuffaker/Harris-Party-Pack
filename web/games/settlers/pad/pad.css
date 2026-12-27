@@ -180,6 +180,8 @@ body.my-turn .top .status { animation: glow 1.6s ease-in-out infinite; }
 
 /* placing a piece: what it is, and the two buttons */
 .box.place { text-align: center; background: none; color: var(--ink); box-shadow: none; padding: 10px 4px; }
+.box.place .row .big { flex: 1 1 0; width: auto; padding-inline: 8px; }
+.box.place .row #p-confirm { flex-grow: 1.8; }
 .place .art { aspect-ratio: 3 / 2; margin-bottom: 14px; }
 .box.place .big.quiet, .box.place .small.quiet { background: #0b2131b0; color: var(--ink); box-shadow: inset 0 0 0 2px #ffffff26; }
 

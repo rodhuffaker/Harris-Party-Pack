@@ -491,10 +491,12 @@
     $('touch').classList.toggle('hidden', !on);
     $('body').classList.toggle('touching', on);
     if (!on) { stepKey = ''; return; }
-    const two = !!pend && canLook(v), view = looking || (two && S.looking);
+    // with every piece laid out there is nothing left to steer, only the view
+    const full = !!pend && pend.n > 0 && !pend.more;
+    const two = !!pend && !full && canLook(v), view = looking || full || (two && S.looking);
     pad.aiming = !view;
     $('touchpad').classList.toggle('looking', view);
-    const key = pend ? `${v.actor} ${pend.piece} ${pend.nth}` : 'look';
+    const key = pend ? `${v.actor} ${pend.piece} ${pend.nth} ${pend.n}` : 'look';
     if (key !== stepKey) { stepKey = key; stepped = performance.now(); }
     if (!pend) {
       fill($('touch-head'), nav('Look around'));
@@ -506,12 +508,14 @@
     const title = pend.piece === 'setup' ? (second ? 'Place a road beside it' : `Place a ${pend.first || 'settlement'}`) : placeTitle(v, pend);
     fill($('touch-head'), `<h3>${title}</h3>${two ? `<div class="touch-mode" role="group"><button data-touch="piece" aria-pressed="${!view}">Move piece</button><button data-touch="view" aria-pressed="${view}">Look around</button></div>` : ''}`);
     const id = pend.piece === 'setup' ? (second ? 'road' : pend.first || 'settlement') : pend.piece;
-    fill($('touch-art'), view ? EYE : BUILDART.known(id) ? BUILDART.html(id, m().you.color, pics) : ARROWS);
+    fill($('touch-art'), view && !full ? EYE : BUILDART.known(id) ? BUILDART.html(id, m().you.color, pics) : ARROWS);
     // pieces that must be placed can only go back a step; the second of two can be left out for some
     const btn = (id2, cls, text) => `<button class="${cls}" data-touch="${id2}">${text}</button>`;
     const free = v.phase === 'roadBuilding', other = pend.piece === 'ship' ? 'road' : 'ship';
-    fill($('touch-foot'), `<div class="row">${second ? btn('back', 'big quiet', 'Back') : mustPlace(v, pend) ? '' : btn('cancel', 'big quiet', 'Cancel')}${second && pend.ready ? btn('confirm', 'big quiet', 'Finish') : ''}${btn('place', 'big', 'Place')}</div>` +
-      (free ? `<div class="row">${v.seafarers && v.options.buildable[other] ? btn(`want-${other}`, 'small quiet', `Place a ${other} instead`) : ''}${btn('stop', 'small quiet', 'Stop building free roads')}</div>` : ''));
+    const foot = !pend.n ? `<div class="row">${second ? btn('back', 'big quiet', 'Back') : mustPlace(v, pend) ? '' : btn('cancel', 'big quiet', 'Cancel')}${second && pend.ready ? btn('confirm', 'big quiet', 'Finish') : ''}${btn('place', 'big', 'Place')}</div>`
+      : `<div class="row">${btn('back', 'big quiet', 'Undo')}${full ? '' : btn('place', 'big', 'Place')}</div><div class="row">${free ? '' : btn('cancel', 'big quiet', 'Cancel')}${btn('confirm', full ? 'big' : 'big quiet', confirmText(pend))}</div>`;
+    fill($('touch-foot'), foot +
+      (free ? `<div class="row">${!pend.n && v.seafarers && v.options.buildable[other] ? btn(`want-${other}`, 'small quiet', `Place a ${other} instead`) : ''}${btn('stop', 'small quiet', 'Stop building free roads')}</div>` : ''));
   }
   const EYE = '<svg viewBox="0 0 100 60" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 30q44-46 88 0-44 46-88 0z"/><circle cx="50" cy="30" r="12"/></g></svg>';
   const ARROWS = '<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 8v84M8 50h84M38 20l12-12 12 12M38 80l12 12 12-12M20 38 8 50l12 12M80 38l12 12-12 12" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -524,14 +528,20 @@
     else if (d === 'stop') act({ t: 'endRoadBuilding' });
     else if (d.startsWith('want-')) send({ t: 'want', piece: d.slice(5) });
     else if (!pend || performance.now() - stepped < 350) return; // a double press can't put down the next piece too
-    else if (d === 'place') { S.sheet = null; send({ t: 'place', piece: pend.piece, step: pend.nth }); buzz(15); }
-    else if (d === 'confirm') { S.sheet = null; send({ t: 'confirm' }); buzz(15); }
+    else if (d === 'place') { leaveSheet(pend); send({ t: 'place', piece: pend.piece, step: pend.nth, n: pend.n || 0 }); buzz(15); }
+    else if (d === 'confirm') { leaveSheet(pend); send({ t: 'confirm' }); buzz(15); }
     else if (d === 'cancel') send({ t: 'cancel' });
     else if (d === 'back') send({ t: 'cancel', step: 1 });
   });
   $('skip').addEventListener('click', () => { send({ t: 'skip' }); $('skip').classList.add('hidden'); });
 
-  const placeTitle = (v, pend) => CP.PLACE[pend.piece] || VP.PLACE[pend.piece] || { setup: `Place a ${pend.first || 'settlement'} and a road`, robber: v.explorers ? 'Move your pirate' : v.seafarers ? 'Move the robber or the pirate' : 'Move the robber', moveShip: 'Move a ship', fight: 'Fight the raiders' }[pend.piece] || `Place a ${PIECE[pend.piece]}`;
+  // the pieces that several can be built of with one Confirm: what to call more than one
+  const SEVERAL = { city: 'cities', wall: 'city walls' };
+  const several = (pend) => SEVERAL[pend.piece] || `${PIECE[pend.piece] || pend.piece}s`;
+  const confirmText = (pend) => (pend.n > 1 ? `Confirm ${pend.n} ${several(pend)}` : 'Confirm');
+  // after something from the Build (or Knights) screen, back to it for whatever else there is to build
+  const leaveSheet = (pend) => { if (pend.n === undefined || !['build', 'knights'].includes(S.sheet)) S.sheet = null; };
+  const placeTitle = (v, pend) => (pend.max > 1 ? `${pend.piece === 'wall' ? 'Build' : 'Place'} up to ${pend.max} ${several(pend)}` : '') || CP.PLACE[pend.piece] || VP.PLACE[pend.piece] || { setup: `Place a ${pend.first || 'settlement'} and a road`, robber: v.explorers ? 'Move your pirate' : v.seafarers ? 'Move the robber or the pirate' : 'Move the robber', moveShip: 'Move a ship', fight: 'Fight the raiders' }[pend.piece] || `Place a ${PIECE[pend.piece]}`;
   const mustPlace = (v, pend) => v.phase === 'setup' || pend.piece === 'robber' || pend.piece === 'camel' || v.phase === 'roadBuilding' || BOARD_TASKS.includes(pend.piece);
 
   // placing a piece: tapped on the board, then Confirm here
@@ -541,17 +551,17 @@
     const title = placeTitle(v, pend);
     const art = pend.piece === 'setup' ? pend.first || 'settlement' : BUILDART.PICTURE[pend.piece] || BUILDART.VOYAGE[pend.piece] ? pend.piece : null;
     box.innerHTML = `${art ? BUILDART.html(art, m().you.color, pics) : ''}<h3>${title}</h3>` +
-      '<div class="row"><button class="big" id="p-confirm">Confirm</button><button class="big quiet" id="p-cancel">Cancel</button></div>';
+      `<div class="row"><button class="big" id="p-confirm">${confirmText(pend)}</button><button class="big quiet" id="p-cancel">Cancel</button></div>`;
     const ok = box.querySelector('#p-confirm');
     ok.disabled = !pend.ready;
-    ok.addEventListener('click', () => { S.sheet = null; send({ t: 'confirm' }); buzz(15); });
+    ok.addEventListener('click', () => { leaveSheet(pend); send({ t: 'confirm' }); buzz(15); });
     const cancel = box.querySelector('#p-cancel');
     const fixed = mustPlace(v, pend);
-    // setup pieces, the robber and free roads must be placed: Cancel only clears the spot
-    cancel.textContent = fixed ? 'Clear spot' : 'Cancel';
+    // setup pieces, the robber and free roads must be placed: Cancel only clears the spots
+    cancel.textContent = fixed ? (pend.n > 1 ? 'Clear spots' : 'Clear spot') : 'Cancel';
     cancel.disabled = fixed && !pend.ready && pend.step !== 'road';
     cancel.addEventListener('click', () => send({ t: 'cancel' }));
-    if (v.phase === 'roadBuilding' && v.seafarers) {
+    if (v.phase === 'roadBuilding' && v.seafarers && !pend.n) {
       // a free piece can be a road or a ship
       const other = pend.piece === 'ship' ? 'road' : 'ship';
       if (v.options.buildable[other]) {

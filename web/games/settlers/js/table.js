@@ -15,6 +15,9 @@
 // Phones send { t: 'hb' | 'name' | 'claim' | 'want' | 'confirm' | 'cancel' | 'throw' | 'act' }.
 // A placement (a setup piece, a build, the robber) is "pending": its spots glow
 // on the board, a tap picks one, and only the player whose piece it is can Confirm.
+// Pieces that are built (MANY) can be laid out several at a time (plan.js): `put` is the spots
+// picked so far, `more` where another could go, `swap` where the last could go instead. One
+// Confirm builds them all.
 (function (root) {
   'use strict';
   const req = (name, file) => root[name] || (typeof require === 'function' ? require(file) : null);
@@ -23,6 +26,7 @@
   const SEATS = req('SEATS', './seats.js');
   const BOARD = req('BOARD', './board.js');
   const RECAP = req('RECAP', './recap.js');
+  const PLAN = req('PLAN', './plan.js');
   const { CK, CITIES, EX, EXPLORERS } = RULES;
 
   const CPU_STEP = 2200;      // ms between CPU moves: slow enough to follow on the tablet
@@ -42,6 +46,9 @@
   // pieces chosen in two taps: a settlement then its road (setup), a ship then where it sails
   // to, and the like for Cities & Knights (CITIES.TWO)
   const TWO_STEP = Object.assign({ setup: true, moveShip: true, sail: true }, ...CITIES.TWO.map((k) => ({ [k]: true })));
+  // built from the hand, so one Confirm can be for several
+  const MANY = ['road', 'bridge', 'ship', 'settlement', 'city', 'wall', 'knight'].concat(EXPLORERS.BUILD);
+  const costOf = (kind) => RULES.COST[kind] || CITIES.COST[kind];
   // is everything picked that has to be?
   const stepOf = (p) => (TWO_STEP[p.kind] && p.at !== null ? 2 : 1);
   const picked = (p) => p.at !== null && (!TWO_STEP[p.kind] || p.road !== null || CITIES.MAY_STOP.includes(p.kind));
@@ -107,6 +114,33 @@
       return RULES.actor(s);
     }
 
+    // what a confirmed piece does
+    const buildAction = (kind, at) => (kind in CITIES.TAP ? CK.action(kind, at, null) : { t: 'build', piece: kind, at });
+    const many = (p) => MANY.includes(p.kind) && T.state.phase !== 'setup';
+    // lay a placement's pieces out again on the board as it is now
+    function plan(p, put) {
+      const s = T.state, free = s.phase === 'roadBuilding';
+      const l = PLAN.look({
+        state: s, apply: (x, a) => RULES.apply(x, p.seat, a), spots: (x) => RULES.spots(x, p.seat, p.kind), action: (at) => buildAction(p.kind, at),
+        // the fog off a tile is seen before anything else is built; free roads don't run on into paid ones
+        stop: (x, events) => events.some((e) => e.t === 'discover') || (free && x.phase !== 'roadBuilding'),
+      }, put);
+      const me = l.state.seats[p.seat], left = me.pieces[p.kind === 'knight' ? 'knight1' : p.kind];
+      let more = !l.more.length ? 0 : free ? Math.min(l.state.freeRoads, left) : PLAN.most(me.hand, costOf(p.kind), left);
+      // (a road opens up new spots, and two crews can share a caravel; nothing else does)
+      if (!['road', 'bridge', 'ship', 'crew'].includes(p.kind)) more = Math.min(more, l.more.length);
+      p.put = l.put; p.more = l.more; p.swap = l.swap;
+      p.max = l.put.length + more;
+      p.at = l.put.length ? l.put[l.put.length - 1] : null;
+      p.spots = [...new Set((l.more.length ? l.more : l.swap).concat(l.put))];
+    }
+    // a tap on the board: another piece, one taken back, or the last one moved
+    function planTap(p, id) {
+      const put = PLAN.tap(p, id);
+      if (put) plan(p, put);
+      return !!put;
+    }
+
     // setup pieces, the robber and free roads open by themselves; builds open on 'want'
     function refreshPending() {
       const s = T.state;
@@ -132,14 +166,17 @@
         } else if ((s.phase === 'main' || s.phase === 'special') && old && !old.auto && old.seat === seat) next = { seat, kind: old.kind, auto: false };
       }
       if (next) {
-        next.spots = next.kind === 'robber' ? RULES.robberSpots(s)
-          : next.kind === 'moveShip' ? RULES.moveSpots(s, next.seat)
-            : RULES.spots(s, next.seat, next.kind === 'setup' ? 'settlement' : next.kind);
         next.free = !!next.free;
-        next.at = old && old.seat === next.seat && old.kind === next.kind && next.spots.includes(old.at) ? old.at : null;
-        if (TWO_STEP[next.kind]) {
-          next.roadSpots = next.at === null ? [] : secondSpots(next.kind, next.at, next.seat);
-          next.road = old && old.kind === next.kind && next.at !== null && next.roadSpots.includes(old.road) ? old.road : null;
+        if (many(next)) plan(next, old && old.seat === next.seat && old.kind === next.kind ? old.put || [] : []);
+        else {
+          next.spots = next.kind === 'robber' ? RULES.robberSpots(s)
+            : next.kind === 'moveShip' ? RULES.moveSpots(s, next.seat)
+              : RULES.spots(s, next.seat, next.kind === 'setup' ? 'settlement' : next.kind);
+          next.at = old && old.seat === next.seat && old.kind === next.kind && next.spots.includes(old.at) ? old.at : null;
+          if (TWO_STEP[next.kind]) {
+            next.roadSpots = next.at === null ? [] : secondSpots(next.kind, next.at, next.seat);
+            next.road = old && old.kind === next.kind && next.at !== null && next.roadSpots.includes(old.road) ? old.road : null;
+          }
         }
         if (!next.spots.length) next = null;
       }
@@ -151,8 +188,7 @@
         const w = T.wpend[k];
         const v = s && s.phase === 'special' && !T.veil ? RULES.view(s, w.seat) : null;
         if (!v || !v.special || !v.options.buildable[w.kind]) { delete T.wpend[k]; continue; }
-        w.spots = RULES.spots(s, w.seat, w.kind);
-        if (!w.spots.includes(w.at)) w.at = null;
+        plan(w, w.put);
       }
       if (JSON.stringify(T.wpend) !== was) changed = true;
       if (changed) deps.emit({ t: 'pending' });
@@ -181,6 +217,8 @@
           : { piece: q.kind, ready: q.at !== null };
         // (with some expansions a building of the setup is a port or a city)
         if (q.kind === 'setup' && T.setupPiece() !== 'settlement') p.first = T.setupPiece();
+        // how many are laid out, how many there could be, and is there room for one more?
+        if (q.put) Object.assign(p, { n: q.put.length, max: q.max, more: q.more.length > 0 });
         if (onTv()) p.nth = stepOf(q);
       }
       // while the dice are still tumbling on the tablet, phones keep the hand they had
@@ -415,6 +453,7 @@
         else if (p.spots.includes(id)) { p.at = id; p.roadSpots = secondSpots(p.kind, id, p.seat); p.road = null; }
         else return false;
       } else if (TAP_KIND[p.kind] !== kind || !p.spots.includes(id)) return false;
+      else if (p.put) { if (!planTap(p, id)) return false; }
       else p.at = id;
       deps.emit({ t: 'pending' });
       for (const pad of padsOfSeat(p.seat)) sendTo(pad);
@@ -423,27 +462,33 @@
 
     // ---- on a TV ------------------------------------------------------------------------
     // who has a piece to put down now, and where it may go: { seat, kind, step 1 or 2, shape
-    // of the spots, their ids, first: what the first step picked (and shape0, its shape) }
+    // of the spots, their ids, n: how many are laid out already, first: what the first step picked (and shape0, its shape) }
     T.placements = () => {
       const out = [], p = T.pending;
       if (p && !robot(p.seat)) {
         if (isHeld(p.seat)) return out;
         const two = stepOf(p) === 2;
         const shape = p.kind === 'setup' ? (two ? 'edge' : 'vertex') : TAP_KIND[p.kind];
-        const ids = two ? p.roadSpots : p.spots;
-        if (ids.length) out.push({ seat: p.seat, kind: p.kind, step: stepOf(p), shape, ids, first: two ? p.at : null, shape0: p.kind === 'setup' ? 'vertex' : shape, window: false });
+        const ids = two ? p.roadSpots : p.put ? p.more : p.spots;
+        if (ids.length) out.push({ seat: p.seat, kind: p.kind, step: stepOf(p), n: p.put ? p.put.length : 0, shape, ids, first: two ? p.at : null, shape0: p.kind === 'setup' ? 'vertex' : shape, window: false });
       } else if (!p) {
-        for (const w of Object.values(T.wpend)) if (!robot(w.seat) && !isHeld(w.seat) && w.spots.length) out.push({ seat: w.seat, kind: w.kind, step: 1, shape: TAP_KIND[w.kind], ids: w.spots, first: null, shape0: null, window: true });
+        for (const w of Object.values(T.wpend)) if (!robot(w.seat) && !isHeld(w.seat) && w.more.length) out.push({ seat: w.seat, kind: w.kind, step: 1, n: w.put.length, shape: TAP_KIND[w.kind], ids: w.more, first: null, shape0: null, window: true });
       }
       return out;
     };
-    // put this seat's piece down on a spot. The last spot it needs also confirms it.
+    // put this seat's piece down on a spot. The last spot it needs also confirms it, unless
+    // there is room for more of them: then it stays see-through until Confirm.
     T.place = (seat, id) => {
       const at = T.placements().find((x) => x.seat === seat);
       if (!at || !at.ids.includes(id)) return false;
-      if (at.window) { T.wpend[seat].at = id; confirm(seat); return true; }
+      const p = at.window ? T.wpend[seat] : T.pending;
+      if (p.put) {
+        planTap(p, id);
+        if (p.put.length === 1 && !p.more.length) confirm(seat);
+        else { deps.emit({ t: 'pending' }); for (const pad of padsOfSeat(seat)) sendTo(pad); }
+        return true;
+      }
       if (!T.tap(at.shape, id)) return false;
-      const p = T.pending;
       if (picked(p) && !(TWO_STEP[p.kind] && p.road === null && p.roadSpots.length)) confirm(seat);
       return true;
     };
@@ -461,22 +506,22 @@
       const fits = Object.values(T.wpend).filter((w) => !robot(w.seat) && TAP_KIND[w.kind] === kind && w.spots.includes(id));
       if (!fits.length) return false;
       const w = fits.sort((a, b) => b.since - a.since)[0];
-      w.at = id;
+      if (!planTap(w, id)) return false;
       deps.emit({ t: 'pending' });
       for (const pad of padsOfSeat(w.seat)) sendTo(pad);
       return true;
     }
 
     function confirm(seat) {
-      const w = T.wpend[seat];
-      if (w) {
-        if (w.at === null) return;
-        const r = run(seat, { t: 'build', piece: w.kind, at: w.at });
-        if (r.ok) { delete T.wpend[seat]; changed(); }
+      const p = T.wpend[seat] || T.pending;
+      if (!p || p.seat !== seat || p.at === null) return;
+      if (p.put) {
+        // (each was tried on a copy just now, in this order, so they all go through)
+        if (T.wpend[seat]) delete T.wpend[seat]; else T.pending = null;
+        for (const at of p.put) if (!run(seat, buildAction(p.kind, at)).ok) break;
+        changed();
         return;
       }
-      const p = T.pending;
-      if (!p || p.seat !== seat || p.at === null) return;
       if (p.kind === 'setup') {
         if (p.road === null) return;
         // both or neither: check the pair on a copy first
@@ -495,7 +540,7 @@
       else if (p.kind === 'moveShip') { if (p.road === null) return; a = { t: 'moveShip', from: p.at, to: p.road }; }
       else if (p.kind in CITIES.TAP) { if (!picked(p)) return; a = CK.action(p.kind, p.at, p.road); }
       else if (EXPLORERS.DO.includes(p.kind)) { if (!picked(p)) return; a = EX.action(p.kind, p.at, p.road); }
-      else a = { t: 'build', piece: p.kind, at: p.at };
+      else return;
       const r = run(seat, a);
       if (r.ok && !p.auto) { T.pending = null; changed(); }
     }
@@ -539,7 +584,7 @@
             // the building window: everyone in it places their own piece at the same time
             if (!v.special) return;
             if (!v.options.buildable[m.piece]) { deps.send(pad, { t: 'oops', why: (v.options.buildWhy || {})[m.piece] || "You can't build that now" }); return; }
-            T.wpend[seat] = { seat, kind: m.piece, at: null, spots: RULES.spots(T.state, seat, m.piece), since: now() };
+            T.wpend[seat] = { seat, kind: m.piece, at: null, spots: [], put: [], since: now() };
             changed();
             return;
           }
@@ -561,16 +606,25 @@
           changed();
           return;
         }
-        case 'cancel':
+        case 'cancel': {
+          // (step: only the last piece laid out is taken back)
+          const q = T.wpend[seat] || T.pending;
+          if (m.step && q && q.seat === seat && q.put && q.put.length) {
+            plan(q, q.put.slice(0, -1));
+            deps.emit({ t: 'pending' });
+            changed();
+            return;
+          }
           if (T.wpend[seat]) { delete T.wpend[seat]; changed(); return; }
           if (T.pending && T.pending.seat === seat) {
-            if (T.pending.auto) { T.pending.at = null; if (TWO_STEP[T.pending.kind]) { T.pending.road = null; T.pending.roadSpots = []; } }
+            if (T.pending.auto) { T.pending.at = null; if (T.pending.put) T.pending.put = []; if (TWO_STEP[T.pending.kind]) { T.pending.road = null; T.pending.roadSpots = []; } }
             else if (TWO_STEP[T.pending.kind] && T.pending.at !== null && m.step) { T.pending.at = null; T.pending.road = null; T.pending.roadSpots = []; }
             else T.pending = null;
             deps.emit({ t: 'pending' });
             changed();
           }
           return;
+        }
         case 'confirm': confirm(seat); return;
         case 'throw': {
           const power = Math.max(0, Math.min(1, Number(m.power) || 0.5));
