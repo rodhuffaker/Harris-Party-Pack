@@ -32,7 +32,6 @@
     m: null,          // the last lobby or state message
     sheet: null,      // what the middle shows instead of the action tiles: 'build', 'cards', 'trade', 'fish', 'voyage', 'upgrades' or 'knights'
     view: null,       // the development card opened up to read (see openViewer)
-    discard: zero(),
     gold: zero(),     // gold picks (Seafarers)
     victim: null,     // steal: who
     taken: null,      // steal: the card tapped, until the answer comes
@@ -190,7 +189,7 @@
     TR.take(v, m.names);
     if (S.sheet === 'trade' && !TR.mode(v)) S.sheet = null;
     if (S.sheet === 'fish' && !v.options.trade) S.sheet = null;
-    if (!v.owe) S.discard = zero();
+    GB.take(v);
     if (!v.gold) S.gold = zero();
     if (v.phase !== 'steal') S.victim = S.taken = null;
     FLY.counted();
@@ -299,7 +298,7 @@
     if (v.phase === 'over') { shown = 'over'; html = `<div class="box win"><h2>${v.winner === v.seat ? 'You win!' : `${esc(nameOf(v.winner))} wins!`}</h2></div>`; }
     // (m.rolling: the main screen is busy, so what this phone last knew can be read but not acted on)
     else if (m().rolling) { /* the tiles */ }
-    else if (v.owe) { shown = 'owe'; box = discardBox(v); }
+    else if (v.owe) { shown = 'owe'; box = GB.box(v.cities ? '' : 'You have more than 7 cards.'); end = `<button class="big" data-do="give"${GB.full() ? '' : ' disabled'}>Give these back</button>`; }
     else if (v.gold) { shown = 'gold'; box = goldBox(v); }
     else if (v.cities && v.cities.task) { shown = 'task'; box = CP.taskBox(v); }
     else if (pend && m().tv) { shown = 'aim'; }
@@ -313,7 +312,7 @@
     } else if (trading(v)) { shown = 'trade'; drawTrade(v); }
     else if (S.sheet === 'fish') { shown = 'fish'; box = fishBox(v); }
     drawTouch(v, shown === 'aim' ? pend : null, shown === 'look');
-    if (shown !== 'trade') { tradeKey = null; if (box) fillWith(p, box); else fill(p, html); }
+    if (shown !== 'trade') { tradeKey = null; if (!box) fill(p, html); else if (p.firstChild !== box) fillWith(p, box); }
 
     if (shown) fill(main, '');
     else if (v.mine && v.phase === 'special') {
@@ -334,6 +333,7 @@
     }
     if (shown !== 'trade') fill(foot, end);
     $('mid').classList.toggle('home', shown === 'home');
+    $('mid').classList.toggle('giving', shown === 'owe');
     if (shown !== middle) { middle = shown; $('mid').scrollTop = 0; }
   }
 
@@ -360,8 +360,13 @@
   }
   $('hand').addEventListener('click', (e) => {
     const b = e.target.closest('[data-res]');
-    if (b && trading(S.m.view)) TR.tapHand(S.m.view, b.dataset.res);
+    if (b && giving(S.m.view)) GB.tap(S.m.view, b.dataset.res);
+    else if (b && trading(S.m.view)) TR.tapHand(S.m.view, b.dataset.res);
   });
+
+  // ---- a 7: giveback.js draws the cards going back, and the hand above them loses them -------
+  const GB = GIVEBACK.create({ icon: ICON, name: RES_NAME, toast, buzz, redraw: () => draw() });
+  const giving = (v) => !!v.owe && !m().rolling;
 
   // ---- Cities & Knights: cities.js draws its screens ----------------------------------------
   const CP = CITIESPAD.create({
@@ -478,6 +483,7 @@
     } else if (d.card) openViewer(d.card, !!d.fresh, false, b.querySelector('.dc'));
     else if (d.play) act({ t: 'play', card: d.play });
     else if (d.read) openViewer(d.read, false, false, b.querySelector('.dc'));
+    else if (d.do === 'give') { if (GB.full()) { act({ t: 'discard', cards: GB.cards() }); buzz(20); } }
     else if (d.do) { S.sheet = null; act({ t: d.do === 'pass' ? 'passBuild' : 'endTurn' }); }
   });
 
@@ -579,22 +585,6 @@
       stop.addEventListener('click', () => act({ t: 'endRoadBuilding' }));
       box.appendChild(stop);
     }
-    return box;
-  }
-
-  // a 7: give back half
-  function discardBox(v) {
-    const box = document.createElement('div');
-    box.className = 'box';
-    const chosen = total(S.discard);
-    box.innerHTML = `<h3>Give back ${v.owe} cards</h3><p>${v.cities ? '' : 'You have more than 7 cards. '}Pick ${v.owe} to give back. (${chosen} of ${v.owe})</p>`;
-    box.appendChild(steppers(S.discard, v.hand, () => draw()));
-    const b = document.createElement('button');
-    b.className = 'big';
-    b.textContent = 'Give these back';
-    b.disabled = chosen !== v.owe;
-    b.addEventListener('click', () => act({ t: 'discard', cards: Object.assign({}, S.discard) }));
-    box.appendChild(b);
     return box;
   }
 
@@ -759,8 +749,8 @@
   // a stolen card on its way in or out (stolen.js): its pile counts it when it gets there
   const FLY = STOLEN.create({ toast, buzz, icon: ICON, name: RES_NAME, live: () => S.screen === 'game', redraw: () => { if (S.m && S.m.t === 'state') drawHand(S.m.view); } });
   function drawHand(v) {
-    // while trading, the cards laid on the table have left the hand, and a tap lays another
-    const h = trading(v) ? TR.hand(v) : { left: v.hand, badge: {}, tap: false }, tag = h.tap ? 'button' : 'div';
+    // while trading or giving back, the cards laid down have left the hand, and a tap lays another
+    const h = giving(v) ? { left: GB.left(v.hand), badge: {}, tap: true } : trading(v) ? TR.hand(v) : { left: v.hand, badge: {}, tap: false }, tag = h.tap ? 'button' : 'div';
     const away = FLY.off(), n = (r) => Math.max(0, h.left[r] + (away[r] || 0));
     const card = (r) => `<${tag} class="card res-${r} ${n(r) ? '' : 'none'}"${h.tap ? ` data-res="${r}"` : ''}><span class="ic">${ICON[r]}</span><b>${n(r)}</b><small>${RES_NAME[r]}</small>${h.badge[r] ? `<span class="rate">${h.badge[r]}</span>` : ''}</${tag}>`;
     // the commodities stand in a smaller row under the resources

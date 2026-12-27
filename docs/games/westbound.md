@@ -100,7 +100,7 @@ web/games/westbound/
   js/view/overlay.js           name tags, banners and offers over the map
   js/rig.js, js/view/camera.js, remote.js, js/aim.js   the views, and steering from a phone on a TV
   sounds/                      see CREDITS.md there
-  pad/                         the phone page; book.js there draws the ? button, the playbook and the tutorial box, with Settlers' pad/book.css; a stolen card is Settlers' pad/stolen.js
+  pad/                         the phone page; book.js there draws the ? button, the playbook and the tutorial box, with Settlers' pad/book.css; a stolen card is Settlers' pad/stolen.js, and giving back half on a 7 its pad/giveback.js
 ```
 
 - The cities are in `tools/westbound/cities.js`; the tiles, numbers and train tracks are at the top of `tools/westbound/map.js`, which also bends public-domain coasts and state lines (Natural Earth and Census) to fit under them. Its first lines say how to run it. The suggested start is `FIRST` in `js/board.js`.

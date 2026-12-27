@@ -124,14 +124,6 @@ body.my-turn .top .status { animation: glow 1.6s ease-in-out infinite; }
 .who { display: inline-flex; align-items: center; gap: 6px; font-weight: 800; }
 .label { font-weight: 800; margin: 10px 0 4px !important; }
 
-/* +/- steppers */
-.steps { display: grid; gap: 6px; }
-.step { display: grid; grid-template-columns: 30px 1fr 44px 30px 44px; align-items: center; gap: 6px; padding: 4px 6px; border-radius: 12px; background: #00000008; }
-.step .ic { font-size: 22px; text-align: center; }
-.step .nm small { color: #7a6a52; }
-.step button { width: 44px; height: 40px; border: 0; border-radius: 10px; background: #2c22151a; color: var(--paper-ink); font-size: 22px; font-weight: 800; }
-.step b { text-align: center; font-size: 20px; }
-
 /* sheets */
 .sheet-head { display: flex; align-items: center; }
 .sheet-head .x { margin-left: auto; border: 0; background: #0000000f; width: 36px; height: 36px; border-radius: 50%; color: var(--paper-ink); }
