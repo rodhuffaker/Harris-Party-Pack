@@ -12,6 +12,9 @@
 //
 // deps.tutor(): the parts of the tutorial switched on in Settings, for the phones (js/tutor.js).
 //
+// deps.kept() and deps.keep(opts): the lobby's options as they were picked last time, read when
+// a table is made and written whenever one is changed.
+//
 // Phones send { t: 'hb' | 'name' | 'claim' | 'want' | 'confirm' | 'cancel' | 'throw' | 'act' }.
 // A placement (a setup piece, a build, the robber) is "pending": its spots glow
 // on the board, a tap picks one, and only the player whose piece it is can Confirm.
@@ -53,10 +56,24 @@
   const stepOf = (p) => (TWO_STEP[p.kind] && p.at !== null ? 2 : 1);
   const picked = (p) => p.at !== null && (!TWO_STEP[p.kind] || p.road !== null || CITIES.MAY_STOP.includes(p.kind));
 
+  // the lobby's options, and what each may be (goal and expansions have rules of their own)
+  const OPTIONS = { layout: ['random', 'beginner'], tokens: ['random', 'spiral'], timer: [0, 60, 90, 120] };
+  // options as they were stored, without anything this version doesn't know
+  function options(was) {
+    const o = was || {}, ex = o.expansions || {};
+    const out = { expansions: {}, goal: Number.isInteger(o.goal) && o.goal >= RULES.GOAL.min && o.goal <= RULES.GOAL.max ? o.goal : null };
+    for (const [k, may] of Object.entries(OPTIONS)) out[k] = may.includes(o[k]) ? o[k] : may[0];
+    for (const x of RULES.EXPANSIONS) out.expansions[x.id] = ex[x.id] === true;
+    return out;
+  }
+
   function create(deps, saved) {
+    // what was picked, to remember for next time: not the big island a fifth player brought in
+    const picks = options((deps.kept && deps.kept()) || (saved && saved.opts));
+    const keep = () => { if (deps.keep) deps.keep(picks); };
     const T = {
       seats: saved ? saved.seats : SEATS.create(),
-      opts: saved ? saved.opts : { layout: 'random', tokens: 'random', timer: 0 },
+      opts: saved ? saved.opts : options(picks),
       state: saved ? saved.state : null,
       pending: null,
       // what has happened so far, for the recap at the end (js/recap.js). A game saved before
@@ -388,7 +405,8 @@
     T.setOption = (key, value) => {
       if (T.state || !Object.prototype.hasOwnProperty.call(T.opts, key)) return false;
       if (key === 'expansions' || key === 'goal') return false;
-      T.opts[key] = value;
+      T.opts[key] = picks[key] = value;
+      keep();
       deps.emit({ t: 'seats' });
       return true;
     };
@@ -397,7 +415,8 @@
     T.goal = () => T.opts.goal || RULES.winFor(T.opts.expansions);
     T.setGoal = (points) => {
       if (T.state || !Number.isInteger(points) || points < RULES.GOAL.min || points > RULES.GOAL.max) return false;
-      T.opts.goal = points === RULES.winFor(T.opts.expansions) ? null : points;
+      T.opts.goal = picks.goal = points === RULES.winFor(T.opts.expansions) ? null : points;
+      keep();
       deps.emit({ t: 'seats' });
       broadcast();
       return true;
@@ -407,7 +426,23 @@
     T.setExpansion = (id, on) => {
       if (T.state || !Object.prototype.hasOwnProperty.call(T.opts.expansions, id)) return false;
       if (id === 'fiveSix' && !on && T.seats.list.length > BASE_MAX) return false;
-      T.opts.expansions[id] = !!on;
+      T.opts.expansions[id] = picks.expansions[id] = !!on;
+      keep();
+      deps.emit({ t: 'seats' });
+      broadcast();
+      return true;
+    };
+
+    // the Defaults button: every option as it was before anyone picked (a fifth player still
+    // brings in the bigger board)
+    const plain = () => { const was = T.opts; T.opts = options(); fitSeats(); const o = T.opts; T.opts = was; return o; };
+    const same = (a, b) => JSON.stringify(options(a)) === JSON.stringify(options(b));
+    T.usual = () => same(picks, null) && same(T.opts, plain());
+    T.defaults = () => {
+      if (T.state) return false;
+      T.opts = plain();
+      Object.assign(picks, options());
+      keep();
       deps.emit({ t: 'seats' });
       broadcast();
       return true;

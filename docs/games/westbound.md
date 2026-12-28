@@ -10,6 +10,7 @@ It is modeled on the board game *Settlers of America: Trails to Rails*, with its
 
 - **Goal.** Deliver all your goods: 8 with four or more players, 10 with two or three. A quick game, picked in the lobby, is 5.
 - **Start.** *Placed for you* (the lobby's default) is the rulebook's suggested start: everyone has three cities, a rail, a train and three cards, and the numbers are in set places. Which of the sets each player gets is random. With *Choose your own*, each player places a city on one of the eastern spots, in turn order, then backwards, then in turn order again. The third city pays a card from each tile it touches. Then, backwards, each player lays a rail beside one of their cities, and their first train starts there. Everyone has 3 gold. There are always 12 cities at the start (18 on the Expansion map); those left over belong to nobody, and anyone can deliver there.
+- **The lobby’s options** stay as you left them for the next game; **Defaults** puts them back to the usual. The Expansion map isn’t remembered if only a fifth player brought it in.
 - **Roll.** Each tile showing the number pays 1 card to each city on it. A roll that pays you nothing gives you 1 gold.
 - **Then trade, build and move**, in any order, as often as you can pay. Players may also give each other cards for nothing.
 - **Then everyone else builds.** Each other player in order may build and buy cards, but not trade, move, deliver or play cards. Someone who can't pay for anything is passed over, and someone who does nothing for 30 seconds too.

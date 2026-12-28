@@ -212,3 +212,40 @@ test('phones keep the last roll in their corner, and get a new one only once the
   tick(3000);
   for (const p of [1, 2]) assert.deepEqual(last(p).view.lastRoll, roll);
 });
+
+test('the lobby opens with the options picked last time', () => {
+  let json = null;
+  const deps = { send() {}, emit() {}, now: () => 1000, seed: 9, first: () => 0, kept: () => JSON.parse(json), keep: (o) => { json = JSON.stringify(o); } };
+  const T = TABLE.create(deps), usual = Object.assign({}, T.opts);
+  for (let i = 1; i <= 5; i++) T.join({ pad: i, phone: `p${i}`, name: `N${i}` });
+  T.setOption('start', 'choose');
+  T.setOption('goods', 'quick');
+  T.setOption('timer', 90);
+  assert.equal(T.opts.map, 'big');
+  // (the big map came with the fifth player: nobody picked it)
+  assert.deepEqual(TABLE.create(deps).opts, { map: 'usa', start: 'choose', goods: 'quick', timer: 90 });
+  TABLE.create(deps).setOption('map', 'big');
+  assert.equal(TABLE.create(deps).opts.map, 'big');
+  for (const bad of ['7', '{"map":"moon","start":1,"goods":"toString","timer":7,"x":1}']) {
+    json = bad;
+    assert.deepEqual(TABLE.create(deps).opts, usual, bad);
+  }
+});
+
+test('Defaults puts every option back, but keeps the big map while five are seated', () => {
+  let json = null;
+  const deps = { send() {}, emit() {}, now: () => 1000, seed: 9, first: () => 0, kept: () => JSON.parse(json), keep: (o) => { json = JSON.stringify(o); } };
+  const T = TABLE.create(deps), usual = Object.assign({}, T.opts);
+  for (let i = 1; i <= 5; i++) T.join({ pad: i, phone: `p${i}`, name: `N${i}` });
+  assert.equal(T.usual(), true);
+  T.setOption('goods', 'quick');
+  assert.equal(T.usual(), false);
+  assert.equal(T.defaults(), true);
+  assert.deepEqual(T.opts, Object.assign({}, usual, { map: 'big' }));
+  T.drop(T.seats.list[4].seat);
+  T.defaults();
+  assert.deepEqual(T.opts, usual);
+  assert.deepEqual(TABLE.create(deps).opts, usual);
+  T.start();
+  assert.equal(T.defaults(), false);
+});
