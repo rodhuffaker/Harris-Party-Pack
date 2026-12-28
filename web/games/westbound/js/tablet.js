@@ -119,7 +119,11 @@ function send(pad, msg) {
 let tumbling = false; // the dice are in the air
 let ending = false; // someone has won, but the screen hasn't said so yet
 const busy = () => (T.state && T.state.phase === 'over' ? ending : tumbling || cine.playing || cards.flying || onRoad() > 0);
-const deps = { send, emit, busy, tv: () => tv, tutor: () => tutor, now: () => Date.now(), seed: (Math.random() * 2 ** 32) >>> 0 };
+// the lobby's options, remembered for the next game
+const OPTIONS = 'hpp-westbound-options';
+const kept = () => { try { return JSON.parse(recall(OPTIONS)); } catch (e) { return null; } };
+const keep = (opts) => remember(OPTIONS, JSON.stringify(opts));
+const deps = { send, emit, busy, kept, keep, tv: () => tv, tutor: () => tutor, now: () => Date.now(), seed: (Math.random() * 2 ** 32) >>> 0 };
 let T = TABLE.create(deps);
 
 function actor() {
@@ -382,12 +386,14 @@ function drawLobby() {
   $('count').textContent = `${n} / ${most}`;
   $('start').disabled = n < T.least || n > most;
   // a fifth seat is open too: taking it brings in the big map
+  $('defaults').disabled = T.usual();
   $('add-cpu').disabled = n >= SEATS.MAX;
   $('start-hint').textContent = n < T.least ? `You need ${T.least} to ${most} players. Add a CPU to fill a seat.` : tv ? 'Turns go in the order of the name tags. Drag one to change it.' : 'Drag the name tags to where everyone is sitting, then start.';
   for (const b of document.querySelectorAll('[data-opt]')) b.classList.toggle('on', String(T.opts[b.dataset.opt]) === b.dataset.val);
   document.querySelector('[data-opt="map"][data-val="usa"]').disabled = n > RULES.SIZE.usa.players;
 }
 
+$('defaults').addEventListener('click', () => T.defaults());
 $('add-cpu').addEventListener('click', () => T.addCpu());
 $('start').addEventListener('click', () => { sfx.unlock(); T.start(); });
 for (const b of document.querySelectorAll('[data-opt]')) {

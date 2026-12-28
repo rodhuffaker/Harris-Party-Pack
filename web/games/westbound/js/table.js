@@ -12,6 +12,9 @@
 //
 // deps.busy(): is the screen still acting something out? Phones wait for it (see `held`), and
 // T.reveal(), called often, lets them catch up the moment it is done.
+//
+// deps.kept() and deps.keep(opts): the lobby's options as they were picked last time, read when
+// a table is made and written whenever one is changed.
 (function (root) {
   'use strict';
   const req = (name, file) => root[name] || (typeof require === 'function' ? require(file) : null);
@@ -37,10 +40,19 @@
   // built from the hand, so one Confirm can be for several (not a train that is being rebuilt)
   const many = (p) => ['rail', 'settler', 'train'].includes(p.kind) && p.unit === undefined;
 
+  // the lobby's options: what each may be, and what it is until someone picks
+  const MAY = { map: Object.keys(RULES.SIZE), start: ['first', 'choose'], goods: Object.keys(RULES.GOODS), timer: TIMERS };
+  const USUAL = { map: 'usa', start: 'first', goods: 'standard', timer: 0 };
+  // options as they were stored, without anything this version doesn't know
+  const options = (was) => Object.fromEntries(Object.keys(MAY).map((k) => [k, was && MAY[k].includes(was[k]) ? was[k] : USUAL[k]]));
+
   function create(deps, saved) {
+    // what was picked, to remember for next time: not the big map a fifth player brought in
+    const picks = options((deps.kept && deps.kept()) || (saved && saved.opts));
+    const keep = () => { if (deps.keep) deps.keep(picks); };
     const T = {
       seats: saved ? saved.seats : SEATS.create(),
-      opts: Object.assign({ map: 'usa', start: 'first', goods: 'standard', timer: 0 }, saved && saved.opts),
+      opts: saved ? Object.assign({}, USUAL, saved.opts) : options(picks),
       state: saved ? saved.state : null,
       pending: null,
       seed: saved ? saved.seed : (deps.seed >>> 0) || 1,
@@ -303,14 +315,29 @@
       return true;
     };
     T.setOption = (key, value) => {
-      const may = { map: Object.keys(RULES.SIZE), start: ['first', 'choose'], goods: Object.keys(RULES.GOODS), timer: TIMERS };
-      if (T.state || !Object.prototype.hasOwnProperty.call(may, key) || !may[key].includes(value)) return false;
+      if (T.state || !Object.prototype.hasOwnProperty.call(MAY, key) || !MAY[key].includes(value)) return false;
       if (key === 'map' && T.seats.list.length > RULES.SIZE[value].players) return false; // no room on it for everyone here
-      T.opts[key] = value;
+      T.opts[key] = picks[key] = value;
+      keep();
       deps.emit({ t: 'seats' });
       broadcast();
       return true;
     };
+    // the Defaults button: every option as it was before anyone picked (a fifth player still
+    // brings in the bigger board)
+    const plain = () => { const was = T.opts; T.opts = options(); seated(); const o = T.opts; T.opts = was; return o; };
+    const same = (a, b) => JSON.stringify(options(a)) === JSON.stringify(options(b));
+    T.usual = () => same(picks, null) && same(T.opts, plain());
+    T.defaults = () => {
+      if (T.state) return false;
+      T.opts = plain();
+      Object.assign(picks, options());
+      keep();
+      deps.emit({ t: 'seats' });
+      broadcast();
+      return true;
+    };
+
     T.start = () => {
       if (!canStart()) return false;
       // a random first player (from the game's seed, so a saved game replays the same)

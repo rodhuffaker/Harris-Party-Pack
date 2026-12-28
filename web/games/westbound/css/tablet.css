@@ -37,6 +37,8 @@ body { touch-action: none; user-select: none; -webkit-user-select: none; }
 .opt button.on { background: var(--pk-lamp); color: #2a1a06; box-shadow: none; }
 /* points to win: fewer, the number, more */
 .step { display: flex; align-items: center; gap: 6px; }
+.opt #defaults { margin-left: auto; }
+.opt #defaults:disabled { opacity: .35; cursor: default; }
 .opt .step button { width: 44px; padding: 10px 0; font-size: 20px; }
 .opt .step button:disabled { opacity: .35; cursor: default; }
 .step select {
