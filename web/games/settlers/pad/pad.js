@@ -426,9 +426,11 @@
 
   // ---- the Build screen: every piece with its cost, its points and how many are left -----
   const points = (n) => `${n} point${n === 1 ? '' : 's'}`;
+  // (nothing to count with Unlimited Pieces)
+  const leftOf = (v, id) => (v.expansions.unlimited ? '' : `${v.pieces[id]} left`);
   function buildItems(v, between) {
     const o = v.options, x = v.expansions, w = o.buildWhy || {};
-    const piece = (id, label, worth) => ({ id, label, cost: COST[id], worth: points(worth), left: `${v.pieces[id]} left`, on: o.buildable[id] && !m().rolling && (v.phase === 'main' || v.phase === 'special'), why: m().rolling ? notNow(v) : w[id] });
+    const piece = (id, label, worth) => ({ id, label, cost: COST[id], worth: points(worth), left: leftOf(v, id), on: o.buildable[id] && !m().rolling && (v.phase === 'main' || v.phase === 'special'), why: m().rolling ? notNow(v) : w[id] });
     const devWhy = !v.mine ? 'It’s not your turn.' : v.phase !== 'main' && v.phase !== 'special' ? notNow(v) : !v.devLeft ? 'No development cards are left.' : 'You need 1 wool, 1 grain, 1 ore.';
     return [
       !between && piece('road', 'Road', 0),
@@ -440,8 +442,8 @@
       !between && x.explorers && Object.assign(piece('settler', 'Settler', 0), { worth: 'Goes aboard' }),
       !between && x.explorers && Object.assign(piece('crew', 'Crew', 0), { worth: 'Goes aboard' }),
       !between && x.rivers && piece('bridge', 'Bridge', 0),
-      x.cities && !between && { id: 'wall', label: 'City wall', cost: CITY_COST.wall, worth: 'Hold 2 more', left: `${v.pieces.wall} left`, on: !v.cities.why.wall, why: v.cities.why.wall },
-      !x.cities && !x.explorers && { id: 'dev', label: 'Dev Card', cost: COST.dev, worth: '0 or 1 point', left: `${v.devLeft} left`, on: o.buyDev && !m().rolling, why: devWhy },
+      x.cities && !between && { id: 'wall', label: 'City wall', cost: CITY_COST.wall, worth: 'Hold 2 more', left: leftOf(v, 'wall'), on: !v.cities.why.wall, why: v.cities.why.wall },
+      !x.cities && !x.explorers && { id: 'dev', label: 'Dev Card', cost: COST.dev, worth: '0 or 1 point', left: x.endlessDeck ? '' : `${v.devLeft} left`, on: o.buyDev && !m().rolling, why: devWhy },
       !between && v.seafarers && { id: 'moveShip', label: 'Move ship', cost: null, worth: 'Once a turn', left: '', on: o.moveShip && !busy(v), why: o.moveWhy },
       !between && x.raids && { id: 'fight', label: 'Fight raiders', cost: FIGHT, worth: `${RAID.trophies} for 1 point`, left: `${v.trophies} won`, on: o.fight && !busy(v), why: o.fightWhy },
     ].filter(Boolean);

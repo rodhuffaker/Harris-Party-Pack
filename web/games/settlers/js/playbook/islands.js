@@ -12,7 +12,7 @@
     chapters: [{ id: 'fiveSix', title: 'Expansion: bigger island', pages: [
       { id: 'big-island', title: 'What changes', html: (c) => `
         <p>For 2 to 6 players. Everything in the base game stays the same, on a bigger scale:</p>
-        <ul><li>The island has 30 tiles, 2 deserts and 11 harbors.</li><li>The bank holds 24 cards of each resource.</li>
+        <ul><li>The island has 30 tiles, 2 deserts and 11 harbors.</li>${c.ex.endlessBank ? '' : '<li>The bank holds 24 cards of each resource.</li>'}
         ${c.ex.explorers || c.ex.cities ? '' : '<li>There are 34 development cards, 9 more than usual.</li>'}<li>Between turns, other players may build. See the next page.</li></ul>` },
       { id: 'window', title: 'Building between turns', html: (c) => `
         <p>When a turn ends, a short building time opens for <b>everyone else</b> who can pay for something. It lasts about 10 seconds, and all of them build at the same time.</p>
@@ -38,7 +38,7 @@
         <ul><li>It takes 2 more points to win than usual.</li><li>Everyone starts on the home island, as in the base game.</li>
         <li>A first settlement by the coast lets you sail early.</li></ul>` },
       { id: 'ships', title: 'Ships', html: (c) => `
-        <div class="bk-piece">${c.art('ship')}<div><b>Ship</b>${c.cost(COST.ship)}<small>${SEA.ships} each</small></div></div>
+        <div class="bk-piece">${c.art('ship')}<div><b>Ship</b>${c.cost(COST.ship)}<small>${c.ex.unlimited ? 'As many as you like' : `${SEA.ships} each`}</small></div></div>
         <p>A ship is a road on the water. It goes on any edge with sea on at least one side, starting from your own building on the coast or from the end of your own ships.</p>
         <p>Roads and ships only join <b>at your own building</b>. When they do, they count together for the longest road.</p>
         ${c.ex.explorers ? '' : '<p>A Road building card may place ships instead of roads.</p>'}` },

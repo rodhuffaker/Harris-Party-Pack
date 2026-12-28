@@ -63,6 +63,6 @@
   const api = { parts, add, chapters, page, steps, sheetPage, place, settled };
   if (typeof module === 'object' && module.exports) {
     module.exports = api;
-    for (const f of ['base', 'islands', 'traders', 'cities', 'explorers']) require(`./playbook/${f}.js`);
+    for (const f of ['base', 'islands', 'traders', 'cities', 'explorers', 'house']) require(`./playbook/${f}.js`);
   } else root.PLAYBOOK = api;
 })(this);

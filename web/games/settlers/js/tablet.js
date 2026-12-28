@@ -651,7 +651,14 @@ function drawExpansions() {
   btn.classList.toggle('on', on.length > 0);
   const menu = $('exp-menu');
   menu.innerHTML = '';
+  let house = false;
   for (const x of RULES.EXPANSIONS) {
+    if (x.house && !house) {
+      house = true;
+      const head = document.createElement('h4');
+      head.textContent = 'House rules';
+      menu.appendChild(head);
+    }
     // the big island stays on while more than 4 are seated
     const locked = x.id === 'fiveSix' && T.seats.list.length > 4;
     const row = document.createElement('label');
@@ -676,6 +683,9 @@ function openExpansions(open) {
   if (open) { // in the middle of the screen, wherever its button is
     const m = $('exp-menu');
     m.style.left = `${(innerWidth - m.offsetWidth) / 2 - m.offsetParent.getBoundingClientRect().left}px`;
+    m.style.bottom = '';
+    const over = 84 - m.getBoundingClientRect().top; // and never up under the buttons at the top
+    if (over > 0) m.style.bottom = `calc(100% + 8px - ${over}px)`;
   }
   $('exp-btn').setAttribute('aria-expanded', String(open));
 }

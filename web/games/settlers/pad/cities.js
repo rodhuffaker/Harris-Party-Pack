@@ -62,7 +62,7 @@
     function knightsScreen(v) {
       const c = v.cities, up = c.knights.filter((k) => k.active).length;
       const facts = {
-        knight: ['Strength 1', `${v.pieces.knight1} left`], activate: [`${c.knights.length - up} resting`, ''],
+        knight: ['Strength 1', v.expansions.unlimited ? '' : `${v.pieces.knight1} left`], activate: [`${c.knights.length - up} resting`, ''],
         strengthen: ['+1 strength', ''], moveKnight: ['Uses the knight', ''], chase: ['Uses the knight', ''],
       };
       return `${io.nav('Knights')}<div class="grid">${Object.keys(LABEL).map((k) =>

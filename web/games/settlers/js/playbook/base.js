@@ -48,7 +48,7 @@
           <p>On other players’ turns you still collect cards when your numbers come up, and you can answer their trade offers.</p>` },
         { id: 'phone', title: 'The buttons on your phone', html: (c) => `
           <p>Your resource cards are always at the top. Nobody else sees them.</p>
-          <ul><li><b>Build</b> shows everything you can build, its cost and how many you have left. Hollow cards in a cost are the ones you are missing. Tap a gray item to see why it is not available.</li>
+          <ul><li><b>Build</b> shows everything you can build${c.ex.unlimited ? ' and its cost' : ', its cost and how many you have left'}. Hollow cards in a cost are the ones you are missing. Tap a gray item to see why it is not available.</li>
           <li><b>Trade</b> opens the trading table, for other players and the bank.</li>
           ${c.ex.cities ? '<li><b>Cards</b> holds your progress cards, <b>Upgrades</b> improves your cities and <b>Knights</b> commands your knights.</li>' : devs(c) ? '<li><b>Dev Cards</b> holds your development cards. Tap one to read or play it.</li>' : ''}
           ${c.ex.explorers ? '<li><b>Voyage</b> sails your caravels, settles new land and sends crews ashore.</li>' : ''}
@@ -76,7 +76,7 @@
           <p>Two dice can land 36 ways. This is how many of them make each number.</p>
           <div class="bk-odds">${WAYS.map(([n, w]) => `<span class="${w === 5 ? 'hot' : ''}"><i style="height:${w * 15}px"></i><b>${n}</b><small>${w}</small></span>`).join('')}</div>
           <p>A 6 or an 8 comes up about once in 7 rolls each. A 2 or a 12 comes up about once in 36. A 7 has 6 ways, more than any other number, and no tile carries it.</p>` },
-        { id: 'bank', title: 'When the bank runs out', html: (c) => `
+        { id: 'bank', title: 'When the bank runs out', without: ['endlessBank'], html: (c) => `
           <p>The bank holds <b>${c.ex.fiveSix ? 24 : BANK}</b> cards of each resource. Cards that players spend go back to it.</p>
           <p>If a roll owes more of a resource than the bank has left, nobody receives that resource. If only one player is owed it, that player takes what is left.</p>` },
       ] },
@@ -93,15 +93,15 @@
         { id: 'roads', title: 'Roads', html: (c) => `
           <p>A road goes on the edge of a tile. It must join one of your own roads or buildings. Each edge holds 1 road.</p>
           <p>You cannot build past another player’s building on a corner.</p>
-          <p>You need roads to reach new corners for settlements, and 5 in a row can earn the longest road. You have ${PIECES.road} roads.</p>${c.ex.rivers ? '<p>Where a river crosses an edge, only a bridge can be built.</p>' : ''}` },
+          <p>You need roads to reach new corners for settlements, and 5 in a row can earn the longest road.${c.ex.unlimited ? '' : ` You have ${PIECES.road} roads.`}</p>${c.ex.rivers ? '<p>Where a river crosses an edge, only a bridge can be built.</p>' : ''}` },
         { id: 'settlements', title: 'Settlements', html: (c) => `
           <p>A settlement goes on a corner that one of your roads${c.ex.seafarers ? ' or ships' : ''} reaches.</p>
           <p><b>The distance rule:</b> every corner next to it must be empty. It does not matter whose building is there.</p>
-          <p>It is worth 1 point and collects 1 card from each tile it touches when that tile’s number is rolled. You have ${PIECES.settlement} settlements. Turning one into a ${cities(c) ? 'city' : 'port'} gives you the settlement back to use again.</p>` },
+          <p>It is worth 1 point and collects 1 card from each tile it touches when that tile’s number is rolled.${c.ex.unlimited ? '' : ` You have ${PIECES.settlement} settlements. Turning one into a ${cities(c) ? 'city' : 'port'} gives you the settlement back to use again.`}</p>` },
         { id: 'cities', title: 'Cities', html: (c) => `${cities(c) ? '' : '<p>There are no cities in a game with Explorers, unless Cities &amp; Knights is on too. This is how they work elsewhere.</p>'}
           <p>A city replaces one of your own settlements. It is worth 2 points and collects 2 cards from each tile when its number is rolled.</p>
           ${c.ex.cities ? '<p>With Cities &amp; Knights, a city on forest, pasture or mountains collects 1 resource and 1 commodity.</p>' : ''}
-          <p>You have ${PIECES.city} cities. Upgrade the settlement on your best numbers first.</p>` },
+          <p>${c.ex.unlimited ? '' : `You have ${PIECES.city} cities. `}Upgrade the settlement on your best numbers first.</p>` },
         { id: 'placing', title: 'Placing a piece', html: (c) => (c.tv ? `
           <p>Choose the piece on your phone. It hangs over the board above an allowed spot.</p>
           <ul><li><b>Slide your thumb</b> and it follows, from one allowed spot to the next.</li><li>A <b>quick flick</b> hops to the next spot that way.</li><li><b>Place</b> puts it down.</li><li>With cards for more of the same piece, place as many as you want, then press <b>Confirm</b>. <b>Undo</b> takes back the last one.</li><li>Two fingers slide and zoom the view.</li></ul>` : `
@@ -146,7 +146,7 @@
       ] },
       { id: 'dev', title: 'Development cards', without: ['cities', 'explorers'], pages: [
         { id: 'dev-rules', title: 'Buying and playing them', html: (c) => `
-          ${piece(c, 'dev', 'Development card', COST.dev, `${c.ex.fiveSix ? 34 : deckSize} in the deck`)}
+          ${piece(c, 'dev', 'Development card', COST.dev, c.ex.endlessDeck ? 'The deck never runs out' : `${c.ex.fiveSix ? 34 : deckSize} in the deck`)}
           <p>Buy one on the Build screen. It comes from the top of the shuffled deck and only you can see it.</p>
           <ul><li>You may play <b>1 development card per turn</b>.</li><li>You cannot play a card on the turn you bought it.</li>
           <li>A Knight may be played before you roll. The others are played after rolling.</li>
