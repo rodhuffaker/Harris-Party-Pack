@@ -54,6 +54,12 @@ function tapButton(label) {
   sh('input', 'tap', String((+m[1] + +m[3]) >> 1), String((+m[2] + +m[4]) >> 1));
   return true;
 }
+// which window has the phone's attention, and the words on it: the job log is all there is to go by
+function onPhone() {
+  sh('uiautomator', 'dump', '/sdcard/ui.xml');
+  const words = [...sh('cat', '/sdcard/ui.xml').matchAll(/(?:text|content-desc)="([^"]+)"/g)].map((m) => m[1]);
+  return `${sh('dumpsys window | grep mCurrentFocus').trim()} ${JSON.stringify(words.slice(0, 30))}`;
+}
 // a finger on something in the page
 async function tap(sel) {
   const [x, y] = await page(`(() => { const r = document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect(); return [(r.x + r.width / 2) * devicePixelRatio, (r.y + r.height / 2) * devicePixelRatio]; })()`);
@@ -100,6 +106,8 @@ const step = (s) => console.log('  ok  ' + s);
     await page('document.querySelector("#name").value = "", 1');
     sh('input', 'text', 'Nathan');
     await sleep(1500);
+    if ((await page('document.querySelector("#name").value')) === 'Nathan') return true;
+    console.log('      (the typing went elsewhere:', JSON.stringify(await page('[document.querySelector("#name").value, document.activeElement.id, document.hasFocus(), innerHeight]')), onPhone() + ')');
     return false;
   });
   await until('the party pack', async () => {
@@ -208,6 +216,7 @@ const step = (s) => console.log('  ok  ' + s);
 })().catch((e) => {
   console.error('FAIL ', e);
   try { console.error(sh('logcat -d -s PartyPad | tail -12; ip -4 addr | grep inet; dumpsys connectivity | grep "NetworkAgentInfo{" | cut -c1-300')); } catch (x) { /* no phone */ }
+  try { console.error('on the phone:', onPhone()); } catch (x) { /* no phone */ }
   try { console.error('knock:', sh('echo | nc -w 3 10.0.2.2 8080; echo $?')); } catch (x) { console.error('knock failed'); }
   try { shot('failed'); fs.writeFileSync(path.join(shots, 'logcat.txt'), adb('logcat', '-d', '-t', '1500')); } catch (x) { /* no phone */ }
   text().then((t) => console.error('the page said:', t)).catch(() => {}).finally(() => process.exit(1));
