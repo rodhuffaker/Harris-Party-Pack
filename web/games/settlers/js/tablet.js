@@ -959,5 +959,6 @@ MUSIC.play('lobby');
 drawLobby();
 offerResume();
 connect();
+PACK.freshUrls(() => ws);
 // for the browser check: the referee and the view
 window.__settlers = { get T() { return T; }, pads, camera, world, cine, skies, get island() { return island; }, get pieces() { return pieces; }, BOARD };

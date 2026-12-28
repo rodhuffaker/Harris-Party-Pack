@@ -29,6 +29,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 public final class GameServer {
 
@@ -449,25 +450,40 @@ public final class GameServer {
 
     // ---- this device's addresses on the local network ----------------------------------
     public static List<String> lanIps() {
-        List<String> out = new ArrayList<>();
+        List<String[]> found = new ArrayList<>();
         try {
             for (NetworkInterface ni : Collections.list(NetworkInterface.getNetworkInterfaces())) {
                 if (!ni.isUp() || ni.isLoopback()) continue;
                 for (InetAddress a : Collections.list(ni.getInetAddresses())) {
                     if (!(a instanceof Inet4Address) || a.isLoopbackAddress() || a.isLinkLocalAddress()) continue;
-                    String ip = a.getHostAddress();
-                    if (!out.contains(ip)) out.add(ip);
+                    found.add(new String[] { ni.getName(), a.getHostAddress() });
                 }
             }
         } catch (Exception ignored) { }
-        // home networks first (192.168.x, then other private ranges), mobile data / VPNs last
-        out.sort((x, y) -> rank(x) - rank(y));
+        return orderIps(found);
+    }
+
+    /** The addresses phones can reach, best first, from {network name, address} pairs. */
+    public static List<String> orderIps(List<String[]> found) {
+        List<String[]> usable = new ArrayList<>();
+        for (String[] f : found) if (!OUTSIDE.matcher(f[0]).find()) usable.add(f);
+        usable.sort((x, y) -> rank(x) - rank(y));
+        List<String> out = new ArrayList<>();
+        for (String[] f : usable) if (!out.contains(f[1])) out.add(f[1]);
         return out;
     }
 
-    private static int rank(String ip) {
-        if (ip.startsWith("192.168.")) return 0;
-        if (ip.startsWith("10.") || ip.matches("172\\.(1[6-9]|2\\d|3[01])\\..*")) return 1;
-        return 2;
+    // mobile data and VPNs: they often have a 10.x address that looks like a home network's,
+    // but no phone on the Wi-Fi can open it
+    private static final Pattern OUTSIDE = Pattern.compile("^(v4-)?(rmnet|r_rmnet|ccmni|ccemni|pdp|ppp|tun|tap|ipsec|wg|clat|dummy)");
+    // Wi-Fi, the tablet's own hotspot, and a cable
+    private static final Pattern HOME = Pattern.compile("^(wlan|swlan|ap|softap|eth)\\d*");
+
+    private static int rank(String[] f) {
+        String ip = f[1];
+        int r = HOME.matcher(f[0]).find() ? 0 : 10;
+        if (ip.startsWith("192.168.")) return r;
+        if (ip.startsWith("10.") || ip.matches("172\\.(1[6-9]|2\\d|3[01])\\..*")) return r + 1;
+        return r + 2;
     }
 }

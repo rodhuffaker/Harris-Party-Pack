@@ -4,7 +4,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const zlib = require('zlib');
-const { start } = require('../lib/server');
+const { start, lanIps } = require('../lib/server');
 const { Updater, unzip, newerVersion } = require('../lib/updater');
 
 let pass = 0, fail = 0;
@@ -149,6 +149,15 @@ function makeZip(files) {
     u.reset();
     assert(u.current().source === 'bundled');
     fs.rmSync(tmp, { recursive: true, force: true });
+  });
+
+  await test('QR address: the real network before VPNs and virtual machines', () => {
+    const net = (address, mac = 'aa:bb:cc:00:00:01', netmask = '255.255.255.0') => [{ family: 'IPv4', internal: false, address, mac, netmask }];
+    const ips = lanIps({
+      'Ethernet 3': net('192.168.56.1', '0a:00:27:00:00:0c'), 'vEthernet (WSL)': net('172.20.0.1'),
+      'Some tunnel': net('10.8.0.2', undefined, '255.255.255.255'), 'Wi-Fi': net('10.0.0.23'),
+    });
+    assert(ips[0] === '10.0.0.23' && ips.length === 4, ips.join());
   });
 
   console.log(`\n${pass} passed, ${fail} failed`);

@@ -598,5 +598,6 @@ MUSIC.play('lobby');
 drawLobby();
 offerResume();
 connect();
+PACK.freshUrls(() => ws);
 // for the browser check: the referee and the view
 window.__westbound = { get T() { return T; }, pads, camera, world, cine, dice, RULES, BOARD, get map() { return map; }, get pieces() { return pieces; } };

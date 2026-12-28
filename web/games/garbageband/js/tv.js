@@ -777,6 +777,7 @@
   refreshBells();
   render();
   connect();
+  PACK.freshUrls(() => S.ws, () => S.phase === 'lobby'); // Add a song has a code too, even with real chimes
   // the marker letters on the road need their font loaded first
   if (document.fonts) document.fonts.load("20px 'Permanent Marker'");
   window.GB_TV = S;

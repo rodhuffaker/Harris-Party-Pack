@@ -726,4 +726,5 @@
   drawJoin();
   render();
   connect();
+  PACK.freshUrls(() => S.ws);
 })();
