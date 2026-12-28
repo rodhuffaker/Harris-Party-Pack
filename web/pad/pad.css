@@ -16,3 +16,16 @@ form button { margin-top: 16px; width: 100%; background: var(--pk-lamp); color: 
 .msg { color: var(--pk-dim); font-size: 20px; margin: 0 0 22px; }
 .link { background: none; color: var(--pk-lamp); padding: 0; text-decoration: underline; }
 .hidden { display: none !important; }
+.you { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+.you .link { flex: none; font-size: 16px; padding: 10px 0; text-underline-offset: 3px; }
+#me { font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+#who { width: min(420px, 100% - 40px); }
+
+/* this phone is the TV remote: it fills the page, with the player's name on top */
+#remote { position: fixed; inset: 0; }
+#tag {
+  position: absolute; z-index: 1; left: 50%; top: max(14px, env(safe-area-inset-top)); transform: translateX(-50%);
+  max-width: 70vw; min-height: 44px; padding: 0 20px; border-radius: 999px; background: none; color: var(--pk-dim);
+  font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+@media (orientation: landscape) { #tag { left: 20px; transform: none; } }

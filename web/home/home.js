@@ -65,4 +65,27 @@
   pick(picked);
   $('play').focus();
 
+  // ---- phones: they wait on the pack's own phone page (/pad/), where the first one is
+  // the TV remote, until a game's lobby sends them on to its page
+  const enc = new TextEncoder();
+  function connect() {
+    // two big screens would keep taking the phones from each other: the one in view has them
+    if (document.visibilityState !== 'visible') { setTimeout(connect, 2000); return; }
+    const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?role=game`);
+    ws.binaryType = 'arraybuffer';
+    TVREMOTE.on(ws);
+    ws.onmessage = (e) => {
+      if (typeof e.data !== 'string') return;
+      let m;
+      try { m = JSON.parse(e.data); } catch (err) { return; }
+      if (m.t !== 'join' || m.slot === 'home') return;
+      const body = enc.encode(JSON.stringify({ t: 'reject', why: 'game', go: '/pad/' }));
+      const out = new Uint8Array(body.length + 1);
+      out[0] = m.pad;
+      out.set(body, 1);
+      ws.send(out);
+    };
+    ws.onclose = () => setTimeout(connect, 2000);
+  }
+  if (location.protocol.startsWith('http')) connect();
 })();

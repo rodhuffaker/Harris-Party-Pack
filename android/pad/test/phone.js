@@ -107,12 +107,40 @@ const step = (s) => console.log('  ok  ' + s);
     if (/your name/i.test(t)) { sh('input', 'keyevent', '66'); await sleep(1500); }
     // an emulator can reach this computer at two addresses: either will do
     if (/which one is yours/i.test(t)) await tap('#packs button');
-    return /waiting for a game/i.test(t);
+    return (await page('location.pathname')) === '/pad/';
   });
-  shot('2-waiting');
+  await until('the TV remote', () => page('REMOTE.mine'));
+  await sleep(2000);
+  shot('2-remote');
   const id = await page('PartyPad.id()');
   assert.match(id, /^[0-9a-f]{20}$/);
   step('asks for a name once, and finds the party pack by itself');
+
+  // the first phone is the TV remote: into the first game on the shelf and home again, by touch
+  const key = async (b) => {
+    const [x, y] = await page(`(() => { const r = document.querySelector('#tv-remote').shadowRoot.querySelector('${b}').getBoundingClientRect(); return [(r.x + r.width / 2) * devicePixelRatio, (r.y + r.height / 2) * devicePixelRatio]; })()`);
+    sh('input', 'tap', String(Math.round(x)), String(Math.round(y)));
+    await sleep(700);
+  };
+  await until('the remote to move the highlight', async () => {
+    tapButton('Got it');
+    await key('[data-b=down]');
+    return tv.evaluate(() => document.activeElement.classList.contains('box'));
+  });
+  await key('[data-b=ok]');
+  await key('[data-b=ok]');
+  await until('a game on the big screen', () => /\/games\//.test(tv.url()));
+  await until('the remote’s tab on the game’s controller', () => page("/games/.test(location.pathname) && REMOTE.mine && !document.querySelector('#tv-remote').shadowRoot.querySelector('.tab').hidden"));
+  await sleep(3000);
+  shot('2-tab');
+  await key('.tab');
+  await until('the remote, open', () => page("!document.querySelector('#tv-remote').shadowRoot.querySelector('.remote').hidden"));
+  sh('input', 'keyevent', '4');
+  await until('Back to put it away', () => page("document.querySelector('#tv-remote').shadowRoot.querySelector('.remote').hidden"));
+  await key('.tab');
+  await key('[data-b=home]');
+  await until('the menu', async () => new URL(tv.url()).pathname === '/' && (await page('location.pathname')) === '/pad/');
+  step('is the TV remote: opens a game from the menu, and goes home again');
 
   for (const g of ['farms', 'cutitout', 'settlers', 'westbound', 'garbageband', 'alcatraz']) {
     await show(`/games/${g}/`);

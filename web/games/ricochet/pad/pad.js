@@ -87,6 +87,7 @@
       retryDelay = 800;
       sendState();
     };
+    REMOTE.on(sock); // (party pack)
     sock.onmessage = (e) => {
       lastMsgAt = performance.now();
       if (!(e.data instanceof ArrayBuffer)) return;
@@ -154,11 +155,18 @@
         // soon as the game is back in the lobby
         if (conn === 'busy') {
           waitingForLobby = true;
-          setTimeout(() => { if (conn === 'busy') retry(); }, 4000);
+          // (party pack) stay connected meanwhile: this phone may be the TV remote
+          setTimeout(() => {
+            if (conn !== 'busy') return;
+            const old = ws;
+            ws = null;
+            if (old) old.close();
+            retry();
+          }, 2200);
         }
         playerIndex = -1;
         game = null;
-        if (ws) ws.close();
+        if (ws && conn !== 'busy') ws.close();
         break;
     }
     dirty = true;

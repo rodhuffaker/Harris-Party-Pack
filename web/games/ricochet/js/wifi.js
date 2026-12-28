@@ -34,6 +34,7 @@ window.RR = window.RR || {};
       ws.binaryType = 'arraybuffer';
       this.ws = ws;
       ws.onopen = () => { this.hubConnected = true; };
+      if (window.TVREMOTE) TVREMOTE.on(ws); // (party pack) a phone as the TV remote
       ws.onmessage = (e) => this.onMessage(e.data);
       ws.onclose = () => {
         if (this.ws !== ws) return;
@@ -165,6 +166,7 @@ window.RR = window.RR || {};
     reject(reason = 1) {
       this.send(new Uint8Array([MSG_KICK, reason]));
       this.disposed = true;
+      Wifi.byNum.delete(this.num); // (party pack) it may stay connected, as the TV remote
       Wifi.pads.delete(this.id);
     }
 

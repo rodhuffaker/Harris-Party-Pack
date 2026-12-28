@@ -481,6 +481,7 @@ function connect() {
   const sock = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?role=game`);
   sock.binaryType = 'arraybuffer';
   ws = sock;
+  TVREMOTE.on(sock); // before the game's own listener
   sock.onmessage = (e) => onMessage(e.data);
   sock.onclose = () => {
     if (ws !== sock) return;
