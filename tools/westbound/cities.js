@@ -3,8 +3,9 @@
 // column 0 is the middle of the westernmost column of tiles, and a corner is a third of a column to
 // a side; height is in tiles, 0 at the middle of Seattle's. map.js uses the real places to
 // stretch the coasts and state lines to fit.
+// usa: the original board. big: the map for 5 or 6 players, on a finer grid.
 const W = -2 / 3, w = -1 / 3, e = 1 / 3, E = 2 / 3; // a corner: the left point, upper/lower left, upper/lower right, the right point
-module.exports = [
+const usa = [
   // where the railroads begin
   ['Boston', -71.06, 42.36, 13 + w, 0, 1, 2],
   ['New York', -74.0, 40.71, 13 + w, 1, 1, 2],
@@ -53,3 +54,79 @@ module.exports = [
   ['Portland', -122.68, 45.52, 0 + W, 1, 0, 3],
   ['San Francisco', -122.42, 37.77, 0 + W, 3, 0, 3],
 ];
+
+const big = [
+  // where the railroads begin, east to west
+  ['Boston', -71.06, 42.36, 15 + E, -0.5, 1, 2],
+  ['New York', -74, 40.71, 15 + e, 1, 1, 2],
+  ['Norfolk', -76.29, 36.85, 15 + e, 2, 1, 1],
+  ['Miami', -80.19, 25.76, 15 + e, 7, 1, 2],
+  ['Albany', -73.76, 42.65, 14 + E, 0, 1, 0],
+  ['Jacksonville', -81.66, 30.33, 14 + E, 5, 1, 2],
+  ['Tampa', -82.46, 27.95, 14 + E, 6, 1, 1],
+  ['Washington', -77.04, 38.9, 14 + e, 1.5, 1, 0],
+  ['Raleigh', -78.64, 35.78, 14 + e, 2.5, 1, 0],
+  ['Columbia', -81.03, 34, 14 + e, 3.5, 1, 1],
+  ['Buffalo', -78.88, 42.89, 13 + E, 0.5, 1, 0],
+  ['Charlotte', -80.84, 35.23, 13 + e, 3, 1, 0],
+  ['Atlanta', -84.39, 33.75, 12 + E, 4, 1, 0],
+  ['Columbus', -83, 39.96, 12 + e, 1.5, 1, 0],
+  ['Lexington', -84.5, 38.05, 12 + e, 2.5, 1, 0],
+  ['Pensacola', -87.22, 30.42, 12 + e, 5.5, 1, 1],
+  ['Detroit', -83.05, 42.33, 12 + e, 0.5, 1, 0],
+  ['Nashville', -86.78, 36.16, 11 + E, 3.5, 1, 0],
+  ['Birmingham', -86.8, 33.52, 11 + E, 4.5, 1, 0],
+  ['Chicago', -87.63, 41.88, 11 + e, 1, 1, 0],
+  ['Indianapolis', -86.16, 39.77, 11 + e, 2, 1, 0],
+  ['New Orleans', -90.07, 29.95, 11 + e, 6, 1, 2],
+  ['Memphis', -90.05, 35.15, 10 + E, 4, 1, 0],
+  ['Jackson', -90.18, 32.3, 10 + E, 5, 1, 0],
+  ['St. Louis', -90.2, 38.63, 10 + e, 2.5, 1, 0],
+  ['Milwaukee', -87.91, 43.04, 10 + e, 0.5, 1, 0],
+  ['Des Moines', -93.62, 41.59, 9 + e, 2, 1, 0],
+  ['Little Rock', -92.29, 34.75, 9 + e, 4, 1, 0],
+  ['Shreveport', -93.75, 32.52, 9 + e, 5, 1, 0],
+  ['Houston', -95.37, 29.76, 9 + e, 6, 1, 2],
+  ['Duluth', -92.1, 46.79, 8 + E, 0, 1, 0],
+  ['Minneapolis', -93.27, 44.98, 8 + E, 1, 1, 0],
+  // and where they are going
+  ['Omaha', -95.93, 41.26, 8 + e, 2.5, 0, 0],
+  ['Wichita', -97.34, 37.69, 8 + e, 3.5, 0, 0],
+  ['Oklahoma City', -97.52, 35.47, 8 + e, 4.5, 0, 0],
+  ['Dallas', -96.8, 32.78, 8 + e, 5.5, 0, 0],
+  ['San Antonio', -98.49, 29.42, 8 + e, 6.5, 0, 0],
+  ['Sioux Falls', -96.73, 43.55, 7 + E, 1.5, 0, 0],
+  ['Fargo', -96.79, 46.88, 7 + e, 0, 0, 0],
+  ['North Platte', -100.77, 41.12, 6 + E, 2, 0, 0],
+  ['Bismarck', -100.78, 46.81, 6 + e, 0.5, 0, 0],
+  ['Amarillo', -101.83, 35.22, 6 + e, 4.5, 0, 0],
+  ['Midland', -102.08, 32, 6 + e, 5.5, 0, 0],
+  ['Minot', -101.3, 48.23, 6 + e, -0.5, 0, 0],
+  ['Denver', -104.99, 39.74, 5 + E, 2.5, 0, 0],
+  ['Rapid City', -103.23, 44.08, 5 + e, 1, 0, 0],
+  ['Santa Fe', -105.94, 35.69, 5 + e, 4, 0, 0],
+  ['Albuquerque', -106.65, 35.08, 5 + e, 5, 0, 0],
+  ['El Paso', -106.49, 31.76, 5 + e, 6, 0, 0],
+  ['Grand Junction', -108.55, 39.06, 4 + E, 3, 0, 0],
+  ['Billings', -108.5, 45.78, 4 + e, 0.5, 0, 0],
+  ['Casper', -106.31, 42.85, 4 + e, 1.5, 0, 0],
+  ['Flagstaff', -111.65, 35.2, 3 + E, 4.5, 0, 0],
+  ['Great Falls', -111.3, 47.5, 3 + e, 0, 0, 0],
+  ['Salt Lake City', -111.89, 40.76, 3 + e, 3, 0, 0],
+  ['Pocatello', -112.45, 42.87, 2 + E, 2, 0, 0],
+  ['Las Vegas', -115.14, 36.17, 2 + E, 4, 0, 0],
+  ['Phoenix', -112.07, 33.45, 2 + E, 5, 0, 0],
+  ['Helena', -112.04, 46.59, 2 + e, 0.5, 0, 0],
+  ['Elko', -115.76, 40.83, 1 + E, 2.5, 0, 0],
+  ['Spokane', -117.43, 47.66, 1 + e, 0, 0, 0],
+  ['Boise', -116.2, 43.62, 1 + e, 1, 0, 0],
+  ['Reno', -119.81, 39.53, 0 + E, 3, 0, 0],
+  ['Los Angeles', -118.24, 34.05, 0 + E, 5, 0, 3],
+  ['San Diego', -117.16, 32.72, 1 + w, 6, 0, 3],
+  ['Seattle', -122.33, 47.61, 0 + w, -0.5, 0, 3],
+  ['Portland', -122.68, 45.52, 0 + w, 0.5, 0, 3],
+  ['Sacramento', -121.49, 38.58, 0 + w, 2.5, 0, 0],
+  ['San Francisco', -122.42, 37.77, 0 + w, 3.5, 0, 3],
+];
+
+module.exports = { usa, big };

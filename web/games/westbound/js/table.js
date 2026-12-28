@@ -40,7 +40,7 @@
   function create(deps, saved) {
     const T = {
       seats: saved ? saved.seats : SEATS.create(),
-      opts: Object.assign({ start: 'first', goods: 'standard', timer: 0 }, saved && saved.opts),
+      opts: Object.assign({ map: 'usa', start: 'first', goods: 'standard', timer: 0 }, saved && saved.opts),
       state: saved ? saved.state : null,
       pending: null,
       seed: saved ? saved.seed : (deps.seed >>> 0) || 1,
@@ -71,8 +71,12 @@
     const robot = (seat) => SEATS.robot(T.seats, seat);
     const names = () => T.seats.list.slice().sort((a, b) => a.seat - b.seat).map((e) => ({ name: e.name, color: e.color, cpu: e.cpu || e.auto }));
     const you = (seat) => { const e = entry(seat); return { seat, name: e.name, color: e.color }; };
-    T.most = () => SEATS.MAX;
-    const canStart = () => !T.state && T.seats.list.length >= MIN && T.seats.list.length <= SEATS.MAX;
+    // how many may play: 4 on the original map, 6 on the big one
+    const most = () => RULES.SIZE[T.opts.map].players;
+    T.most = most;
+    const canStart = () => !T.state && T.seats.list.length >= MIN && T.seats.list.length <= most();
+    // a fifth player at the table brings in the big map by itself
+    function seated() { if (T.seats.list.length > RULES.SIZE.usa.players) T.opts.map = 'big'; }
     const actor = () => (T.state && T.state.phase !== 'over' ? RULES.actor(T.state) : null);
 
     // ---- what glows ------------------------------------------------------------------------
@@ -137,7 +141,7 @@
       return people.length ? people[0].seat : null;
     };
     function sendLobby(pad, seat) {
-      deps.send(pad, { t: 'lobby', you: you(seat), seats: names(), canStart: canStart(), host: seat === hostSeat(), least: MIN, most: SEATS.MAX, tv: onTv(), tutor: tutor(), goods: RULES.GOODS[T.opts.goods](Math.max(MIN, T.seats.list.length)) });
+      deps.send(pad, { t: 'lobby', you: you(seat), seats: names(), canStart: canStart(), host: seat === hostSeat(), least: MIN, most: most(), tv: onTv(), tutor: tutor(), map: T.opts.map, goods: RULES.GOODS[T.opts.goods](Math.max(MIN, T.seats.list.length)) });
     }
     function sendState(pad, seat) {
       // while the dice are still tumbling, phones keep the hand they had
@@ -251,6 +255,7 @@
       if (r.kind === 'ask') { deps.send(pad, { t: 'ask', choices: r.choices }); return; }
       if (r.kind === 'watch') { deps.send(pad, { t: 'watch' }); return; }
       delete awaySince[r.seat];
+      if (r.kind === 'new') seated();
       deps.emit({ t: 'seats' });
       if (T.state) sendTo(pad); else broadcast();
     };
@@ -267,6 +272,7 @@
     };
     T.addCpu = () => {
       if (!SEATS.addCpu(T.seats)) return false;
+      seated();
       deps.emit({ t: 'seats' });
       broadcast();
       return true;
@@ -297,8 +303,9 @@
       return true;
     };
     T.setOption = (key, value) => {
-      const may = { start: ['first', 'choose'], goods: Object.keys(RULES.GOODS), timer: TIMERS };
+      const may = { map: Object.keys(RULES.SIZE), start: ['first', 'choose'], goods: Object.keys(RULES.GOODS), timer: TIMERS };
       if (T.state || !Object.prototype.hasOwnProperty.call(may, key) || !may[key].includes(value)) return false;
+      if (key === 'map' && T.seats.list.length > RULES.SIZE[value].players) return false; // no room on it for everyone here
       T.opts[key] = value;
       deps.emit({ t: 'seats' });
       broadcast();
@@ -309,7 +316,7 @@
       // a random first player (from the game's seed, so a saved game replays the same)
       const n = T.seats.list.length;
       SEATS.start(T.seats, deps.first ? deps.first(n) : (Math.imul(T.seed ^ 0x9e3779b9, 2654435761) >>> 0) % n);
-      T.state = RULES.newGame({ seats: n, seed: T.seed, goods: RULES.GOODS[T.opts.goods](n), first: T.opts.start === 'first' });
+      T.state = RULES.newGame({ seats: n, seed: T.seed, goods: RULES.GOODS[T.opts.goods](n), first: T.opts.start === 'first', map: T.opts.map });
       deps.emit({ t: 'start' });
       cpuAt = now() + CPU_STEP;
       changed();

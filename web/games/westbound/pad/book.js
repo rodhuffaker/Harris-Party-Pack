@@ -24,10 +24,11 @@
     // what a page may use
     function about() {
       const m = io.message() || {}, v = view();
-      return { tv: !!m.tv, goods: v ? v.goods : m.goods || null, art: io.art, cost: io.chips, devCards };
+      return { tv: !!m.tv, map: (v || m).map, goods: v ? v.goods : m.goods || null, art: io.art, cost: io.chips, devCards };
     }
+    const deck = () => (RULES.SIZE[about().map] || RULES.SIZE.usa).deck;
     // each card of the deck, small, with its whole text beside it
-    const devCards = () => RAILCARDS.ORDER.map((c) => `<div class="bk-card">${RAILCARDS.html(c)}<div><b>${RAILCARDS.CARDS[c].name}</b><small>${RULES.DECK[c]} in the deck</small>${RAILCARDS.CARDS[c].full.map((t) => `<p>${t}</p>`).join('')}</div></div>`).join('');
+    const devCards = () => RAILCARDS.ORDER.map((c) => `<div class="bk-card">${RAILCARDS.html(c)}<div><b>${RAILCARDS.CARDS[c].name}</b><small>${deck()[c]} in the deck</small>${RAILCARDS.CARDS[c].full.map((t) => `<p>${t}</p>`).join('')}</div></div>`).join('');
 
     // ---- the playbook ---------------------------------------------------------------------
     function homePage() {

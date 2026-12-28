@@ -1,7 +1,7 @@
 'use strict';
 const assert = require('node:assert/strict');
 const G = '../../web/games/westbound/';
-const BOARD = require(`${G}js/board.js`), RULES = require(`${G}js/rules.js`), CPU = require(`${G}js/cpu.js`);
+const BOARDS = require(`${G}js/board.js`), BOARD = BOARDS.of('usa'), RULES = require(`${G}js/rules.js`), CPU = require(`${G}js/cpu.js`);
 
 const ok = (s, seat, a) => { const r = RULES.apply(s, seat, a); assert.ok(r.ok, `${JSON.stringify(a)}: ${r.why}`); return r.events; };
 const no = (s, seat, a, like) => { const r = RULES.apply(s, seat, a); assert.ok(!r.ok, `${JSON.stringify(a)} was allowed`); if (like) assert.match(r.why, like); };
@@ -22,4 +22,4 @@ function main(o = {}) {
   for (const p of s.seats) for (const k of RULES.KINDS) p.hand[k] = 0;
   return s;
 }
-module.exports = { BOARD, RULES, CPU, ok, no, give, play, main };
+module.exports = { BOARDS, BOARD, RULES, CPU, ok, no, give, play, main };

@@ -172,7 +172,7 @@ export function createCutscenes(deps) {
     const to = map.outlawPos(hex), mid = map.hexPos(hex, TILE_H);
     // from his own side of the tile, so that no mountain stands in the way
     const ang = near(edge, Math.atan2(to.x - mid.x, to.z - mid.z), 1.2);
-    const terrain = window.BOARD.KINDS[hex], token = board.tokens[hex];
+    const terrain = window.BOARD.of(board).KINDS[hex], token = board.tokens[hex];
     const NAME = { forest: 'forest stops', pasture: 'ranch stops', fields: 'wheat field stops', hills: 'coal mine stops', mountains: 'mountains stop' };
     const where = terrain === 'desert' || !token ? 'The outlaw hides out in the desert' : `The ${token} ${NAME[terrain]} paying`;
     const CROUCH = 0.7, JUMP = 1.15, LAND = 2.05;
@@ -252,7 +252,7 @@ export function createCutscenes(deps) {
         sfx.play('build');
         setTimeout(() => sfx.play('award'), 250);
         chips.fly(to, ['#c8965a', '#e9d9b0', deps.color(seat)], 14, { size: 0.03, speed: 1.1, up: 1.8 });
-        caption(window.BOARD.SITES[at].name, `Founded by ${deps.name(seat)}${gold ? `  ·  ${gold} gold` : ''}${last ? `  ·  ${last}` : ''}`, edge, deps.color(seat));
+        caption(window.BOARD.of(deps.board()).SITES[at].name, `Founded by ${deps.name(seat)}${gold ? `  ·  ${gold} gold` : ''}${last ? `  ·  ${last}` : ''}`, edge, deps.color(seat));
       },
       finish: () => { shake = 0; },
     });

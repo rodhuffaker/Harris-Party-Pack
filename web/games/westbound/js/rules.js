@@ -1,5 +1,6 @@
 // Westbound — the rules, with no drawing and no clocks. state is plain JSON.
-//   newGame({ seats, seed, goods, first })   a new game's state (first: the suggested start)
+//   newGame({ seats, seed, goods, first, map })   a new game's state (first: the suggested start; map:
+//                                            'usa' or 'big', see board.js. More than 4 always play on the big one)
 //   apply(state, seat, action)               { ok, events } or { ok: false, why }
 //   view(state, seat), badges(state)         what a phone shows, what everyone can see
 //   spots(state, seat, kind)                 where a piece may go
@@ -10,7 +11,10 @@
 (function (root) {
   'use strict';
   const BOARD = root.BOARD || (typeof require === 'function' ? require('./board.js') : null);
-  const { GRAPH: G, SITES, RESOURCE_OF, KINDS: LAND } = BOARD;
+  const { RESOURCE_OF } = BOARD;
+  // the map of the game being looked at. Everything this file hands out sets it first (see `on` at the end).
+  let M = null, G = null, SITES = null, LAND = null;
+  function use(board) { M = BOARD.of(board); G = M.GRAPH; SITES = M.SITES; LAND = M.KINDS; }
 
   const RES = ['wood', 'coal', 'cattle', 'grain', 'ore'];
   const KINDS = RES.concat(['gold']);       // gold is traded like a card, but never lost to a 7
@@ -23,13 +27,18 @@
   };
   const FUEL = { train: 'coal', settler: 'grain' };
   const STRIDE = 3;                         // corners a train goes on one coal, a settler on one grain
-  const BANK = 19;                          // cards of each resource
   const RAILS = 30, MOST = 2;               // rails each; trains and settlers each on the board at once
-  const START = { cities: 12, gold: 3 };    // cities on the board at the start (nobody's fill in), gold each
+  const START = { gold: 3 };                // gold each
   const FIRST = 3;                          // cities each player starts with
   const LIMIT = 7;                          // cards a hand may hold when a 7 comes up
   const GOODS = { quick: () => 5, standard: (players) => (players > 3 ? 8 : 10) }; // by how many play
   const DECK = { cavalry: 6, engineer: 4, rightOfWay: 4, mineralRights: 3, cattleDrive: 3, scout: 2, nativeSupport: 2 };
+  // what comes with each map: cities on the board at the start (nobody's fill in), cards of each resource
+  // in the bank, and the Development cards. The big one is for up to six
+  const SIZE = {
+    usa: { players: 4, cities: 12, bank: 19, deck: DECK },
+    big: { players: 6, cities: 18, bank: 24, deck: { cavalry: 8, engineer: 5, rightOfWay: 5, mineralRights: 4, cattleDrive: 4, scout: 3, nativeSupport: 3 } },
+  };
   // what those cards give: gold; rails; free steps for a train; free steps for a settler, or gold;
   // resources; gold for 1 cattle
   const CARD = { cavalry: 2, engineer: 2, rightOfWay: 5, scout: 5, scoutGold: 3, mineralRights: 2, cattleDrive: 5 };
@@ -59,9 +68,11 @@
 
   // ---- a new game ---------------------------------------------------------------------
   function newGame(opts) {
-    const r = BOARD.rng(opts.seed >>> 0), board = BOARD.layout(r, opts.first);
+    const map = opts.seats > SIZE.usa.players || opts.map === 'big' ? 'big' : 'usa', size = SIZE[map];
+    use(map);
+    const r = BOARD.rng(opts.seed >>> 0), board = M.layout(r, opts.first);
     const goods = opts.goods || GOODS.standard(opts.seats);
-    const deck = BOARD.shuffle(Object.entries(DECK).flatMap(([c, n]) => Array(n).fill(c)), r);
+    const deck = BOARD.shuffle(Object.entries(size.deck).flatMap(([c, n]) => Array(n).fill(c)), r);
     const s = {
       seats: Array.from({ length: opts.seats }, () => ({
         hand: Object.assign(hand0(), { gold: START.gold }), devs: [], newDevs: [], removed: false,
@@ -76,7 +87,7 @@
       units: [],           // { id, seat, kind: 'train' | 'settler', at: corner, left: steps already paid for }
       nextUnit: 1,
       linked: {},          // corners whose city is on a railroad to another one
-      bank: Object.assign(Object.fromEntries(RES.map((x) => [x, BANK])), { gold: 999 }),
+      bank: Object.assign(Object.fromEntries(RES.map((x) => [x, size.bank])), { gold: 999 }),
       deck,
       played: [],          // cards used up, shuffled into a new deck when that runs out
       phase: 'setup',
@@ -107,7 +118,7 @@
   // the rulebook's start for the first few games: everyone's pieces are down already, and the sets of
   // whoever isn't playing are nobody's cities
   function suggested(s) {
-    rshuffle(s, BOARD.FIRST.sets).forEach((set, k) => {
+    rshuffle(s, M.FIRST.sets).forEach((set, k) => {
       const p = s.seats[k];
       for (const v of set.cities) s.cities[v] = { seat: p ? k : null, goods: 0 };
       if (!p) return;
@@ -232,8 +243,8 @@
     if (onBoard(s, seat) < s.goods) { p.ready++; out.push({ t: 'good', seat }); }
     // the land beside it is settled: numbers move out there from the East
     for (const h of G.vertices[v].hexes) {
-      if (!BOARD.WEST.includes(h) || s.board.tokens[h]) continue;
-      const from = BOARD.nextToken(s.board.tokens);
+      if (!M.WEST.includes(h) || s.board.tokens[h]) continue;
+      const from = M.nextToken(s.board.tokens);
       if (from === null) break;
       s.board.tokens[h] = s.board.tokens[from];
       s.board.tokens[from] = null;
@@ -314,9 +325,9 @@
     while (s.setup.index < n * (FIRST + 1) && s.seats[setupSeat(s)].removed) s.setup.index++;
     s.setup.step = s.setup.index < n * FIRST ? 'city' : 'rail';
     if (s.setup.index < n * (FIRST + 1)) return [];
-    // nobody's cities fill the East up to twelve, away from the coast first
+    // nobody's cities fill the East up to the usual number, away from the coast first
     const inland = (v) => G.vertices[v].hexes.length === 3;
-    const rest = rshuffle(s, spots(s, -1, 'city')).sort((a, b) => inland(b) - inland(a)).slice(0, Math.max(0, START.cities - Object.keys(s.cities).length));
+    const rest = rshuffle(s, spots(s, -1, 'city')).sort((a, b) => inland(b) - inland(a)).slice(0, Math.max(0, SIZE[M.map].cities - Object.keys(s.cities).length));
     for (const v of rest) s.cities[v] = { seat: null, goods: 0 };
     s.phase = 'roll';
     s.turn = firstLive(s, 0);
@@ -460,7 +471,7 @@
     if (cost) { move(COST.rail, p.hand, s.bank); s.after = s.phase; s.phase = 'track'; } else if (s.beside === null) s.crew--;
     s.rails[a.at] = seat;
     p.rails--;
-    s.beside = BOARD.TRACKS.includes(a.at) ? a.at : null;
+    s.beside = M.TRACKS.includes(a.at) ? a.at : null;
     laid(s, seat);
     return [{ t: 'rail', seat, at: a.at }].concat(link(s));
   };
@@ -709,8 +720,8 @@
 
   // ---- what everyone sees ------------------------------------------------------------------------
   // the closest city to a corner, for naming where a piece stands
-  const NEAR = G.vertices.map((v) => Object.keys(SITES).map(Number).map((k) => [k, Math.hypot(G.vertices[k].x - v.x, G.vertices[k].y - v.y)]).sort((a, b) => a[1] - b[1])[0]);
-  const where = (v) => (NEAR[v][1] < 0.1 ? `in ${SITES[v].name}` : `near ${SITES[NEAR[v][0]].name}`);
+  const gap = (v, k) => Math.hypot(G.vertices[k].x - G.vertices[v].x, G.vertices[k].y - G.vertices[v].y);
+  const where = (v) => (SITES[v] ? `in ${SITES[v].name}` : `near ${SITES[Object.keys(SITES).map(Number).reduce((a, b) => (gap(v, b) < gap(v, a) ? b : a))].name}`);
 
   function view(s, seat) {
     const p = s.seats[seat], mine = actor(s) === seat, main = mine && s.phase === 'main';
@@ -718,7 +729,7 @@
     return {
       seat, mine,
       hand: Object.assign({}, p.hand), devs: p.devs.slice(), newDevs: p.newDevs.slice(),
-      rails: p.rails, cities: p.cities, ready: p.ready, delivered: p.delivered, goods: s.goods, closed: !!s.closed,
+      rails: p.rails, cities: p.cities, ready: p.ready, delivered: p.delivered, goods: s.goods, closed: !!s.closed, map: M.map,
       removed: p.removed, phase: s.phase, turn: s.turn, actor: actor(s), dice: s.dice, lastRoll: s.lastRoll || null, winner: s.winner,
       owe: s.owed[seat] || 0, extra: building(s), gift: mine && s.gift ? Object.assign({}, s.gift) : null, devLeft: s.deck.length || s.played.length,
       bank: Object.assign({}, s.bank),
@@ -764,7 +775,12 @@
     return { ok: true, events: out };
   }
 
-  const RULES = { RES, KINDS, NAME, COST, CARD, FUEL, STRIDE, DECK, GOODS, RAILS, LIMIT, FIRST, MOST, BANK, START, EVEN, newGame, apply, actor, acting, building, setupSeat, spots, reach, targets, wants, unitsOf, openSites, where, rates, count, afford, view, badges };
+  // each of these works on the map its game is played on
+  const on = (fn) => (s, ...rest) => { use(s.board); return fn(s, ...rest); };
+  const RULES = {
+    RES, KINDS, NAME, COST, CARD, FUEL, STRIDE, DECK, SIZE, GOODS, RAILS, LIMIT, FIRST, MOST, START, EVEN, newGame, actor, acting, building, setupSeat, unitsOf, rates, count, afford, badges,
+    apply: on(apply), spots: on(spots), reach: on(reach), targets: on(targets), wants: on(wants), openSites: on(openSites), view: on(view),
+  };
   if (typeof module === 'object' && module.exports) module.exports = RULES;
   else root.RULES = RULES;
 })(this);

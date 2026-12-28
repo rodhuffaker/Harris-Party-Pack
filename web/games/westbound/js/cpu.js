@@ -6,7 +6,10 @@
   'use strict';
   const req = (name, file) => root[name] || (typeof require === 'function' ? require(file) : null);
   const BOARD = req('BOARD', './board.js'), RULES = req('RULES', './rules.js');
-  const { GRAPH: G, SITES, KINDS: LAND, RESOURCE_OF } = BOARD;
+  const { RESOURCE_OF } = BOARD;
+  // the map of the game being looked at. Everything this file hands out sets it first (see `on` at the end).
+  let M = null, G = null, SITES = null, LAND = null;
+  function use(board) { M = BOARD.of(board); G = M.GRAPH; SITES = M.SITES; LAND = M.KINDS; }
   const { RES, COST, FUEL } = RULES;
   const PIPS = { 2: 1, 3: 2, 4: 3, 5: 4, 6: 5, 8: 5, 9: 4, 10: 3, 11: 2, 12: 1 };
   const best = (xs, f) => { let top = null, score = -Infinity; for (const x of xs) { const k = f(x); if (k > score) { score = k; top = x; } } return top; };
@@ -21,7 +24,7 @@
     const inc = income(s, seat), seen = new Set();
     let n = SITES[v].gold;
     for (const h of G.vertices[v].hexes) {
-      const r = RESOURCE_OF[LAND[h]], p = pips(s, h) || (BOARD.WEST.includes(h) ? 3 : 0);
+      const r = RESOURCE_OF[LAND[h]], p = pips(s, h) || (M.WEST.includes(h) ? 3 : 0);
       if (!r || !p) continue;
       n += p + (inc[r] || seen.has(r) ? 0 : 3);
       seen.add(r);
@@ -205,7 +208,9 @@
     return (lack(p.hand) - lack(after)) * 1.5 + size(o.give) - size(o.get) > 0.4 ? 'accept' : 'decline';
   }
 
-  const CPU = { next, answer, siteValue };
+  // each of these works on the map its game is played on
+  const on = (fn) => (s, ...rest) => { use(s.board); return fn(s, ...rest); };
+  const CPU = { next: on(next), answer: on(answer), siteValue: on(siteValue) };
   if (typeof module === 'object' && module.exports) module.exports = CPU;
   else root.CPU = CPU;
 })(this);
