@@ -57,7 +57,7 @@ test('a resumed game keeps its own options and leaves the remembered ones alone'
 
 test('stored options that make no sense are left out', () => {
   const plain = tablet().open().opts;
-  for (const bad of ['7', '[]', '{"expansions":5}', '{"layout":"moon","tokens":3,"timer":7,"goal":900,"expansions":{"gone":true,"cities":"yes"}}']) {
+  for (const bad of ['7', '[]', '{"expansions":5}', '{"layout":"moon","tokens":3,"timer":7,"goal":3,"expansions":{"gone":true,"cities":"yes"}}']) {
     assert.deepEqual(tablet(bad).open().opts, plain, bad);
   }
   assert.deepEqual(on(tablet('{"timer":7,"expansions":{"gone":true,"cities":true}}').open()), ['cities']);

@@ -622,18 +622,19 @@ function drawOffer(s) {
 }
 
 // ---- the lobby ----------------------------------------------------------------------------
+let typed = null; // the points to win being typed on the number pad, null while it's shut
 function drawLobby() {
   $('lobby').classList.remove('hidden');
   showSample(T.opts.expansions);
   const goal = T.goal();
-  $('goal').value = goal;
+  if (typed === null) $('goal').textContent = goal.toLocaleString('en-US');
   $('goal-less').disabled = goal <= RULES.GOAL.min;
   $('goal-more').disabled = goal >= RULES.GOAL.max;
   $('lobby').querySelector('.tag').textContent = T.opts.expansions.explorers
-    ? `Sail into the unknown for new land, spices and pirate lairs, and race to ${goal} points.`
+    ? `Sail into the unknown for new land, spices and pirate lairs, and race to ${goal.toLocaleString('en-US')} points.`
     : T.opts.expansions.seafarers
-    ? `Build roads and towns, sail into the fog to find new islands, and race to ${goal} points.`
-    : `Build roads and towns on a little island, trade with the table, and race to ${goal} points.`;
+    ? `Build roads and towns, sail into the fog to find new islands, and race to ${goal.toLocaleString('en-US')} points.`
+    : `Build roads and towns on a little island, trade with the table, and race to ${goal.toLocaleString('en-US')} points.`;
   overlay.seats((tv ? SEATS.order(T.seats) : T.seats.list).map((e) => Object.assign({}, e)), { mode: 'lobby', tv });
   const n = T.seats.list.length;
   const most = T.most();
@@ -698,8 +699,49 @@ $('exp-btn').addEventListener('click', (e) => { e.stopPropagation(); openExpansi
 $('exp-menu').addEventListener('click', (e) => e.stopPropagation());
 document.addEventListener('click', () => openExpansions(false));
 
-for (let n = RULES.GOAL.min; n <= RULES.GOAL.max; n++) $('goal').add(new Option(n, n));
-$('goal').addEventListener('change', () => T.setGoal(Number($('goal').value)));
+// ---- points to win: tap the number and type it on a little number pad --------------------
+// (our own pad: a tablet's keyboard would cover the lobby, and a TV remote can press this one)
+const DIGITS = String(RULES.GOAL.max).length;
+function showTyped() {
+  $('goal').textContent = typed ? Number(typed).toLocaleString('en-US') : typed === '' ? '–' : T.goal().toLocaleString('en-US');
+}
+function openGoal() {
+  typed = '';
+  $('goal-pad').classList.remove('hidden');
+  $('goal').setAttribute('aria-expanded', 'true');
+  showTyped();
+}
+// what was typed counts, brought up to the fewest points allowed; nothing typed changes nothing
+function closeGoal() {
+  if (typed === null) return;
+  const n = typed && Math.max(RULES.GOAL.min, Number(typed));
+  typed = null;
+  $('goal-pad').classList.add('hidden');
+  $('goal').setAttribute('aria-expanded', 'false');
+  if (n) T.setGoal(n);
+  showTyped();
+}
+function typeGoal(key) {
+  if (key === 'done') { closeGoal(); $('goal').focus(); return; }
+  typed = key === 'back' ? typed.slice(0, -1) : (typed + key).replace(/^0+/, '').slice(0, DIGITS);
+  showTyped();
+}
+for (const [key, face, says] of [...'123456789'].map((d) => [d, d]).concat([['back', '⌫', 'Delete'], ['0', '0'], ['done', '✓', 'Done']])) {
+  const b = document.createElement('button');
+  b.textContent = face;
+  if (says) b.setAttribute('aria-label', says);
+  if (key === 'done') b.className = 'on';
+  b.addEventListener('click', () => typeGoal(key));
+  $('goal-pad').appendChild(b);
+}
+$('goal').addEventListener('click', (e) => { e.stopPropagation(); openExpansions(false); if (typed === null) openGoal(); else closeGoal(); });
+$('goal-pad').addEventListener('click', (e) => e.stopPropagation());
+document.addEventListener('click', (e) => { if (!e.target.closest('#goal, #goal-pad')) closeGoal(); }, true);
+document.addEventListener('keydown', (e) => {
+  if (typed === null) return;
+  const key = /^\d$/.test(e.key) ? e.key : e.key === 'Backspace' ? 'back' : e.key === 'Enter' && !$('goal-pad').contains(document.activeElement) ? 'done' : null;
+  if (key) { e.preventDefault(); typeGoal(key); }
+});
 $('goal-less').addEventListener('click', () => T.setGoal(T.goal() - 1));
 $('goal-more').addEventListener('click', () => T.setGoal(T.goal() + 1));
 $('defaults').addEventListener('click', () => T.defaults());

@@ -111,7 +111,8 @@
   // points to win: 10, or 12 at sea, 7 more with Explorers, 3 more with Cities & Knights, and 1 more for each expansion that hands out more points
   const winFor = (ex) => (ex.seafarers ? SEA.win : WIN) + (ex.explorers ? EXPLORERS.WIN - WIN : 0) + ['caravans', 'raids', 'harbormaster'].filter((x) => ex[x]).length + (ex.cities ? CITIES.POINTS : 0);
   // the lobby may pick any number in this range instead
-  const GOAL = { min: 5, max: 50 };
+  // (the top is only as long a number as the lobby has room to show)
+  const GOAL = { min: 5, max: 999999999 };
 
   const hand0 = () => ({ wood: 0, brick: 0, wool: 0, grain: 0, ore: 0 });
   const clone = (x) => JSON.parse(JSON.stringify(x));
