@@ -195,6 +195,7 @@
 
   // a fair swap for something it is short of, never with someone about to win
   function answer(s, seat, o) {
+    if (!Object.values(o.get).some(Boolean)) return 'accept'; // a gift
     const p = s.seats[seat];
     if (!RULES.afford(p.hand, o.get) || s.seats[o.from].delivered >= s.goods - 1) return 'decline';
     const lists = plans(s, seat).list, after = Object.assign({}, p.hand);

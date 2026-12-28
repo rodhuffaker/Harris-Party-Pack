@@ -1,6 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const CPU = require('../../web/games/settlers/js/cpu.js');
 const { RULES, ok, give, conserved, main } = require('./helpers.js');
 
 function offerOne(s, to = [1, 2]) {
@@ -80,11 +81,33 @@ test("nobody can offer cards they don't have or trade nothing for nothing", () =
   const s = main();
   assert.equal(RULES.apply(s, 0, { t: 'offer', give: { wood: 1 }, get: { ore: 1 }, to: [1] }).ok, false);
   give(s, 0, { wood: 1 });
-  assert.equal(RULES.apply(s, 0, { t: 'offer', give: {}, get: { ore: 1 }, to: [1] }).ok, false);
-  assert.equal(RULES.apply(s, 0, { t: 'offer', give: { wood: 1 }, get: {}, to: [1] }).ok, false);
+  assert.equal(RULES.apply(s, 0, { t: 'offer', give: {}, get: { ore: 0 }, to: [1] }).ok, false);
+  assert.equal(RULES.apply(s, 0, { t: 'offer', give: { wood: 1 }, to: [1] }).ok, false);
   assert.equal(RULES.apply(s, 0, { t: 'offer', give: { wood: 1 }, get: { wood: 1 }, to: [1] }).ok, false);
   assert.equal(RULES.apply(s, 0, { t: 'offer', give: { wood: 1 }, get: { ore: 1 }, to: [0] }).ok, false);
   assert.equal(RULES.apply(s, 0, { t: 'offer', give: { wood: 1 }, get: { ore: 1 }, to: [] }).ok, false);
   give(s, 1, { ore: 1 });
   assert.equal(RULES.apply(s, 1, { t: 'offer', give: { ore: 1 }, get: { wood: 1 }, to: [0] }).ok, false);
+});
+
+test('cards can be given for nothing, and asked for', () => {
+  const s = main();
+  give(s, 0, { wood: 2 }); give(s, 1, { ore: 1 });
+  ok(s, 0, { t: 'offer', give: { wood: 2 }, get: { ore: 0 }, to: [1, 2] });
+  ok(s, 2, { t: 'answer', offer: s.offers[0].id, answer: 'accept' });
+  ok(s, 0, { t: 'confirmTrade', offer: s.offers[0].id, with: 2 });
+  assert.deepEqual([s.seats[0].hand.wood, s.seats[2].hand.wood], [0, 2]);
+  ok(s, 0, { t: 'offer', give: {}, get: { ore: 1 }, to: [1] });
+  assert.ok(!RULES.apply(s, 1, { t: 'counter', offer: s.offers[0].id, give: {}, get: {} }).ok);
+  ok(s, 1, { t: 'answer', offer: s.offers[0].id, answer: 'accept' });
+  ok(s, 0, { t: 'confirmTrade', offer: s.offers[0].id, with: 1 });
+  assert.deepEqual([s.seats[0].hand.ore, s.seats[1].hand.ore], [1, 0]);
+});
+
+test('a computer player takes a gift and gives nothing away for free', () => {
+  const s = main();
+  give(s, 1, { ore: 1, wood: 1 });
+  const offer = (g, t) => ({ id: 1, from: 0, give: g, get: t, to: [1], answers: { 1: null } });
+  assert.equal(CPU.answer(s, 1, offer({ wood: 1 }, {})), 'accept');
+  for (const r of ['ore', 'wood']) assert.equal(CPU.answer(s, 1, offer({}, { [r]: 1 })), 'decline');
 });

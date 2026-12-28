@@ -248,8 +248,8 @@ function story(e, all) {
     case 'outlaw': cine.outlaw(e.hex, T.state.turn); break;
     case 'steal': overlay.float(e.from, '− 1 card', 'loss'); overlay.float(e.to, '+ 1 card'); sfx.play('steal'); break;
     case 'trade':
-      overlay.float(e.a, `− ${cardsText(e.give)}   + ${cardsText(e.get)}`);
-      overlay.float(e.b, `− ${cardsText(e.get)}   + ${cardsText(e.give)}`);
+      overlay.float(e.a, swapText(e.give, e.get));
+      overlay.float(e.b, swapText(e.get, e.give));
       sfx.play('trade');
       break;
     case 'bankTrade': overlay.float(e.seat, `− ${e.n} ${RES_ICON[e.give]}   + 1 ${RES_ICON[e.get]}`); sfx.play('trade'); break;
@@ -343,13 +343,15 @@ function draw() {
 let laid = 0;
 const pieceFor = (p) => (p.kind === 'move' ? p.what : p.kind);
 
+// what a trade cost and brought a player; a gift has only one of the two
+const swapText = (out, got) => [['−', out], ['+', got]].filter(([, c]) => cardsText(c)).map(([sign, c]) => `${sign} ${cardsText(c)}`).join('   ');
 function drawOffer(s) {
   const o = s.offers && s.offers.length ? s.offers[s.offers.length - 1] : null;
   if (!o) { overlay.offer(null); return; }
   const box = document.createElement('div');
   const line = document.createElement('div');
   line.className = 'offer-line';
-  line.textContent = `Gives ${cardsText(o.give)}  ·  wants ${cardsText(o.get)}`;
+  line.textContent = `Gives ${cardsText(o.give) || 'nothing'}  ·  wants ${cardsText(o.get) || 'nothing'}`;
   box.appendChild(line);
   const who = document.createElement('div');
   who.className = 'offer-who';

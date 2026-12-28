@@ -1133,12 +1133,12 @@
   };
 
   // ---- trading between players --------------------------------------------------------
-  const someCards = (c) => cardsOk(c) > 0;
   const overlap = (x, y) => KINDS.some((r) => (x[r] || 0) > 0 && (y[r] || 0) > 0);
   const findOffer = (s, id) => s.offers.find((o) => o.id === id) || null;
 
   function newOffer(s, from, give, get, to) {
-    if (!someCards(give) || !someCards(get)) return 'A trade needs cards on both sides';
+    const gives = cardsOk(give), gets = cardsOk(get); // one side may be empty: a gift, or asking for one
+    if (gives < 0 || gets < 0 || gives + gets < 1) return 'A trade needs at least one card';
     if (overlap(give, get)) return "Don't trade a resource for itself";
     if (cardsOk(give, s.seats[from].hand) < 0) return "You don't have those cards";
     if (Object.keys(clean(get)).some((r) => !CK.kinds(s).includes(r))) return 'Those cards are not in this game';

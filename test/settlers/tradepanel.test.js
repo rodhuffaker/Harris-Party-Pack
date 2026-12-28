@@ -41,14 +41,19 @@ test('the bank gives one card, and never the kind it takes', () => {
   assert.match(TRADE.want(t, 'wood'), /itself/);
 });
 
-test('an offer needs cards on both sides and someone to send it to', () => {
+test('an offer needs a card on either side and someone to send it to', () => {
   const s = main();
   give(s, 0, { wood: 2 });
   const v = see(s), t = TRADE.table([1]);
-  TRADE.lay(t, 'wood', v);
   assert.equal(TRADE.offerable(t), false);
+  TRADE.lay(t, 'wood', v);
+  assert.equal(TRADE.offerable(t), true);
+  assert.equal(TRADE.sendText(t), 'Offer as a gift');
   TRADE.want(t, 'ore');
   assert.equal(TRADE.offerable(t), true);
+  assert.equal(TRADE.sendText(t), 'Send offer');
+  t.give.wood = 0;
+  assert.equal(TRADE.sendText(t), 'Ask for a gift');
   TRADE.pickPlayer(t, 1);
   assert.equal(TRADE.offerable(t), false);
 });

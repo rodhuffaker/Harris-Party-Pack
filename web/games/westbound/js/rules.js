@@ -570,7 +570,8 @@
   };
   const findOffer = (s, id) => s.offers.find((o) => o.id === id) || null;
   function newOffer(s, from, give, get, to) {
-    if (cardsOk(give) < 1 || cardsOk(get) < 1) return 'A trade needs cards on both sides';
+    const gives = cardsOk(give), gets = cardsOk(get); // one side may be empty: a gift, or asking for one
+    if (gives < 0 || gets < 0 || gives + gets < 1) return 'A trade needs at least one card';
     if (KINDS.some((r) => give[r] > 0 && get[r] > 0)) return "Don't trade a resource for itself";
     if (cardsOk(give, s.seats[from].hand) < 0) return "You don't have those cards";
     const o = { id: s.nextOffer++, from, give: clean(give), get: clean(get), to, answers: Object.fromEntries(to.map((k) => [k, null])) };
