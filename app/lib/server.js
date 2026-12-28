@@ -86,19 +86,24 @@ class WsConn {
 }
 
 // ---- this computer's addresses on the local network -----------------------------
-function lanIps() {
-  const out = [];
-  for (const list of Object.values(os.networkInterfaces())) {
+// VPNs and the made-up networks of VirtualBox, VMware, Hyper-V and WSL go last: they have
+// addresses that look like a home network's, but no phone on the Wi-Fi can open them
+const NOT_HOME = /virtual|vmware|vmnet|vbox|vethernet|hyper-v|wsl|docker|vpn|tailscale|zerotier|wireguard|nordlynx|hamachi|bluetooth|^(utun|tun|tap|wg|ppp|ipsec|bridge|br-|veth)/i;
+const FAKE_MAC = /^(0a:00:27|08:00:27|00:50:56|00:0c:29|00:05:69|00:15:5d)/i;
+
+function lanIps(nets = os.networkInterfaces()) {
+  const found = [];
+  for (const [name, list] of Object.entries(nets)) {
     for (const a of list || []) {
       if (a.family !== 'IPv4' && a.family !== 4) continue;
       if (a.internal || a.address.startsWith('169.254.')) continue;
-      if (!out.includes(a.address)) out.push(a.address);
+      const away = NOT_HOME.test(name) || FAKE_MAC.test(a.mac || '') || a.netmask === '255.255.255.255';
+      const range = a.address.startsWith('192.168.') ? 0 : /^(10\.|172\.(1[6-9]|2\d|3[01])\.)/.test(a.address) ? 1 : 2;
+      found.push({ ip: a.address, rank: (away ? 10 : 0) + range });
     }
   }
-  const priv = (ip) => /^(192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/.test(ip);
-  // virtual adapters (VPNs, VirtualBox, WSL) last
-  out.sort((a, b) => (priv(a) ? 0 : 1) - (priv(b) ? 0 : 1) || (a.startsWith('192.168.') ? -1 : 0) - (b.startsWith('192.168.') ? -1 : 0));
-  return out;
+  found.sort((a, b) => a.rank - b.rank);
+  return [...new Set(found.map((f) => f.ip))];
 }
 
 // ---- relay between the game and any number of phone pads --------------------------

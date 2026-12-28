@@ -458,6 +458,8 @@
     RR.Wifi.onNewPad = onWifiPad;
     RR.Wifi.onUrls = () => refreshJoin();
     RR.Wifi.start();
+    // (party pack) the Wi-Fi can change while the lobby is open
+    setInterval(() => { if ($('#join-qr').getClientRects().length) RR.Wifi.refreshUrls(); }, 4000);
   }
 
   // ---- settings: updates when running as the Windows app --------------------------------

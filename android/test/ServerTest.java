@@ -103,6 +103,13 @@ public class ServerTest {
             check((int) get(port, "/shared/../../android/test/ServerTest.java")[0] == 403, "no ..");
         });
 
+        test("QR address: Wi-Fi first, never mobile data or a VPN", () -> {
+            List<String> ips = GameServer.orderIps(List.of(new String[] { "rmnet_data1", "10.120.4.9" }, new String[] { "tun0", "192.168.90.2" },
+                new String[] { "p2p0", "192.168.49.1" }, new String[] { "wlan0", "10.0.0.23" }));
+            check(ips.equals(List.of("10.0.0.23", "192.168.49.1")), "order: " + ips);
+            check(GameServer.orderIps(List.<String[]>of(new String[] { "rmnet0", "10.1.1.1" })).isEmpty(), "mobile data alone is no network");
+        });
+
         test("relay: messages go between the game and a phone, big ones too", () -> {
             HttpClient http = HttpClient.newBuilder().proxy(HttpClient.Builder.NO_PROXY).build();
             Rx g = new Rx(), p = new Rx();

@@ -8,6 +8,7 @@
 //   PACK.remote(key)    a TV remote or the arrow keys: moves a highlight between buttons
 //   PACK.wrongGame(m, id) for a game's TV: the message that sends a phone which
 //                       joined from another page to this game's phone page
+//   PACK.freshUrls(getWs) keeps the lobby's QR code right when the Wi-Fi changes
 //   PACK.toast(text)
 //   PACK.bar(parent, opts) the buttons every screen has in the same top-right spot:
 //                       All games (not on the home screen), How to play (opts.rules:
@@ -69,6 +70,12 @@
   // sends phones that belong somewhere else to the right page for what's on screen.
   // the server offers /pad/ addresses; a game's QR code goes straight to its own phone page
   PACK.joinUrl = (url, id) => (url ? url.replace(/\/pad\/?$/, `/games/${id}/pad/`) : '');
+  // while the lobby's QR code is showing, keep asking the server for this screen's address:
+  // it changes when the Wi-Fi does, and a phone can't open the old one
+  PACK.freshUrls = (getWs, showing) => setInterval(() => {
+    const ws = getWs(), qr = document.getElementById('qr');
+    if (ws && ws.readyState === 1 && (showing ? showing() : qr && qr.getClientRects().length)) ws.send('{"t":"urls"}');
+  }, 4000);
   PACK.wrongGame = (m, id) => (m.slot === id ? null : { t: 'reject', why: 'game', go: `/games/${id}/pad/` });
 
   // ---- the top bar: the same buttons in the same place on every screen -----------------

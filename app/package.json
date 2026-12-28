@@ -1,7 +1,7 @@
 {
   "name": "harris-party-pack",
   "productName": "Harris Party Pack",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Harris Party Pack: card and board games for the big screen, with phones as controllers",
   "main": "main.js",
   "private": true,
