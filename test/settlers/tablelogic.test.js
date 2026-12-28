@@ -121,6 +121,43 @@ test('a game set to more points goes past 10, and one set to fewer ends sooner',
   }
 });
 
+test('points to win can change during a game, for that game only', () => {
+  const r = started();
+  assert.equal(r.T.state.win, 10);
+  for (const bad of [4, 12.5, '14', NaN, 10]) assert.equal(r.T.changeGoal(bad), false);
+  assert.equal(r.T.changeGoal(25), true);
+  assert.equal(r.T.state.win, 25);
+  assert.equal(r.T.goal(), 10);
+  for (const pad of [1, 2, 3]) {
+    assert.match(r.last(pad, 'news').text, /25 points/);
+    assert.equal(r.last(pad, 'state').view.win, 25);
+  }
+  // no phone can do it, only the table
+  assert.equal(RULES.apply(r.T.state, 0, { t: 'setGoal', win: 5 }).ok, false);
+  r.T.message(1, { t: 'setGoal', win: 5 });
+  assert.equal(r.T.state.win, 25);
+});
+
+test('lowering the target: the player on turn wins at once, anyone else when their turn comes', () => {
+  for (const seat of [0, 1]) {
+    const r = started();
+    const s = r.T.state;
+    s.phase = 'main';
+    s.turn = 0;
+    s.seats[seat].devs = Array(8).fill('victoryPoint');
+    assert.equal(r.T.changeGoal(9), true);
+    assert.equal(r.T.state.phase, 'main');
+    assert.equal(r.T.changeGoal(8), true);
+    if (seat) {
+      assert.equal(r.T.state.phase, 'main');
+      assert.equal(RULES.apply(r.T.state, 0, { t: 'endTurn' }).ok, true);
+    }
+    assert.equal(r.T.state.phase, 'over');
+    assert.equal(r.T.state.winner, seat);
+    assert.equal(r.T.changeGoal(20), false); // too late
+  }
+});
+
 test('a saved lobby from before points to win could be chosen still opens', () => {
   const r = rig();
   const T = TABLE.create(r.deps, { seats: r.T.seats, opts: { layout: 'random', tokens: 'random', timer: 0 }, state: null, seed: 1 });

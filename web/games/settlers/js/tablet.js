@@ -372,6 +372,7 @@ function story(e) {
       else if (e.from !== null && e.from !== undefined) overlay.banner('Nobody holds the largest army now', edgeOf(e.from), '#c9c2b4');
       break;
     case 'offer': sfx.play('offer'); break;
+    case 'goal': overlay.banner(`Now playing to ${e.win.toLocaleString('en-US')} points`, edgeOf(T.state.turn), '#ffcf6b'); sfx.play('chime'); break;
     case 'removed': PACK.toast(`${nameOf(e.seat)} left the game`); break;
     default:
   }
@@ -622,14 +623,11 @@ function drawOffer(s) {
 }
 
 // ---- the lobby ----------------------------------------------------------------------------
-let typed = null; // the points to win being typed on the number pad, null while it's shut
 function drawLobby() {
   $('lobby').classList.remove('hidden');
   showSample(T.opts.expansions);
   const goal = T.goal();
-  if (typed === null) $('goal').textContent = goal.toLocaleString('en-US');
-  $('goal-less').disabled = goal <= RULES.GOAL.min;
-  $('goal-more').disabled = goal >= RULES.GOAL.max;
+  goalPicker.show();
   $('lobby').querySelector('.tag').textContent = T.opts.expansions.explorers
     ? `Sail into the unknown for new land, spices and pirate lairs, and race to ${goal.toLocaleString('en-US')} points.`
     : T.opts.expansions.seafarers
@@ -699,51 +697,102 @@ $('exp-btn').addEventListener('click', (e) => { e.stopPropagation(); openExpansi
 $('exp-menu').addEventListener('click', (e) => e.stopPropagation());
 document.addEventListener('click', () => openExpansions(false));
 
-// ---- points to win: tap the number and type it on a little number pad --------------------
+// ---- points to win: − and +, or tap the number and type it on a little number pad --------
 // (our own pad: a tablet's keyboard would cover the lobby, and a TV remote can press this one)
-const DIGITS = String(RULES.GOAL.max).length;
-function showTyped() {
-  $('goal').textContent = typed ? Number(typed).toLocaleString('en-US') : typed === '' ? '–' : T.goal().toLocaleString('en-US');
+// Fills `box`; get() is the number now and set(n) picks another.
+function pointsPicker(box, get, set) {
+  const { min, max } = RULES.GOAL;
+  let typed = null; // what's being typed, null while the pad is shut
+  const button = (face, says, fn) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = face;
+    if (says) b.setAttribute('aria-label', says);
+    b.addEventListener('click', fn);
+    return b;
+  };
+  const pad = document.createElement('div');
+  pad.className = 'goal-pad hidden';
+  pad.setAttribute('role', 'group');
+  pad.setAttribute('aria-label', 'Type the points to win');
+  const less = button('−', 'Fewer points to win', () => set(get() - 1));
+  const more = button('+', 'More points to win', () => set(get() + 1));
+  const num = button('', '', () => { if (typed !== null) { shut(); return; } openExpansions(false); typed = ''; show(); });
+  num.className = 'goal-num';
+  num.setAttribute('aria-haspopup', 'true');
+  const hold = document.createElement('div');
+  hold.className = 'exp';
+  hold.append(num, pad);
+  box.append(less, hold, more);
+
+  function show() {
+    const n = typed ? Number(typed) : typed === '' ? null : get();
+    num.textContent = n === null ? '–' : n.toLocaleString('en-US');
+    num.setAttribute('aria-expanded', String(typed !== null));
+    pad.classList.toggle('hidden', typed === null);
+    less.disabled = get() <= min;
+    more.disabled = get() >= max;
+  }
+  // what was typed counts, brought up to the fewest points allowed; nothing typed changes nothing
+  function shut() {
+    if (typed === null) return;
+    const n = typed && Math.max(min, Number(typed));
+    typed = null;
+    if (n) set(n);
+    show();
+  }
+  function type(key) {
+    if (key === 'done') { shut(); num.focus(); return; }
+    typed = key === 'back' ? typed.slice(0, -1) : (typed + key).replace(/^0+/, '').slice(0, String(max).length);
+    show();
+  }
+  for (const [key, face, says] of [...'123456789'].map((d) => [d, d]).concat([['back', '⌫', 'Delete'], ['0', '0'], ['done', '✓', 'Done']])) {
+    const b = button(face, says, () => type(key));
+    if (key === 'done') b.className = 'on';
+    pad.appendChild(b);
+  }
+  document.addEventListener('click', (e) => { if (!hold.contains(e.target)) shut(); }, true);
+  document.addEventListener('keydown', (e) => {
+    if (typed === null) return;
+    const key = /^\d$/.test(e.key) ? e.key : e.key === 'Backspace' ? 'back' : e.key === 'Enter' && !pad.contains(document.activeElement) ? 'done' : null;
+    if (key) { e.preventDefault(); type(key); }
+  });
+  return { show, drop() { typed = null; show(); } };
 }
-function openGoal() {
-  typed = '';
-  $('goal-pad').classList.remove('hidden');
-  $('goal').setAttribute('aria-expanded', 'true');
-  showTyped();
-}
-// what was typed counts, brought up to the fewest points allowed; nothing typed changes nothing
-function closeGoal() {
-  if (typed === null) return;
-  const n = typed && Math.max(RULES.GOAL.min, Number(typed));
-  typed = null;
-  $('goal-pad').classList.add('hidden');
-  $('goal').setAttribute('aria-expanded', 'false');
-  if (n) T.setGoal(n);
-  showTyped();
-}
-function typeGoal(key) {
-  if (key === 'done') { closeGoal(); $('goal').focus(); return; }
-  typed = key === 'back' ? typed.slice(0, -1) : (typed + key).replace(/^0+/, '').slice(0, DIGITS);
-  showTyped();
-}
-for (const [key, face, says] of [...'123456789'].map((d) => [d, d]).concat([['back', '⌫', 'Delete'], ['0', '0'], ['done', '✓', 'Done']])) {
-  const b = document.createElement('button');
-  b.textContent = face;
-  if (says) b.setAttribute('aria-label', says);
-  if (key === 'done') b.className = 'on';
-  b.addEventListener('click', () => typeGoal(key));
-  $('goal-pad').appendChild(b);
-}
-$('goal').addEventListener('click', (e) => { e.stopPropagation(); openExpansions(false); if (typed === null) openGoal(); else closeGoal(); });
-$('goal-pad').addEventListener('click', (e) => e.stopPropagation());
-document.addEventListener('click', (e) => { if (!e.target.closest('#goal, #goal-pad')) closeGoal(); }, true);
-document.addEventListener('keydown', (e) => {
-  if (typed === null) return;
-  const key = /^\d$/.test(e.key) ? e.key : e.key === 'Backspace' ? 'back' : e.key === 'Enter' && !$('goal-pad').contains(document.activeElement) ? 'done' : null;
-  if (key) { e.preventDefault(); typeGoal(key); }
-});
-$('goal-less').addEventListener('click', () => T.setGoal(T.goal() - 1));
-$('goal-more').addEventListener('click', () => T.setGoal(T.goal() + 1));
+const goalPicker = pointsPicker($('goal'), () => T.goal(), (n) => T.setGoal(n));
+
+// the same during a game, in Settings: nothing changes until the button is pressed, since
+// passing through a low number could end the game
+const newGoal = (() => {
+  const el = document.createElement('div'), step = document.createElement('div'), note = document.createElement('p'), go = document.createElement('button');
+  el.className = 'new-goal';
+  step.className = 'step';
+  note.className = 'pack-small';
+  go.className = 'pack-btn';
+  go.type = 'button';
+  let want = 0;
+  const picker = pointsPicker(step, () => want, (n) => { want = n; draw(); });
+  function draw() {
+    picker.show();
+    const there = T.badges().filter((b) => !b.removed && b.vp >= want).map((b) => b.name);
+    go.textContent = `Change to ${want.toLocaleString('en-US')}`;
+    go.disabled = !T.state || want === T.state.win;
+    note.textContent = there.length && !go.disabled ? `${there.join(' and ')} already ${there.length > 1 ? 'have' : 'has'} enough to win.` : '';
+  }
+  go.addEventListener('click', () => { if (T.changeGoal(want)) PACK.toggleSettings(); });
+  el.append(step, go, note);
+  return {
+    el,
+    // asked each time Settings opens: only while a game is on
+    when() {
+      if (!T.state || T.state.phase === 'over') return false;
+      want = T.state.win;
+      picker.drop();
+      draw();
+      return true;
+    },
+  };
+})();
 $('defaults').addEventListener('click', () => T.defaults());
 $('add-cpu').addEventListener('click', () => T.addCpu());
 $('start').addEventListener('click', () => { sfx.unlock(); T.start(); });
@@ -976,7 +1025,7 @@ const TURNS = 'hpp-settlers-rotation';
 let turns = true;
 try { turns = localStorage.getItem(TURNS) !== 'off'; } catch (e) { /* private mode */ }
 camera.setTurns(turns);
-PACK.bar(document.body, { music: true, rules: $('rules'), settings: [{ title: 'Settlers', toggles: [{
+PACK.bar(document.body, { music: true, rules: $('rules'), settings: [{ title: 'Points to win', el: newGoal.el, when: newGoal.when }, { title: 'Settlers', toggles: [{
   label: 'Playing on',
   choices: ['Tablet', 'TV'],
   value: tv ? 'TV' : 'Tablet',
