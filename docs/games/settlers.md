@@ -34,9 +34,9 @@ A tabletop island trading game for **2 to 4 players** (or **5 or 6** with the **
 
 ## Expansions
 
-**Points to win** in the lobby starts at the usual number (10, plus whatever the ticked expansions add). Any number from 5 to 50 can be picked (`RULES.GOAL`): tap the number for a list, or use − and +. A picked number (`T.opts.goal`) stays put when expansions are ticked. High targets may never be reached: without expansions one player can hold 22 points at most.
+**Points to win** in the lobby starts at the usual number (10, plus whatever the ticked expansions add). Any number from 5 to 50 can be picked (`RULES.GOAL`): tap the number for a list, or use − and +. A picked number (`T.opts.goal`) stays put when expansions are ticked. High targets may never be reached: without expansions one player can hold 22 points at most, unless Unlimited Pieces is on.
 
-Expansions are boxes to tick in the lobby's **Expansions** dropdown. So far there are ten:
+Expansions are boxes to tick in the lobby's **Expansions** dropdown. So far there are ten, and three house rules (marked `house: true`, under their own heading in the dropdown):
 
 - **Expansion** (id `fiveSix`). For 2 to 6 players. Turns on by itself when a fifth player sits down (and can't be unticked while more than 4 are seated); it can also be ticked for 2 to 4 players who want the big island. The island has **30 tiles in rows of 3-4-5-6-5-4-3** with two deserts, 28 number tokens and **11 harbors**; the bank holds **24** of each card and there are **34** development cards (6 more knights, and one more road building, year of plenty and monopoly). After each turn there's a **building window** of about 10 seconds, but only if someone can use it: everyone except the player whose turn just ended who can afford a **settlement, a city or a development card** may build it, **all at the same time**. Roads and ships wait for your own turn, since building them could cut off someone's path. Pick on your phone as usual, tap the spot on the tablet (each person's see-through piece is in their own colour; a tap goes to whoever's piece can go there), then Confirm. The badges of those who may build glow and count down. Your phone offers **Skip, I don't want to build** (it becomes **Done building** once you've built something); the window closes the moment everyone in it has skipped or finished, or nobody is left who can build, or when the time runs out (a spot already picked keeps it open up to 10 more seconds for its Confirm). Nobody wins in the window: you win as soon as your own turn comes round. The badge's **Done building** takes an away player out of the window.
 
@@ -75,6 +75,9 @@ Expansions are boxes to tick in the lobby's **Expansions** dropdown. So far ther
   - **Missions** (`LEADS`): 3 catches, 2 sacks of spice or 3 points from lairs, whoever is first, is worth 1 more point until someone has more.
   - A roll that pays you no card pays 1 **coin**; 2 coins buy a card, twice a turn (the same purse as Rivers).
 - **Friendly Robber** (id `friendly`). The robber and the pirate can't go beside a player who still has only their starting points (2, or 3 with Cities & Knights).
+- **Unlimited Pieces** (id `unlimited`). A house rule: no limit on how many roads, settlements, cities or other pieces a player builds, and the phones show no "left" counts.  In the rules, ask `RULES.stock(s, seat, piece)` whether there is a piece to build with; `seat.pieces` keeps counting down past 0, so what has been built can still be told from it.
+- **Unlimited Resources** (id `endlessBank`). A house rule: the bank never runs out, commodities included. It simply starts with a million of each card.
+- **Unlimited Dev Cards** (id `endlessDeck`). A house rule: when the last development card is drawn, a fresh deck is shuffled. It does nothing with Cities & Knights or Explorers, which have no development cards.
 
 Expansions stack: each one should work with the others ticked, the bigger island included (Seafarers picks its board from `BOARD.graph('sea')` or `'bigsea'`).
 
@@ -146,6 +149,7 @@ web/games/settlers/
   js/tablet.js                 connects the referee to the 3D view and the phones
   js/table.js                  the referee: seats, turns, CPUs, timers, reconnects (no DOM)
   js/rules.js, js/board.js     the rules and the islands, 3-4 and 5-6 players and Seafarers' sea (no DOM; tested in test/settlers)
+  js/trail.js                  the longest road, worked out fast enough for any number of roads (no DOM)
   js/plan.js                   several pieces laid out and built with one Confirm (no DOM; Westbound uses it too)
   js/cpu.js, js/seats.js       the CPU player and who sits where
   js/aim.js, js/view/remote.js   aiming pieces and moving the view from phones, on a TV

@@ -47,7 +47,7 @@
         ${man(c, 'knight', 'Hire a knight', COST.knight, 'On a free corner of one of your roads')}
         ${man(c, 'activate', 'Activate a knight', COST.activate, 'Only active knights fight')}
         ${man(c, 'strengthen', 'Strengthen a knight', COST.strengthen, 'From 1 to 2, then 3')}
-        <p>You have 2 knights of each strength: basic (1), strong (2) and mighty (3). Each knight can be strengthened once a turn, and mighty knights need the Fortress, level 3 of Politics.</p>
+        <p>${c.ex.unlimited ? 'Knights come in three strengths' : 'You have 2 knights of each strength'}: basic (1), strong (2) and mighty (3). Each knight can be strengthened once a turn, and mighty knights need the Fortress, level 3 of Politics.</p>
         <p>A knight blocks its corner. Other players cannot build there or build a road past it, and it cuts their longest road.</p>` },
       { id: 'knight-actions', title: 'What active knights can do', html: (c) => `
         <p>From the turn after you activated it, a knight may do one of these on your turn. Afterward it rests until you activate it again.</p>
@@ -64,7 +64,7 @@
         <p>The player who gave the least strength <b>loses a city</b>, which becomes a settlement again. If several gave the least, each of them does. A metropolis is safe, and players without a city that can be lost are passed over.</p>
         <p>After the attack all knights rest and the ship starts over. The strip under your cards shows how close they are, and both strengths.</p>` },
       { id: 'walls', title: 'City walls', html: (c) => `
-        ${man(c, 'wall', 'City wall', COST.wall, '3 each, 1 for each city')}
+        ${man(c, 'wall', 'City wall', COST.wall, c.ex.unlimited ? '1 for each city' : '3 each, 1 for each city')}
         <p>Each wall lets you hold <b>2 more cards</b> before you must give back half on a 7. If the city is lost to the barbarians, so is its wall.</p>` },
       { id: 'progress-rules', title: 'Progress cards', html: (c) => `
         <p>You draw them through the event die. Press <b>Cards</b> to read and play yours.</p>

@@ -141,7 +141,7 @@
   // Seafarers: the best edge to sail toward an open coastal corner, a new island or the
   // fog, a few ships out
   function shipPlan(s, seat) {
-    if (!sea(s) || !s.seats[seat].pieces.ship) return null;
+    if (!sea(s) || !(RULES.stock(s, seat, 'ship') > 0)) return null;
     const edges = RULES.spots(s, seat, 'ship');
     if (!edges.length) return null;
     const blocked = (v) => (s.buildings[v] && s.buildings[v].seat !== seat) || CK.barred(s, seat, v);
@@ -177,12 +177,12 @@
   function goal(s, seat) {
     if (on(s, 'explorers')) return voyageGoal(s, seat);
     const p = s.seats[seat];
-    if (p.pieces.city > 0 && RULES.spots(s, seat, 'city').length) return 'city';
-    if (p.pieces.settlement > 0 && RULES.spots(s, seat, 'settlement').length) return 'settlement';
-    const road = p.pieces.road > 0 && p.pieces.settlement > 0 ? roadPlan(s, seat) : null;
-    const ship = p.pieces.settlement > 0 ? shipPlan(s, seat) : null;
+    if (RULES.stock(s, seat, 'city') > 0 && RULES.spots(s, seat, 'city').length) return 'city';
+    if (RULES.stock(s, seat, 'settlement') > 0 && RULES.spots(s, seat, 'settlement').length) return 'settlement';
+    const road = RULES.stock(s, seat, 'road') > 0 && RULES.stock(s, seat, 'settlement') > 0 ? roadPlan(s, seat) : null;
+    const ship = RULES.stock(s, seat, 'settlement') > 0 ? shipPlan(s, seat) : null;
     // a bridge costs a card more than a road, but earns coins
-    const bridge = p.pieces.bridge > 0 && p.pieces.settlement > 0 ? roadPlan(s, seat, 'bridge') : null;
+    const bridge = RULES.stock(s, seat, 'bridge') > 0 && RULES.stock(s, seat, 'settlement') > 0 ? roadPlan(s, seat, 'bridge') : null;
     if (bridge && bridge.val > (road ? road.val : 0) + 0.5 && bridge.val > (ship ? ship.val : 0)) return 'bridge';
     if (road && (!ship || road.val >= ship.val)) return 'road';
     if (ship) return 'ship';
@@ -243,21 +243,21 @@
   const aboard = (s, seat, what) => EX.fleet(s, seat).reduce((n, c) => n + c.cargo.filter((x) => x === what).length, 0);
   function useful(s, seat, what) {
     const p = s.seats[seat];
-    if (!(p.pieces[what] > 0)) return false;
+    if (!(RULES.stock(s, seat, what) > 0)) return false;
     if (what === 'crew') return aboard(s, seat, 'crew') < 2 && (Object.keys(s.lairs).length > 0 || Object.values(s.friends).some((x) => !x.includes(seat)));
-    return p.pieces.settlement > 0 && !aboard(s, seat, 'settler') && (wild(s) || G(s).vertices.some((v) => landing(s, seat, v.id) >= GOOD_LANDING && v.hexes.some((h) => sails(s, h))));
+    return RULES.stock(s, seat, 'settlement') > 0 && !aboard(s, seat, 'settler') && (wild(s) || G(s).vertices.some((v) => landing(s, seat, v.id) >= GOOD_LANDING && v.hexes.some((h) => sails(s, h))));
   }
   function voyageGoal(s, seat) {
     const p = s.seats[seat];
-    if (p.pieces.settlement > 0 && RULES.spots(s, seat, 'settlement').length) return 'settlement';
-    const ports = p.pieces.port > 0 && RULES.spots(s, seat, 'port').length, city = p.pieces.city > 0 && RULES.spots(s, seat, 'city').length;
+    if (RULES.stock(s, seat, 'settlement') > 0 && RULES.spots(s, seat, 'settlement').length) return 'settlement';
+    const ports = RULES.stock(s, seat, 'port') > 0 && RULES.spots(s, seat, 'port').length, city = RULES.stock(s, seat, 'city') > 0 && RULES.spots(s, seat, 'city').length;
     if (ports && (!city || p.pieces.port > 3)) return 'port';
     if (city) return 'city';
     const load = (what) => useful(s, seat, what) && RULES.spots(s, seat, what).length;
     if (load('settler')) return 'settler';
     if (load('crew')) return 'crew';
     if (p.pieces.caravel > 1 && RULES.spots(s, seat, 'caravel').length) return 'caravel';
-    if (p.pieces.road > 0 && p.pieces.settlement > 0 && (roadPlan(s, seat) || {}).val > GOOD_LANDING) return 'road';
+    if (RULES.stock(s, seat, 'road') > 0 && RULES.stock(s, seat, 'settlement') > 0 && (roadPlan(s, seat) || {}).val > GOOD_LANDING) return 'road';
     // nothing to be bought where the caravels are now: save for the next load
     return useful(s, seat, 'settler') ? 'settler' : useful(s, seat, 'crew') ? 'crew' : null;
   }
@@ -378,7 +378,7 @@
       const n = s.seats.reduce((m, q, k) => m + (k === seat ? 0 : q.hand[res]), 0);
       if (n >= 3) return { t: 'play', card: 'monopoly', res };
     }
-    if (has('roadBuilding') && ((p.pieces.road > 0 && roadPlan(s, seat)) || shipPlan(s, seat))) return { t: 'play', card: 'roadBuilding' };
+    if (has('roadBuilding') && ((RULES.stock(s, seat, 'road') > 0 && roadPlan(s, seat)) || shipPlan(s, seat))) return { t: 'play', card: 'roadBuilding' };
     return null;
   }
 
@@ -489,7 +489,7 @@
         case 'engineer': return Object.assign(a, { at: spots('engineer')[0] });
         case 'medicine': return Object.assign(a, { at: best(spots('medicine'), (v) => cornerValue(s, seat, v)) });
         case 'smith': { const at = spots('smith')[0], two = CK.second(s, seat, 'smith', at); return Object.assign(a, { at, at2: two.length ? two[0] : null }); }
-        case 'roadBuilding': if ((p.pieces.road > 0 && roadPlan(s, seat)) || shipPlan(s, seat)) return a; break;
+        case 'roadBuilding': if ((RULES.stock(s, seat, 'road') > 0 && roadPlan(s, seat)) || shipPlan(s, seat)) return a; break;
         case 'merchant': return Object.assign(a, { at: best(spots('merchant'), (h) => (PIPS[s.board.tokens[h]] || 0)) });
         case 'intrigue': return Object.assign(a, { at: best(spots('intrigue'), (v) => s.men[v].level) });
         case 'deserter': case 'spy': case 'masterMerchant': return Object.assign(a, { victim: lead(aim) });
@@ -621,7 +621,7 @@
       case 'steal': return stealMove(s, seat);
       case 'roadBuilding': {
         const p = s.seats[seat];
-        const plan = p.pieces.road > 0 ? roadPlan(s, seat) : null;
+        const plan = RULES.stock(s, seat, 'road') > 0 ? roadPlan(s, seat) : null;
         const ship = shipPlan(s, seat);
         if (plan && (!ship || plan.val >= ship.val)) return { t: 'build', piece: 'road', at: plan.e };
         return ship ? { t: 'build', piece: 'ship', at: ship.e } : { t: 'endRoadBuilding' };

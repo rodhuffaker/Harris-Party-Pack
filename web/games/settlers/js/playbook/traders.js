@@ -44,7 +44,7 @@
     name: 'Rivers',
     chapters: [{ id: 'rivers', title: 'Rivers', pages: [
       { id: 'bridges', title: 'Rivers and bridges', html: (c) => `
-        <div class="bk-piece">${c.art('bridge')}<div><b>Bridge</b>${c.cost(COST.bridge)}<small>3 each</small></div></div>
+        <div class="bk-piece">${c.art('bridge')}<div><b>Bridge</b>${c.cost(COST.bridge)}<small>${c.ex.unlimited ? 'As many as you like' : '3 each'}</small></div></div>
         <p>Rivers run from a spring to the sea. Where a river crosses an edge, only a <b>bridge</b> can be built there. A bridge joins your roads and counts as a road for the longest road.</p>` },
       { id: 'coins', title: 'Coins', html: () => `
         <p>You earn coins for what you build beside a river:</p>

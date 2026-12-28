@@ -53,7 +53,7 @@
   const room = (c) => HOLD - c.cargo.reduce((n, x) => n + size(x), 0);
 
   function install(core) {
-    const { H, G, on, land, water, move, isTurn, afford, roomFor, reveal, startGold, newIsland, cityBuilt, earnCoins, baronChanged, holder } = core;
+    const { H, G, on, stock, land, water, move, isTurn, afford, roomFor, reveal, startGold, newIsland, cityBuilt, earnCoins, baronChanged, holder } = core;
     const ex = (s) => on(s, 'explorers');
     const fleet = (s, seat) => (s.caravels || []).filter((c) => c.seat === seat);
     const at = (s, seat, hex) => fleet(s, seat).find((c) => c.hex === hex) || null;
@@ -273,11 +273,11 @@
         case 'caravel': return G(s).hexes.map((h) => h.id).filter((h) => water(s, h) && !foeAt(s, seat, h) && quay(s, seat, h) && !at(s, seat, h));
         case 'settler': case 'crew':
           // (a settler needs a settlement to become)
-          if (kind === 'settler' && p.pieces.settlement <= mine.filter((c) => c.cargo.includes('settler')).length) return [];
+          if (kind === 'settler' && stock(s, seat, 'settlement') <= mine.filter((c) => c.cargo.includes('settler')).length) return [];
           return mine.filter((c) => room(c) >= size(kind) && quay(s, seat, c.hex)).map((c) => c.hex);
         case 'sail': return mine.filter((c) => targets(s, seat, c.hex).length).map((c) => c.hex);
         case 'found':
-          if (p.pieces.settlement <= 0) return [];
+          if (stock(s, seat, 'settlement') <= 0) return [];
           return [...new Set(mine.filter((c) => c.cargo.includes('settler')).flatMap((c) => G(s).hexes[c.hex].vertices))].filter((v) => roomFor(s, v) && G(s).vertices[v].hexes.some((h) => land(s, h)));
         case 'ashore': {
           const near = new Set(mine.filter((c) => c.cargo.includes('crew')).flatMap((c) => G(s).hexes[c.hex].neighbors.concat([c.hex])));
@@ -345,7 +345,7 @@
         leads: leading(s, seat), led: Object.keys(LEADS).filter((m) => s.leads[m] !== null && s.leads[m] !== seat),
         why: {
           sail: wait || none || any('sail', 'Your caravels have sailed as far as they can this turn.'),
-          found: wait || (mine.some((c) => c.cargo.includes('settler')) ? any('found', p.pieces.settlement > 0 ? 'No free corner here. Sail the settler beside open land.' : 'You have no settlements left.') : 'You have no settler aboard.'),
+          found: wait || (mine.some((c) => c.cargo.includes('settler')) ? any('found', stock(s, seat, 'settlement') > 0 ? 'No free corner here. Sail the settler beside open land.' : 'You have no settlements left.') : 'You have no settler aboard.'),
           ashore: wait || (mine.some((c) => c.cargo.includes('crew')) ? any('ashore', 'Sail the crew beside a pirate lair, a spice village you have not befriended, or another player’s pirate.') : 'You have no crew aboard.'),
           wind: wait || none || (s.wind ? 'Your caravels already have the wind.' : '') || (p.hand.wool ? '' : 'You need 1 wool.'),
         },

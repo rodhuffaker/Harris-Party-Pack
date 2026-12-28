@@ -49,12 +49,14 @@ body { touch-action: none; user-select: none; -webkit-user-select: none; }
 .opt .exp > button.on { background: var(--pk-lamp); color: #2a1a06; box-shadow: none; }
 .exp-menu {
   position: absolute; left: 0; bottom: calc(100% + 8px); z-index: 31; width: min(1180px, 94vw); padding: 8px;
+  max-height: calc(100vh - 94px); overflow-y: auto;
   display: grid; grid-template-columns: repeat(4, 1fr); align-items: start;
   background: #151b2ef5; border-radius: 16px; box-shadow: 0 16px 40px #0009, inset 0 0 0 2px #ffffff1f;
 }
 /* the open list may reach past the lobby card */
 .lobby:has(.exp-menu:not(.hidden)) { overflow: visible; }
 .exp-item { display: flex; gap: 12px; align-items: flex-start; padding: 10px; border-radius: 12px; cursor: pointer; }
+.exp-menu h4 { grid-column: 1 / -1; margin: 6px 10px 0; padding-top: 10px; border-top: 2px solid #ffffff1f; font-size: 15px; color: var(--pk-lamp); }
 .exp-item:hover { background: #ffffff0f; }
 .exp-item input { width: 22px; height: 22px; margin: 2px 0 0; accent-color: var(--pk-lamp); flex: none; }
 .exp-item b { display: block; color: var(--pk-ink); }

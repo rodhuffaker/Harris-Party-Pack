@@ -125,7 +125,7 @@
         // the fog off a tile is seen before anything else is built; free roads don't run on into paid ones
         stop: (x, events) => events.some((e) => e.t === 'discover') || (free && x.phase !== 'roadBuilding'),
       }, put);
-      const me = l.state.seats[p.seat], left = me.pieces[p.kind === 'knight' ? 'knight1' : p.kind];
+      const me = l.state.seats[p.seat], left = RULES.stock(l.state, p.seat, p.kind === 'knight' ? 'knight1' : p.kind);
       let more = !l.more.length ? 0 : free ? Math.min(l.state.freeRoads, left) : PLAN.most(me.hand, costOf(p.kind), left);
       // (a road opens up new spots, and two crews can share a caravel; nothing else does)
       if (!['road', 'bridge', 'ship', 'crew'].includes(p.kind)) more = Math.min(more, l.more.length);

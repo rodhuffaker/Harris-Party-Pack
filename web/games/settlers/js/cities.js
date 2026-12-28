@@ -60,7 +60,7 @@
   const BOARD_CARDS = ['engineer', 'medicine', 'smith', 'intrigue', 'merchant', 'inventor', 'diplomat'];
 
   function install(core) {
-    const { H, RES, G, on, land, onLand, count, afford, move, rint, rshuffle, clean, cardsOk, isTurn, live, builder, taken, spots } = core;
+    const { H, RES, G, on, land, onLand, count, afford, move, rint, rshuffle, clean, cardsOk, isTurn, live, builder, taken, spots, stock } = core;
     const ck = (s) => on(s, 'cities');
     const kinds = (s) => (ck(s) ? RES.concat(COM) : RES);
     const man = (s, v) => (s.men && s.men[v]) || null;
@@ -71,7 +71,7 @@
 
     // ---- a new game ------------------------------------------------------------------
     function start(s, big) {
-      for (const c of COM) s.bank[c] = big ? BIG_BANK : BANK;
+      for (const c of COM) s.bank[c] = on(s, 'endlessBank') ? s.bank.wood : big ? BIG_BANK : BANK;
       for (const p of s.seats) {
         for (const c of COM) p.hand[c] = 0;
         Object.assign(p.pieces, { wall: WALLS, knight1: MEN, knight2: MEN, knight3: MEN });
@@ -138,7 +138,7 @@
     }
     const nextRank = (s, seat, v) => {
       const m = man(s, v), p = s.seats[seat];
-      return m && m.seat === seat && m.level < 3 && m.up !== s.turnNo && p.pieces[`knight${m.level + 1}`] > 0 && (m.level < 2 || p.levels.politics >= 3);
+      return m && m.seat === seat && m.level < 3 && m.up !== s.turnNo && stock(s, seat, `knight${m.level + 1}`) > 0 && (m.level < 2 || p.levels.politics >= 3);
     };
     function promote(s, seat, v) {
       const m = s.men[v], p = s.seats[seat];
@@ -165,16 +165,16 @@
     }
     function where(s, seat, kind) {
       if (!ck(s) || !(kind in TAP)) return [];
-      const p = s.seats[seat], all = G(s).vertices.map((v) => v.id);
+      const all = G(s).vertices.map((v) => v.id);
       const task = BOARD_TASKS.includes(kind) ? s.tasks.find((t) => t.k === kind && t.seat === seat) : null;
       switch (kind) {
-        case 'wall': case 'engineer': return p.pieces.wall > 0 ? cities(s, seat).filter((v) => !s.buildings[v].wall) : [];
-        case 'knight': return p.pieces.knight1 > 0 ? all.filter((v) => empty(s, v) && onRoute(s, seat, v)) : [];
+        case 'wall': case 'engineer': return stock(s, seat, 'wall') > 0 ? cities(s, seat).filter((v) => !s.buildings[v].wall) : [];
+        case 'knight': return stock(s, seat, 'knight1') > 0 ? all.filter((v) => empty(s, v) && onRoute(s, seat, v)) : [];
         case 'activate': return men(s, seat).filter((v) => !s.men[v].active);
         case 'strengthen': case 'smith': return men(s, seat).filter((v) => nextRank(s, seat, v));
         case 'moveKnight': return men(s, seat).filter((v) => ready(s, s.men[v]) && rides(s, seat, v).length);
         case 'chase': return !s.landed ? [] : men(s, seat).filter((v) => ready(s, s.men[v]) && G(s).vertices[v].hexes.some((h) => h === s.board.robber || h === s.board.pirate || (s.pirates && core.foePirate(s, seat, h))));
-        case 'medicine': return p.pieces.city > 0 ? Object.keys(s.buildings).map(Number).filter((v) => own(s, seat, v) && s.buildings[v].kind === 'settlement') : [];
+        case 'medicine': return stock(s, seat, 'city') > 0 ? Object.keys(s.buildings).map(Number).filter((v) => own(s, seat, v) && s.buildings[v].kind === 'settlement') : [];
         case 'merchant': return G(s).hexes.filter((h) => core.RESOURCE_OF[s.board.terrain[h.id]] && !(s.merchant && s.merchant.hex === h.id) && h.vertices.some((v) => own(s, seat, v))).map((h) => h.id);
         case 'inventor': return G(s).hexes.map((h) => h.id).filter((h) => land(s, h) && s.board.tokens[h] && !FIXED_TOKENS.includes(s.board.tokens[h]));
         case 'diplomat': return Object.keys(s.roads).map(Number).filter((e) => openRoad(s, e));
@@ -191,9 +191,9 @@
       if (kind === 'moveKnight') return rides(s, seat, at);
       if (kind === 'inventor') return where(s, seat, 'inventor').filter((h) => s.board.tokens[h] !== s.board.tokens[at]);
       if (kind === 'smith') {
-        const rest = where(s, seat, 'smith').filter((v) => v !== at), m = man(s, at), p = s.seats[seat];
+        const rest = where(s, seat, 'smith').filter((v) => v !== at), m = man(s, at);
         // two of the same rank need two of the next; the first one's old piece is free again
-        return rest.filter((v) => s.men[v].level !== m.level || p.pieces[`knight${m.level + 1}`] >= 2);
+        return rest.filter((v) => s.men[v].level !== m.level || stock(s, seat, `knight${m.level + 1}`) >= 2);
       }
       if (kind === 'diplomat') {
         if (s.roads[at] !== seat) return [];
@@ -558,7 +558,7 @@
         return [{ t: 'build', seat, piece: 'city', at: a.at }].concat(core.cityBuilt(s));
       },
       roadBuilding: (s, seat) => {
-        s.freeRoads = Math.min(2, s.seats[seat].pieces.road + (s.seats[seat].pieces.ship || 0));
+        s.freeRoads = Math.min(2, stock(s, seat, 'road') + stock(s, seat, 'ship'));
         s.phase = 'roadBuilding';
         return [];
       },
@@ -576,7 +576,7 @@
         s.seats[a.victim].pieces[`knight${m.level}`]++;
         const out = [{ t: 'knightGone', seat: a.victim, at: v }];
         // it joins you, if you have one of that rank left and room for it
-        if (p.pieces[`knight${m.level}`] > 0) {
+        if (stock(s, seat, `knight${m.level}`) > 0) {
           p.pieces[`knight${m.level}`]--;
           add(s, { k: 'deserter', seat, level: m.level, active: m.active }, 'main');
           tidy(s);
@@ -696,8 +696,8 @@
       const at = (kind, no) => (where(s, seat, kind).length ? '' : no);
       const mineAll = men(s, seat);
       const why = {
-        wall: wait || (!p.pieces.wall ? 'You have no walls left.' : '') || at('wall', 'A wall goes round one of your cities.') || need(COST.wall),
-        knight: wait || (!p.pieces.knight1 ? 'You have no basic knights left. Strengthen one to free it.' : '') || at('knight', 'A knight needs a free corner on one of your roads.') || need(COST.knight),
+        wall: wait || (stock(s, seat, 'wall') <= 0 ? 'You have no walls left.' : '') || at('wall', 'A wall goes round one of your cities.') || need(COST.wall),
+        knight: wait || (stock(s, seat, 'knight1') <= 0 ? 'You have no basic knights left. Strengthen one to free it.' : '') || at('knight', 'A knight needs a free corner on one of your roads.') || need(COST.knight),
         activate: wait || at('activate', mineAll.length ? 'All of your knights are active.' : 'You have no knights.') || need(COST.activate),
         strengthen: wait || at('strengthen', !mineAll.length ? 'You have no knights.' : mineAll.some((v) => s.men[v].level === 2) && p.levels.politics < 3 ? 'Mighty knights need a Fortress (Politics level 3). A knight can be strengthened once a turn.' : 'None of your knights can be strengthened now.') || need(COST.strengthen),
         moveKnight: wait || at('moveKnight', 'You need an active knight with somewhere to go. A knight cannot act on the turn it is activated.'),
