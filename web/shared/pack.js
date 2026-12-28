@@ -396,7 +396,9 @@
         label.append(every, ` ${group.all}`);
         place.before(label);
       }
-      for (const t of group.toggles) {
+      if (group.el) sec.appendChild(group.el);
+      group.section = sec;
+      for (const t of group.toggles || []) {
         if (t.choices) {
           const row = document.createElement('div');
           row.className = 'pack-choice';
@@ -516,6 +518,8 @@
   PACK.openSettings = () => {
     build();
     returnFocus = document.activeElement;
+    // a group may bring its own controls (el), and show only when they make sense (when)
+    for (const g of gameSettings) if (g.when) g.section.classList.toggle('hidden', !g.when());
     $('#pack-settings').classList.remove('hidden');
     syncSound();
     refreshVersion();

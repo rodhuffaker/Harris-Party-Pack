@@ -34,7 +34,7 @@ A tabletop island trading game for **2 to 4 players** (or **5 or 6** with the **
 
 ## Expansions
 
-**Points to win** in the lobby starts at the usual number (10, plus whatever the ticked expansions add). Any number from 5 up can be picked (`RULES.GOAL`; the top is 999,999,999, as many digits as fit): tap the number and type it on the pad, or use − and +. A picked number (`T.opts.goal`) stays put when expansions are ticked. High targets may never be reached: without expansions one player can hold 22 points at most, unless a house rule adds more. Unlimited Dev Cards always leaves points to win, so any target can be reached.
+**Points to win** in the lobby starts at the usual number (10, plus whatever the ticked expansions add). Any number from 5 up can be picked (`RULES.GOAL`; the top is 999,999,999, as many digits as fit): tap the number and type it on the pad, or use − and +. A picked number (`T.opts.goal`) stays put when expansions are ticked. During a game, **Settings > Points to win** changes it for that game only (the `setGoal` table action): everyone's phone is told, and whoever already has enough wins on their own turn as usual. High targets may never be reached: without expansions one player can hold 22 points at most, unless a house rule adds more. Unlimited Dev Cards always leaves points to win, so any target can be reached.
 
 Expansions are boxes to tick in the lobby's **Expansions** dropdown. So far there are ten, and three house rules (marked `house: true`, under their own heading in the dropdown):
 

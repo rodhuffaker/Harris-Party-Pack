@@ -303,6 +303,7 @@
     function news(events) {
       for (const e of events) {
         const name = (k) => (entry(k) ? entry(k).name : 'Someone');
+        if (e.t === 'goal') T.state.seats.forEach((p, k) => { if (!p.removed) tell(k, `This game now goes to ${e.win.toLocaleString('en-US')} points.`); });
         if (e.t === 'take') tell(e.from, `${name(e.to)} received ${e.n} ${e.kind ? RES_NAME[e.kind] : e.n === 1 ? 'card' : 'cards'} from you.`);
         if (e.t === 'spied') tell(e.from, `${name(e.to)} took one of your progress cards.`);
         if (e.t !== 'steal' || !e.res) continue;
@@ -421,6 +422,8 @@
       broadcast();
       return true;
     };
+    // another number for the game under way (the lobby's own pick stays as it was)
+    T.changeGoal = (points) => !!T.state && run(-1, { t: 'setGoal', win: points }).ok;
     // tick or untick an expansion in the lobby. 5-6 players can't come off while more
     // than 4 are seated.
     T.setExpansion = (id, on) => {

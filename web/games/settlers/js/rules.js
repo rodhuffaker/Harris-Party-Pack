@@ -1285,7 +1285,16 @@
   };
 
   // ---- table actions (seat -1: the tablet) ------------------------------------------
-  const TABLE = ['removeSeat', 'autoDiscard', 'autoGold', 'autoTask', 'skipTurn', 'closeWindow'];
+  const TABLE = ['removeSeat', 'autoDiscard', 'autoGold', 'autoTask', 'skipTurn', 'closeWindow', 'setGoal'];
+
+  // the table agrees on another number of points to win. Whoever already has it wins as
+  // always: at once if it's their turn, or else when it next is.
+  H.setGoal = (s, seat, a) => {
+    if (!Number.isInteger(a.win) || a.win < GOAL.min || a.win > GOAL.max) return `Pick a number from ${GOAL.min} up`;
+    if (a.win === s.win) return 'That is already the number';
+    s.win = a.win;
+    return [{ t: 'goal', win: a.win }];
+  };
 
   function randomCards(s, hand, n, of = KINDS) {
     const some = Math.max(100, n); // (enough of each to pick from, with a bank that never runs out)
