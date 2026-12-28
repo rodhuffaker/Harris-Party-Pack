@@ -79,14 +79,14 @@ test('lobby: the 5-6 player box can be ticked for 3-4 players, and unticked agai
   assert.equal(r.T.setExpansion('fiveSix', false), false); // not mid-game
 });
 
-test('lobby: any number of points to win from 5 to 50, and a picked number stays put', () => {
+test('lobby: any number of points to win from 5 up, and a picked number stays put', () => {
   const r = rig();
   for (let i = 1; i <= 3; i++) r.T.join({ pad: i, phone: 'ph' + i, name: 'P' + i });
   assert.equal(r.T.goal(), 10);
   r.T.setExpansion('seafarers', true);
   assert.equal(r.T.goal(), 12); // nothing picked: it follows the expansions
-  for (const n of [5, 50, 23]) { assert.equal(r.T.setGoal(n), true); assert.equal(r.T.goal(), n); }
-  for (const bad of [4, 51, 12.5, '14', NaN]) assert.equal(r.T.setGoal(bad), false);
+  for (const n of [5, 50, 51, 1000, 999999999, 23]) { assert.equal(r.T.setGoal(n), true); assert.equal(r.T.goal(), n); }
+  for (const bad of [4, 0, -20, 1e9, Infinity, 12.5, '14', NaN]) assert.equal(r.T.setGoal(bad), false);
   assert.equal(r.T.setOption('goal', 500), false);
   r.T.setExpansion('seafarers', false);
   assert.equal(r.T.goal(), 23);

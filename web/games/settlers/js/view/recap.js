@@ -29,7 +29,9 @@ function div(cls, text) {
   return e;
 }
 // a round step that gives at most `most` lines
-const step = (max, most) => [1, 2, 5, 10, 20, 25, 50, 100, 200, 500].find((s) => max / s <= most) || 1000;
+const step = (max, most) => {
+  for (let ten = 1; ; ten *= 10) for (const n of [1, 2, 5]) if (max / (n * ten) <= most) return n * ten;
+};
 
 export function createRecap(el, deps) {
   const $ = (c) => el.querySelector(c);
