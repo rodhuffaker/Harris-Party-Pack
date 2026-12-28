@@ -98,15 +98,15 @@
   }
 
   function createRig() {
-    const s = { tilted: false, edge: 0, spin: 0, focus: [0, 0], dist: EAGLE_FAR, tilt: TILT, tv: false, w: 1600, h: 1000 };
+    const s = { tilted: false, edge: 0, spin: 0, focus: [0, 0], dist: EAGLE_FAR, tilt: TILT, tv: false, scale: 1, w: 1600, h: 1000 };
     let glide = null; // { from, at, ms }
 
     // how close and how far each view can zoom
     function range(tilted = s.tilted) {
       const aspect = s.w / s.h;
-      if (tilted) return [TILT_NEAR, s.tv ? TV_FAR * Math.max(1, 1.6 / aspect) : TILT_FAR];
+      if (tilted) return [TILT_NEAR, s.scale * (s.tv ? TV_FAR * Math.max(1, 1.6 / aspect) : TILT_FAR)];
       // (a narrow screen stands further back to fit the map in)
-      const far = EAGLE_FAR * Math.max(1, 1.6 / aspect);
+      const far = s.scale * EAGLE_FAR * Math.max(1, 1.6 / aspect);
       return [Math.min(far, (EAGLE_NEAR * TILE_W) / (2 * HALF * Math.min(1, aspect))), far];
     }
     const goal = () => ({ look: [s.focus[0], 0, s.focus[1]], spin: s.spin, dist: s.dist, tilt: s.tilted ? lean(s.edge, s.tilt) : [0, 0] });
@@ -202,7 +202,7 @@
     }
 
     function shift(by) {
-      const to = s.focus.map((f, i) => clamp(f + by[i], -PAN[i], PAN[i]));
+      const to = s.focus.map((f, i) => clamp(f + by[i], -PAN[i] * s.scale, PAN[i] * s.scale));
       if (glide) { glide.from.look[0] += to[0] - s.focus[0]; glide.from.look[2] += to[1] - s.focus[1]; }
       s.focus = to;
     }
@@ -236,7 +236,7 @@
       if (scale !== 1) zoom(scale, x, y, now);
     }
 
-    // a different screen: all the way out stays all the way out
+    // a different screen, or a map of another size (scale): all the way out stays all the way out
     function fit(change) {
       const out = s.dist >= range()[1] - 1e-6;
       Object.assign(s, change);

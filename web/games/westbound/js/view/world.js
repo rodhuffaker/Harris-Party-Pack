@@ -92,5 +92,15 @@ export function createWorld(canvas) {
   }
   requestAnimationFrame(loop);
 
-  return { THREE, scene, camera, renderer, sun, sky, sea, onFrame, wake, resize, canvas, get time() { return elapsed; } };
+  // a map with more tiles is that much wider: the haze, the sun's shadows and the sea reach further
+  function setScale(k) {
+    scene.fog.near = 24 * k; scene.fog.far = 52 * k;
+    Object.assign(sun.shadow.camera, { left: -11 * k, right: 11 * k, top: 9 * k, bottom: -9 * k, far: 34 * k });
+    sun.shadow.camera.updateProjectionMatrix();
+    sun.position.set(-6 * k, 12 * k, -4 * k);
+    sea.scale.set(k, 1, k);
+    renderer.shadowMap.needsUpdate = true;
+  }
+
+  return { THREE, scene, camera, renderer, sun, sky, sea, onFrame, wake, resize, setScale, canvas, get time() { return elapsed; } };
 }

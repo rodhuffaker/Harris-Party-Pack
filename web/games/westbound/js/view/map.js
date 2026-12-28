@@ -9,7 +9,6 @@ import { TILE_H, R, SLAB, FRAME_H, PIECE_Y, TERRAIN, groundMat, scenery, tokenTe
 
 export { TILE_H, PIECE_Y };
 const { BOARD, USA } = window;
-const G = BOARD.GRAPH;
 
 const TILT = Math.PI / 6; // the tiles are modeled with a point at the top: turned this far, they lie flat on top
 const GEO = {
@@ -31,9 +30,11 @@ const GLOW = {
 const WIDE = 30, TALL = 24;
 // land kind -> its color and its flecks
 const EDGE = { forest: ['#5f8a4a', '#3f6a35'], fields: ['#d9b64c', '#b98f33'], pasture: ['#9dbb58', '#7d9f43'], hills: ['#a9714a', '#7f5236'], desert: ['#dfc188', '#c9a566'], marsh: ['#8fa565', '#5f98a0'] };
-let paper = null;
-function mapMaterial() {
-  if (paper) return paper;
+let paper = null, painted = '';
+function mapMaterial({ map, edge, scale }) {
+  if (painted === map) return paper;
+  if (paper) { paper.map.dispose(); paper.dispose(); }
+  painted = map;
   const c = document.createElement('canvas');
   c.width = 2400; c.height = 1920;
   const x = c.getContext('2d'), k = c.width / WIDE;
@@ -71,9 +72,10 @@ function mapMaterial() {
   trace(USA.country);
   x.clip('evenodd');
   const rnd = rand(31);
-  for (const [a, b, kind] of USA.edge) {
+  for (const [a, b, kind] of edge) {
     const [color, spot] = EDGE[kind];
     x.save();
+    x.scale(1 / scale, 1 / scale); // (these are as big as the map's tiles)
     x.beginPath();
     for (let i = 0; i < 6; i++) x.lineTo(a + Math.cos((i * Math.PI) / 3), b + Math.sin((i * Math.PI) / 3));
     x.closePath();
@@ -148,13 +150,14 @@ function labelTexture(name, gold, tone, goods) {
 
 // high: everything that grows on the tiles; otherwise only the big things (Settings > Graphics quality)
 export function buildMap(world, board, fx = null, high = true) {
+  const M = BOARD.of(board), G = M.GRAPH;
   const root = new THREE.Group();
   world.scene.add(root);
   const movers = [], smoke = [], own = [], keep = (x) => { own.push(x); return x; };
   const faces = [], tokens = []; // hex id -> its token's face material, its token
   let faceAngle = 0, faceTarget = 0;
 
-  const paperMesh = new THREE.Mesh(keep(new THREE.PlaneGeometry(WIDE, TALL).rotateX(-Math.PI / 2)), mapMaterial());
+  const paperMesh = new THREE.Mesh(keep(new THREE.PlaneGeometry(WIDE * M.scale, TALL * M.scale).rotateX(-Math.PI / 2)), mapMaterial(M));
   paperMesh.position.y = -0.012;
   paperMesh.receiveShadow = true;
   root.add(paperMesh);
@@ -171,7 +174,7 @@ export function buildMap(world, board, fx = null, high = true) {
   const bodies = new Map();
   let smoking = 0;
   for (const h of G.hexes) {
-    const kind = BOARD.KINDS[h.id], n = (seen[kind] = (seen[kind] || 0) + 1), version = (n * 3 + (n >> 2)) % 4, turn = ((n * 5 + (n >> 1)) % 6) * SIXTH + TILT;
+    const kind = M.KINDS[h.id], n = (seen[kind] = (seen[kind] || 0) + 1), version = (n * 3 + (n >> 2)) % 4, turn = ((n * 5 + (n >> 1)) % 6) * SIXTH + TILT;
     all.push({ x: h.x, z: h.y, turn, kind });
     const soil = groundMat(kind, version), key = `${kind}${kind === 'desert' ? version : ''}`;
     if (!bodies.has(key)) bodies.set(key, { kind, soil, list: [] });
@@ -180,11 +183,11 @@ export function buildMap(world, board, fx = null, high = true) {
     land.position.copy(toWorld(h.x, h.y));
     land.rotation.y = turn;
     root.add(land);
-    // the big board has room for less on each tile: small plants thin out, and go altogether on Low
+    // a board of so many tiles has room for less on each: small plants thin out (more so with more tiles), and go altogether on Low
     const luck = rand(h.id * 7 + 5);
     const FEWER = { wheat: 0.72, stubble: 0.72, grassTuft: 0.55, fern: 0.5, daisies: 0.5, dryBush: 0.7, scree: 0.6, bush: 0.7, pineTall: 0.68, pineWide: 0.68, leafyRound: 0.68, leafyTwin: 0.68 };
     for (const o of land.children.slice()) {
-      const name = o.userData.model, k = high ? (name in FEWER ? FEWER[name] : 1) : /^(grass|fern|daisies|dry|scree|bush|mushrooms|clod|desertGrass|stubble)/.test(name || '') ? 0 : /^(pine|leafy|wheat)/.test(name || '') ? 0.3 : 1;
+      const name = o.userData.model, k = high ? (name in FEWER ? FEWER[name] / (M.scale * M.scale) : 1) : /^(grass|fern|daisies|dry|scree|bush|mushrooms|clod|desertGrass|stubble)/.test(name || '') ? 0 : /^(pine|leafy|wheat)/.test(name || '') ? 0.3 : 1;
       if (name && k < 1 && luck() > k) land.remove(o);
     }
     for (const m of settle(land, TILE_H - 0.05, soil, { slab: SLAB, token: kind === 'desert' ? -1 : 0.33, dry: () => 9, level })) keep(m.geometry);
@@ -200,7 +203,7 @@ export function buildMap(world, board, fx = null, high = true) {
 
   // ---- the train tracks: a rail laid on one brings a second for free ----------------------------------
   const ties = [], steel = [];
-  for (const id of BOARD.TRACKS) {
+  for (const id of M.TRACKS) {
     const e = G.edges[id], turn = edgeAngle(id), at = (across, along) => ({ x: e.x + Math.cos(turn) * across + Math.sin(turn) * along, z: e.y - Math.sin(turn) * across + Math.cos(turn) * along, turn });
     for (let i = -3; i <= 3; i++) ties.push(Object.assign(at(0, i * 0.11), { y: FRAME_H - 0.032 }));
     for (const x of [-0.05, 0.05]) steel.push(Object.assign(at(x, 0), { y: FRAME_H - 0.018 }));
@@ -232,7 +235,7 @@ export function buildMap(world, board, fx = null, high = true) {
   }
 
   // ---- the cities' names and sites ---------------------------------------------------------------------
-  const sites = Object.entries(BOARD.SITES).map(([v, s]) => ({ v: +v, s }));
+  const sites = Object.entries(M.SITES).map(([v, s]) => ({ v: +v, s }));
   copies(GEO.site, mat('#efe2c2'), sites.map(({ v }) => { const p = vertexPos(v, PIECE_Y + 0.012); return { x: p.x, y: p.y, z: p.z }; }));
   copies(GEO.siteRing, mat('#8a6a3c'), sites.map(({ v }) => { const p = vertexPos(v, PIECE_Y + 0.03); return { x: p.x, y: p.y, z: p.z }; }));
   const flat = keep(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2)), labels = new Map();
@@ -240,9 +243,9 @@ export function buildMap(world, board, fx = null, high = true) {
     const was = labels.get(v), key = `${tone || ''} ${goods}`;
     if (was && was.key === key) return;
     if (was) { root.remove(was.o); was.o.material.map.dispose(); was.o.material.dispose(); }
-    const s = BOARD.SITES[v], { t, wide } = labelTexture(s.name, tone ? 0 : s.gold, tone, goods);
+    const s = M.SITES[v], { t, wide } = labelTexture(s.name, tone ? 0 : s.gold, tone, goods);
     const o = new THREE.Mesh(flat, new THREE.MeshBasicMaterial({ map: t, transparent: true, depthTest: false, depthWrite: false, toneMapped: false }));
-    o.scale.set(wide, 1, TALLNESS);
+    o.scale.set(wide * M.scale, 1, TALLNESS * M.scale); // (as big on the screen on either map)
     o.renderOrder = 4;
     root.add(o);
     labels.set(v, { o, key, tone, goods });
@@ -250,7 +253,8 @@ export function buildMap(world, board, fx = null, high = true) {
   }
   function layLabel(v) {
     const { o } = labels.get(v), p = vertexPos(v, TILE_H + 0.05);
-    o.position.set(p.x + Math.sin(faceAngle) * 0.34, p.y, p.z + Math.cos(faceAngle) * 0.34);
+    const off = 0.225 + 0.115 * M.scale; // just clear of the spot's ring
+    o.position.set(p.x + Math.sin(faceAngle) * off, p.y, p.z + Math.cos(faceAngle) * off);
     o.rotation.y = faceAngle;
   }
   for (const { v } of sites) label(v, null);
@@ -402,5 +406,5 @@ export function buildMap(world, board, fx = null, high = true) {
     for (const { o } of labels.values()) { o.material.map.dispose(); o.material.dispose(); }
   }
 
-  return { root, dispose, sync, pulse, moveToken, vertexPos, edgePos, hexPos, edgeAngle, outlawPos, setGlow, pick, face, tokens, get glowing() { return glowing; } };
+  return { on: M, root, dispose, sync, pulse, moveToken, vertexPos, edgePos, hexPos, edgeAngle, outlawPos, setGlow, pick, face, tokens, get glowing() { return glowing; } };
 }

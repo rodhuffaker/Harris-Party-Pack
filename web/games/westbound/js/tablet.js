@@ -45,6 +45,10 @@ const dice = createDice(world);
 function showMap(board) {
   if (map) map.dispose();
   if (pieces) pieces.dispose();
+  const { map: id, scale } = BOARD.of(board);
+  shown = id;
+  world.setScale(scale);
+  camera.setScale(scale);
   map = buildMap(world, board, fx, fine);
   pieces = createPieces(world, map, fx);
   instantSync = true;
@@ -59,9 +63,9 @@ function relook() {
   showMap(T.state ? T.state.board : sample());
   schedule();
 }
-// before a game the country sits behind the lobby
-const sample = () => RULES.newGame({ seats: 4, seed: 3, }).board;
-showMap(sample());
+// before a game the country sits behind the lobby, on the map picked there
+const sample = () => RULES.newGame({ seats: 4, seed: 3, map: T.opts.map }).board;
+let shown = null; // the map on the screen
 
 // ---- the overlay ------------------------------------------------------------------------
 const overlay = createOverlay($('hud'), {
@@ -201,6 +205,8 @@ function say(text, seat, color) {
 }
 const floatAll = (gains) => { for (const [seat, c] of Object.entries(gains || {})) { const text = cardsText(typeof c === 'number' ? { gold: c } : c); if (text) overlay.float(+seat, `+ ${text}`); } };
 
+const cityName = (v) => BOARD.of(T.state.board).SITES[v].name;
+
 // one rules event -> a sound, a float over a badge, a banner or a scene
 function story(e, all) {
   switch (e.t) {
@@ -222,7 +228,7 @@ function story(e, all) {
       if (e.tolls.length) sfx.play('coin');
       break;
     case 'deliver':
-      arrived(() => { overlay.float(e.seat, `Delivered to ${BOARD.SITES[e.at].name}`); sfx.play('award'); if (map) fx.dust(map.vertexPos(e.at, 0.2), 8, '#ffe2a0'); });
+      arrived(() => { overlay.float(e.seat, `Delivered to ${cityName(e.at)}`); sfx.play('award'); if (map) fx.dust(map.vertexPos(e.at, 0.2), 8, '#ffe2a0'); });
       break;
     case 'found':
       cine.found(e.seat, e.at, onRoad(), e.gold, all.some((x) => x.t === 'closed') ? 'The frontier is closed' : '');
@@ -231,7 +237,7 @@ function story(e, all) {
     case 'good': arrived(() => overlay.float(e.seat, `+ ${e.n > 1 ? `${e.n} goods` : '1 good'} to deliver`)); break;
     case 'token': if (map) { map.moveToken(e.from, e.to, onRoad() + 0.6); setTimeout(() => sfx.play('land'), onRoad() * 1000 + 1700); } break;
     case 'link':
-      say(`${BOARD.SITES[e.a].name} and ${BOARD.SITES[e.b].name} are connected`, T.state.turn, '#e3b341');
+      say(`${cityName(e.a)} and ${cityName(e.b)} are connected`, T.state.turn, '#e3b341');
       floatAll(e.gains);
       sfx.play('chime', 6);
       break;
@@ -264,12 +270,12 @@ function payOut(e) {
   if (!s || !e.dice || !map) return;
   const sum = e.dice[0] + e.dice[1];
   if (sum === 7) return;
-  const g = BOARD.GRAPH, gains = e.gains || {};
+  const on = BOARD.of(s.board), g = on.GRAPH, gains = e.gains || {};
   const hexes = g.hexes.map((h, i) => i).filter((h) => s.board.tokens[h] === sum && h !== s.board.outlaw);
   map.pulse(hexes);
   let delay = 0.2;
   for (const h of hexes) {
-    const res = BOARD.RESOURCE_OF[BOARD.KINDS[h]];
+    const res = BOARD.RESOURCE_OF[on.KINDS[h]];
     for (const v of g.hexes[h].vertices) {
       const c = s.cities[v];
       if (!c || !gains[c.seat] || !gains[c.seat][res]) continue;
@@ -367,14 +373,17 @@ function drawOffer(s) {
 // ---- the lobby ----------------------------------------------------------------------------
 function drawLobby() {
   $('lobby').classList.remove('hidden');
+  if (shown !== T.opts.map) showMap(sample());
   overlay.seats((tv ? SEATS.order(T.seats) : T.seats.list).map((e) => Object.assign({}, e)), { mode: 'lobby', tv });
   const n = T.seats.list.length;
   const most = T.most();
   $('count').textContent = `${n} / ${most}`;
   $('start').disabled = n < T.least || n > most;
+  // a fifth seat is open too: taking it brings in the big map
   $('add-cpu').disabled = n >= SEATS.MAX;
   $('start-hint').textContent = n < T.least ? `You need ${T.least} to ${most} players. Add a CPU to fill a seat.` : tv ? 'Turns go in the order of the name tags. Drag one to change it.' : 'Drag the name tags to where everyone is sitting, then start.';
   for (const b of document.querySelectorAll('[data-opt]')) b.classList.toggle('on', String(T.opts[b.dataset.opt]) === b.dataset.val);
+  document.querySelector('[data-opt="map"][data-val="usa"]').disabled = n > RULES.SIZE.usa.players;
 }
 
 $('add-cpu').addEventListener('click', () => T.addCpu());
@@ -554,7 +563,7 @@ setInterval(() => {
 
 // TVs come in all sizes and nobody can scroll one: the lobby shrinks until Start fits,
 // and grows to be read from across the room
-function fitLobby() { $('lobby').style.zoom = tv ? Math.min(1.35, (window.innerHeight - 120) / 600) : ''; }
+function fitLobby() { $('lobby').style.zoom = tv ? Math.min(1.35, (window.innerHeight - 120) / 650) : ''; }
 window.addEventListener('resize', fitLobby);
 
 // Settings > Playing on

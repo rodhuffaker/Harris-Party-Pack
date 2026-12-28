@@ -6,11 +6,10 @@ import * as THREE from '../vendor/three.module.min.js';
 import { TILE_H, PIECE_Y } from './map.js';
 import { shape, GEO } from './shapes.js';
 
-const G = window.BOARD.GRAPH;
-
 const MARCH = { train: 0.3, settler: 0.42 }; // seconds a corner
 
 export function createPieces(world, map, fx) {
+  const { GRAPH: G, SITES } = map.on;
   const root = new THREE.Group();
   world.scene.add(root);
   const placed = new Map();   // key -> { obj, born, kind, base, landed }
@@ -35,7 +34,7 @@ export function createPieces(world, map, fx) {
   // Several at one corner each take their own way in.
   function berth(unit) {
     const v = G.vertices[unit.at], here = state.units.filter((u) => u.at === unit.at), i = here.findIndex((u) => u.id === unit.id);
-    const city = !!state.cities[unit.at] || !!window.BOARD.SITES[unit.at];
+    const city = !!state.cities[unit.at] || !!SITES[unit.at];
     let ways = v.edges.map((e, k) => ({ e, to: G.vertices[v.adj[k]] }));
     if (unit.kind === 'train') { const on = ways.filter((w) => state.rails[w.e] !== undefined); if (on.length) ways = on; } else { const off = ways.filter((w) => state.rails[w.e] === undefined); if (off.length) ways = off; }
     ways.sort((a, b) => (state.rails[b.e] === unit.seat) - (state.rails[a.e] === unit.seat) || a.to.x - b.to.x);
@@ -68,7 +67,7 @@ export function createPieces(world, map, fx) {
     pts[0] = x.obj.position.clone();
     x.trip = { pts, start: world.time, dur, to: e.path[e.path.length - 1], puff: 0 };
     if (e.kind === 'train') e.path.forEach((v, i) => coming.set(v, world.time + dur * i / (e.path.length - 1)));
-    if (e.kind === 'settler' && window.BOARD.SITES[x.trip.to]) arriving.set(x.trip.to, world.time + dur);
+    if (e.kind === 'settler' && SITES[x.trip.to]) arriving.set(x.trip.to, world.time + dur);
     world.wake(dur + 1);
     return dur;
   }

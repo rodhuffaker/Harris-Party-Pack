@@ -30,8 +30,8 @@ test('ids are used once, and every step and screen opens a page that exists', ()
 });
 
 test('pages read properly in every kind of game, and never mention a tablet or a TV', () => {
-  for (const goods of [null, 5, 8, 10]) for (const tv of [false, true]) for (const ch of PLAYBOOK.chapters()) for (const x of ch.pages) {
-    const html = x.html({ goods, tv, art: (id) => `[${id}]`, cost: () => '[cost]', devCards: () => '[cards]' });
+  for (const goods of [null, 5, 8, 10]) for (const tv of [false, true]) for (const map of [undefined, 'usa', 'big']) for (const ch of PLAYBOOK.chapters()) for (const x of ch.pages) {
+    const html = x.html({ goods, tv, map, art: (id) => `[${id}]`, cost: () => '[cost]', devCards: () => '[cards]' });
     assert.ok(html, x.id);
     assert.doesNotMatch(html, /undefined|NaN|\[object|tablet|\bTV\b|television/i, x.id);
   }

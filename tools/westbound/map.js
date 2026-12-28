@@ -1,6 +1,6 @@
 // Westbound — draws the map of the United States: the tiles and cities of the original board, and the
 // coasts and state lines stretched to fit under them. Prints web/games/westbound/js/usa.js. Run it
-// again after changing TILES, EDGE, TRACKS or cities.js:
+// again after changing TILES, EDGE, TRACKS, BIG or cities.js:
 //
 //   mkdir /tmp/geo && cd /tmp/geo && npm i us-atlas world-atlas topojson-client topojson-simplify d3-geo
 //   NODE_PATH=/tmp/geo/node_modules node tools/westbound/map.js > web/games/westbound/js/usa.js
@@ -46,6 +46,45 @@ const TRACKS = [
   [5, -0.5, 5, 0.5], [5, 1.5, 5, 2.5], [5, 2.5, 5, 3.5], [5, 4.5, 6, 5],
   [6, 1, 6, 2], [6, 2, 6, 3], [6, 3, 6, 4], [6, 1, 7, 0.5], [7, 3.5, 7, 4.5], [7, 4.5, 7, 5.5],
 ];
+// The map for 5 or 6 players: the same country cut into smaller tiles, seventeen columns where the
+// original has fourteen, so half as many tiles and cities again. Each tile grows what the original board
+// grows there; - is a gap. The printed numbers come in the original's proportions, with no 6 or 8 beside another.
+const BIG = {
+  tiles: [
+    [0, 'W! C! O! G6 C! C!'],
+    [0.5, 'G8 H! D D D G!'],
+    [0, 'O! O5 H! H5 D D'],
+    [-0.5, 'O! O8 O3 H! H8 D'],
+    [0, 'W4 O11 O! O2 W! H8'],
+    [-0.5, 'G! W6 W5 O! H5 O! O!'],
+    [0, 'G3 C! C! C3 C10 C6'],
+    [-0.5, 'G? G6 G4 G? G? G! C3'],
+    [0, 'G? G9 G? H6 G11 W? C11'],
+    [0.5, 'G3 G10 H9 G3 G4 W? C5'],
+    [1, 'G? C3 H6 W5 W8 W12'],
+    [0.5, 'C? G4 G5 W? W? W4'],
+    [1, 'C8 H? O6 W5 W6'],
+    [0.5, 'W? H5 O4 C? W4 C2'],
+    [0, 'W? C3 C? O10 C? C12 C3'],
+    [-0.5, 'W9 C4 C12 C? G8 - C11 C8'],
+    [-1, 'W12 C2'],
+  ],
+  edge: [
+    [-1, 0.5, 'W'], [-1, 1.5, 'W'], [-1, 2.5, 'C'], [1, -1.5, 'W'], [1, -0.5, 'W'], [2, -1, 'W'], [2, 6, 'D'],
+    [3, 5.5, 'D'], [3, 6.5, 'H'], [4, -1, 'G'], [4, 6, 'H'], [4, 7, 'H'], [6, -1, 'G'], [6, 6, 'D'], [6, 7, 'D'],
+    [7, 6.5, 'C'], [7, 7.5, 'C'], [8, -1, 'W'], [8, 7, 'C'], [8, 8, 'C'], [9, -1.5, 'W'], [9, -0.5, 'W'],
+    [9, 7.5, 'C'], [10, 0, 'W'], [11, -1.5, 'W'], [11, -0.5, 'W'], [11, 6.5, 'M'], [12, 0, 'W'], [12, 6, 'M'],
+    [13, -0.5, 'W'], [15, -1.5, 'W'], [15, 4.5, 'C'], [16, -2, 'W'], [16, 1, 'C'], [16, 2, 'C'], [16, 3, 'M'],
+    [16, 4, 'M'], [16, 6, 'M'], [16, 7, 'M'],
+  ],
+  tracks: [
+    [0, 0, 0, 1], [0, 1, 0, 2], [0, 2, 0, 3], [0, 3, 0, 4], [1, 1.5, 1, 2.5], [2, 5, 3, 4.5], [3, -0.5, 4, 0],
+    [3, 0.5, 4, 1], [3, 2.5, 4, 2], [3, 2.5, 3, 3.5], [4, 3, 4, 4], [4, 4, 5, 4.5], [4, 5, 5, 5.5], [5, -0.5, 6, 0],
+    [5, 4.5, 5, 5.5], [6, 0, 7, -0.5], [6, 2, 6, 3], [6, 3, 6, 4], [6, 5, 7, 5.5], [7, 1.5, 8, 2], [7, 1.5, 7, 2.5],
+    [7, 2.5, 8, 3], [7, 3.5, 7, 4.5], [8, 0, 8, 1], [8, 3, 8, 4], [8, 5, 9, 4.5], [8, 5, 8, 6], [8, 6, 9, 5.5],
+    [9, 1.5, 9, 2.5], [10, 3, 10, 4],
+  ],
+};
 const LAND = { W: 'forest', O: 'mountains', H: 'hills', G: 'fields', C: 'pasture', D: 'desert', M: 'marsh' };
 
 const LAKES = [ // the Great Lakes, roughly
@@ -59,7 +98,10 @@ const LAKES = [ // the Great Lakes, roughly
 
 // the board's own units: a tile's corner radius is 1, and the middle of the map is 0, 0
 const round = (v, k = 1000) => Math.round(v * k) / k;
-const unit = (c, h) => [round((c - 6.5) * 1.5), round((h - 2.5) * Math.sqrt(3))];
+const grid = (midC, midH) => (c, h) => [round((c - midC) * 1.5), round((h - midH) * Math.sqrt(3))];
+const unit = grid(6.5, 2.5);
+const bigUnit = grid(8, 2.75);
+const SCALE = 17 / 14; // how much bigger the country is on the big map, in tiles
 
 // The board bends the country to its tiles. The bend is worked out from the cities: a smooth curve
 // (second degree) from where they really are to where the board has them, by least squares.
@@ -80,6 +122,9 @@ function bend(pairs) {
   return (p) => { const t = terms(p); return [kx, ky].map((k) => k.reduce((sum, v, i) => sum + v * t[i], 0)); };
 }
 
+const tile = (c, h, code) => ({ c, h, kind: LAND[code[0]], sign: code.slice(1) });
+const cut = (columns) => columns.flatMap(([top, list], c) => list.split(' ').flatMap((code, i) => (code === '-' ? [] : [tile(c, top + i, code)])));
+
 function main() {
   const flat = d3.geoAlbers().scale(1300).translate([487.5, 305]); // (the same as the atlas's own)
   const small = ([x, y]) => [(x - 487.5) / 450, (y - 305) / 300];
@@ -88,14 +133,15 @@ function main() {
   const states = us.objects.states.geometries.filter((g) => !away.has(g.id));
   const polys = topo.merge(us, states).coordinates;
 
-  const hexes = [];
-  const add = (c, h, code) => hexes.push({ c, h, kind: LAND[code[0]], sign: code.slice(1) });
-  TILES.forEach(([top, list], c) => list.split(' ').forEach((code, i) => add(c, top + i, code)));
-  for (const x of MORE) add(...x);
+  const hexes = cut(TILES).concat(MORE.map(([c, h, code]) => tile(c, h, code)));
+  const bigHexes = cut(BIG.tiles);
 
-  const sites = CITIES.map(([name, lon, lat, c, h, start, gold]) => ({ name, from: small(flat([lon, lat])), at: unit(c, h), start, gold }));
+  const sites = CITIES.usa.map(([name, lon, lat, c, h, start, gold]) => ({ name, from: small(flat([lon, lat])), at: unit(c, h), start, gold }));
   const fit = bend(sites.map((s) => [s.from, s.at]));
-  for (const s of sites) { const p = fit(s.from), off = Math.hypot(p[0] - s.at[0], p[1] - s.at[1]); if (off > 0.9) console.error(`${s.name} is ${off.toFixed(2)} from where the bend puts it`); }
+  const bigSites = CITIES.big.map(([name, lon, lat, c, h, start, gold]) => ({ name, from: small(flat([lon, lat])), at: bigUnit(c, h), start, gold }));
+  for (const [list, scale] of [[sites, 1], [bigSites, SCALE]]) {
+    for (const s of list) { const p = fit(s.from), off = Math.hypot(p[0] * scale - s.at[0], p[1] * scale - s.at[1]); if (off > 0.9) console.error(`${s.name} is ${off.toFixed(2)} from where the bend puts it`); }
+  }
 
   // outlines: thinned to what can be seen at this size
   const line = (ring, least = 0.024) => {
@@ -113,6 +159,9 @@ function main() {
   const neighbors = near.map((r) => r.filter(([, lat]) => lat < 58).map((p) => flat(p))).filter((r) => r.length > 12).map((r) => line(r, 0.06)).filter((r) => r.length > 6 && r.some(([x, y]) => Math.abs(x) < 16 && Math.abs(y) < 12));
   const lakes = LAKES.map((r) => line(r.map((p) => flat(p)), 0));
   const j = JSON.stringify;
+  const hexRows = (list, at, pad) => list.map((h) => `${pad}${j([...at(h.c, h.h), h.kind, +h.sign || h.sign])},`).join('\n');
+  const siteRows = (list, pad) => list.map((s) => `${pad}${j([s.name, ...s.at, s.start, s.gold])},`).join('\n');
+  const middles = (list, at) => j(list.map(([a, b, c, d]) => { const p = at(a, b), q = at(c, d); return [round((p[0] + q[0]) / 2), round((p[1] + q[1]) / 2)]; }));
   process.stdout.write(`// Westbound — the map of the United States. Made by tools/westbound/map.js: change that and run
 // it again rather than editing this. Units: a tile's corner radius is 1, x east, y south.
 (function (root) {
@@ -120,25 +169,37 @@ function main() {
     // hexes: [x, y, land, sign]. The sign is a printed number, '?' (a number token starts here), '!' (one
     // can move here) or nothing. West to east, and north to south in each column
     hexes: [
-${hexes.map((h) => `      ${j([...unit(h.c, h.h), h.kind, +h.sign || h.sign])},`).join('\n')}
+${hexRows(hexes, unit, '      ')}
     ],
     // cities: [name, x, y, may a game start here, gold for founding it]
     sites: [
-${sites.map((s) => `      ${j([s.name, ...s.at, s.start, s.gold])},`).join('\n')}
+${siteRows(sites, '      ')}
     ],
     // the middles of the tile sides marked with a train track
-    tracks: ${j(TRACKS.map(([a, b, c, d]) => { const p = unit(a, b), q = unit(c, d); return [round((p[0] + q[0]) / 2), round((p[1] + q[1]) / 2)]; }))},
+    tracks: ${middles(TRACKS, unit)},
     // painted under the tiles: land at the edges with no tile of its own [x, y, land], then outlines
     edge: ${j(EDGE.map(([c, h, k]) => [...unit(c, h), LAND[k]]))},
     country: ${j(country)},
     borders: ${j(borders)},
     neighbors: ${j(neighbors)},
     lakes: ${j(lakes)},
+    // the map for 5 or 6 players, on the same outlines made this much bigger, so its tiles are smaller on the country
+    big: {
+      scale: ${round(SCALE, 10000)},
+      hexes: [
+${hexRows(bigHexes, bigUnit, '        ')}
+      ],
+      sites: [
+${siteRows(bigSites, '        ')}
+      ],
+      tracks: ${middles(BIG.tracks, bigUnit)},
+      edge: ${j(BIG.edge.map(([c, h, k]) => [...bigUnit(c, h), LAND[k]]))},
+    },
   };
   if (typeof module === 'object' && module.exports) module.exports = USA;
   else root.USA = USA;
 })(this);
 `);
-  console.error(`${hexes.length} tiles, ${sites.length} cities (${sites.filter((s) => s.start).length} to start in)`);
+  for (const [t, c] of [[hexes, sites], [bigHexes, bigSites]]) console.error(`${t.length} tiles, ${c.length} cities (${c.filter((s) => s.start).length} to start in)`);
 }
 main();

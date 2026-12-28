@@ -54,6 +54,9 @@ export function createCamera(world, map, { onTap }) {
     if (edge !== rig.state.edge) moved(rig.setEdge(edge, performance.now()));
   }
 
+  // a map with more tiles is seen from further back
+  function setScale(k) { rig.fit({ scale: k }); moved(); }
+
   // a TV: everyone looks from the bottom edge
   function setTv(on) { moved(rig.setTv(on, performance.now())); }
 
@@ -132,7 +135,7 @@ export function createCamera(world, map, { onTap }) {
   }
 
   return {
-    setEdge, setTv, proxy, hold, takeBack, put, rig,
+    setEdge, setTv, setScale, proxy, hold, takeBack, put, rig,
     // where the camera is now, for a cutscene to start from
     view: () => rig.view(performance.now()),
     // the board direction [x, z] toward a screen edge

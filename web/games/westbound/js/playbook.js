@@ -8,7 +8,7 @@
 //     sheets: { build: 'page-id' },              // the page for a screen opened from a tile
 //     steps: [{ id, page, title, text, when, did, sheets, point, urgent, last }] }]
 //
-// A page's c: { tv, goods: how many win (null before a game), art(id): a picture from BUILDART,
+// A page's c: { tv, map: 'usa' or 'big', goods: how many win (null before a game), art(id): a picture from BUILDART,
 // cost({ wood: 1 }): a row of card chips, devCards(): every card of the deck }.
 //
 // A step's title and text are words, or functions of c (see TUTOR.context for what c holds).
@@ -24,7 +24,7 @@
 (function (root) {
   'use strict';
   const RULES = root.RULES || require('./rules.js');
-  const { COST, DECK, CARD, LIMIT, STRIDE, RAILS, MOST, FIRST, BANK, START, EVEN, GOODS } = RULES;
+  const { COST, CARD, LIMIT, STRIDE, RAILS, MOST, FIRST, SIZE, START, EVEN, GOODS } = RULES;
 
   // how to put a piece down, in the words both kinds of screen need
   const place = (c, one = 'spot') => (c.tv ? `Slide your thumb to move it to a glowing ${one}, then press Place.` : `Tap a glowing ${one} on the board, then press Confirm.`);
@@ -33,9 +33,10 @@
   const opened = (id) => (was, c) => was.sheet !== id && c.sheet === id;
 
   const WAYS = [2, 3, 4, 5, 6, 8, 9, 10, 11, 12].map((n) => [n, 6 - Math.abs(7 - n)]);
-  const deckSize = Object.values(DECK).reduce((a, b) => a + b, 0);
+  const size = (c) => SIZE[c.map] || SIZE.usa; // what comes with the map this game is on
+  const deckSize = (c) => Object.values(size(c).deck).reduce((a, b) => a + b, 0);
   const piece = (c, art, name, cost, facts) => `<div class="bk-piece">${c.art(art)}<div><b>${name}</b>${c.cost(cost)}<small>${facts}</small></div></div>`;
-  const goal = (c) => (c.goods ? `<b>${c.goods} goods</b>` : `all your goods (${GOODS.standard(4)} with four players, ${GOODS.standard(3)} with two or three, or ${GOODS.quick()} in a quick game)`);
+  const goal = (c) => (c.goods ? `<b>${c.goods} goods</b>` : `all your goods (${GOODS.standard(4)} with four or more players, ${GOODS.standard(3)} with two or three, or ${GOODS.quick()} in a quick game)`);
 
   // what a player has, from their view
   const have = (c, kind) => c.v.units.filter((u) => u.kind === kind);
@@ -65,11 +66,11 @@
           <li>Lay <b>rails</b> from your cities toward everyone else’s.</li>
           <li>Run your <b>trains</b> along the rails and drop the goods off.</li></ol>
           <p>You pay for everything with resource cards. The tiles beside your cities give you those cards when their numbers are rolled.</p>` },
-        { id: 'setup', title: 'Setting up', html: () => `
+        { id: 'setup', title: 'Setting up', html: (c) => `
           <p>Everyone starts with <b>${FIRST} cities</b> in the East, 1 rail, 1 train and ${START.gold} gold. The host picks one of two ways in the lobby.</p>
           <ul><li><b>Placed for you:</b> everything is on the board already, and each player holds 3 cards. It is the one to pick for your first games.</li>
           <li><b>Choose your own:</b> players take turns placing 3 cities: in turn order, then backward, then in turn order again. Your third city pays you a card for each tile it touches. Then, going backward, everyone lays a rail beside one of their cities, and their train starts there.</li></ul>
-          <p>There are always ${START.cities} cities at the start. With two or three players some belong to nobody, and anyone can deliver to those.</p>
+          <p>There are always ${size(c).cities} cities at the start. When there aren’t enough players for all of them, some belong to nobody, and anyone can deliver to those.</p>
           <h4>Choosing a city</h4>
           <ul><li>Look for tiles with <b>6, 8, 5 and 9</b>. They are rolled most often.</li>
           <li>Try to touch many different resources across your three cities.</li>
@@ -110,8 +111,8 @@
           <p>Two dice can land 36 ways. This is how many of them make each number.</p>
           <div class="bk-odds">${WAYS.map(([n, w]) => `<span class="${w === 5 ? 'hot' : ''}"><i style="height:${w * 15}px"></i><b>${n}</b><small>${w}</small></span>`).join('')}</div>
           <p>A 6 or an 8 comes up about once in 7 rolls each. A 2 or a 12 comes up about once in 36. A 7 has 6 ways, more than any other number, and no tile carries it.</p>` },
-        { id: 'bank', title: 'When the bank runs out', html: () => `
-          <p>The bank holds <b>${BANK}</b> cards of each resource. Cards that players spend go back to it.</p>
+        { id: 'bank', title: 'When the bank runs out', html: (c) => `
+          <p>The bank holds <b>${size(c).bank}</b> cards of each resource. Cards that players spend go back to it.</p>
           <p>If a roll owes more of a resource than the bank has left, nobody receives that resource.</p>` },
       ] },
       { id: 'building', title: 'Building', pages: [
@@ -119,7 +120,7 @@
           ${piece(c, 'rail', 'Rail', COST.rail, `You have ${RAILS}`)}
           ${piece(c, 'settler', 'Settler', COST.settler, `Up to ${MOST} on the board at once`)}
           ${piece(c, 'train', 'Train', COST.train, `Up to ${MOST} on the board at once`)}
-          ${piece(c, 'dev', 'Development card', COST.dev, `${deckSize} in the deck`)}
+          ${piece(c, 'dev', 'Development card', COST.dev, `${deckSize(c)} in the deck`)}
           <p>Moving costs cards too: 1 🌾 grain for a settler and 1 🪨 coal for a train, for each ${STRIDE} spots.</p>` },
         { id: 'between', title: 'Building between turns', html: () => `
           <p>When a player ends their turn, each other player in order may build and buy development cards.</p>
@@ -273,7 +274,7 @@
       ] },
       { id: 'dev', title: 'Development cards', pages: [
         { id: 'dev-rules', title: 'Buying and playing cards', html: (c) => `
-          ${piece(c, 'dev', 'Development card', COST.dev, `${deckSize} in the deck`)}
+          ${piece(c, 'dev', 'Development card', COST.dev, `${deckSize(c)} in the deck`)}
           <ul><li>You may play <b>1 card on each of your turns</b>, before or after the roll.</li>
           <li>You can’t play a card on the turn you bought it.</li>
           <li><b>Scout</b> and <b>Right of Way</b> open the Move screen, where you pick the settler or train that goes for free. Played before the roll, they open it after the dice.</li>
