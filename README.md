@@ -46,6 +46,10 @@ The TV remote moves a yellow highlight between the buttons, **OK** presses, and 
 
 The controller as an app (optional; the browser works the same). Install **https://github.com/trout1758-cpu/Harris-Party-Pack/releases/download/pad-latest/HarrisPartyPad.apk** on the phone, the same way as above. It asks for a name once, finds the party pack on the Wi-Fi and joins whichever game is on, as the same player every time.
 
+### The phone as the TV remote
+
+The first phone to join gets a remote for the big screen: arrows and OK, Back, Home, Settings, How to play, music and volume. On the home screen it fills the phone; in a game it's the small tab at the right edge, which opens it over the game's controller. Home takes two presses in the middle of a game. If that phone is gone for a minute, the next one gets the remote. It works the same in the app and in a phone's browser (a browser gets to the home screen's remote by staying open when the big screen leaves a game).
+
 The old **Alcatraz** Android app is a separate app; once the pack is installed you can uninstall it.
 
 ### In a browser (no install)
@@ -106,7 +110,7 @@ web/games/<id>/
 ```
 
 1. Make the folder. The TV page includes `../../shared/pack.css` and `../../shared/pack.js` (Settings, Back, the TV remote, going home). Give the lobby `class="screen pack-lobby"` (the shared layout: the game's pitch on the left, the join card on the right) and call `PACK.bar(lobbyElement, { rules: templateElement })` (add `music: true` if the game has music) so **All games**, **How to play**, **Music** and **Settings** sit in the same top-right spot as on the home screen and in every other game. Use `PACK.seats` for the seat list (crown on the host, ✕ to remove a player), `PACK.lobbyHint` for the line under **Start**, `PACK.endButtons` for the end screen, `PACK.gameBack` for the Back button, `PACK.toast` for pop-up messages and `PACK.joinUrl` for the QR code's address. On the phone, `PHONE.waitText`, `PHONE.CROWN` and `PHONE.REMOVED` keep the waiting screen worded the same. Connections (rejoining, an audience) are the game's own. The phone page includes `../../../shared/phone.js` (the phone's id and name, following the TV).
-2. On the TV, answer every phone that joins from somewhere else with `PACK.wrongGame(msg, '<id>')` (see `web/games/alcatraz/js/tv.js`); on the phone, connect with `PHONE.query('<id>')` and call `PHONE.follow(msg)` on every message.
+2. On the TV, answer every phone that joins from somewhere else with `PACK.wrongGame(msg, '<id>')` (see `web/games/alcatraz/js/tv.js`); on the phone, connect with `PHONE.query('<id>')` and call `PHONE.follow(msg)` on every message. For the TV remote, include `shared/tvremote.js` on the TV and `shared/remote.js` on the phone, and call `TVREMOTE.on(ws)` and `REMOTE.on(ws)` before setting `ws.onmessage`.
 3. Add the game to `web/games/games.js`: its title, player count, length, a short description and how its box looks.
 
 Push to `main`, then press **Check for updates** in the app: the new game appears on the shelf.
@@ -116,8 +120,8 @@ Push to `main`, then press **Check for updates** in the app: the new game appear
 ```
 web/                     everything the TV and the phones load (what the app updates)
   index.html, home/      the home screen: the game shelf, Settings, the early-join QR code
-  pad/                   the phone page everyone scans; it follows the TV into games
-  shared/                pack.js / pack.css (Settings, Back, TV remote), phone.js, qrcode.js, music.js (TV music), fonts
+  pad/                   the phone page while no game is on: the TV remote, or waiting; it follows the TV into games
+  shared/                pack.js / pack.css (Settings, Back, TV remote), phone.js, tvremote.js / remote.js (a phone as the TV remote), qrcode.js, music.js (TV music), fonts
   games/games.js         the list of games on the shelf
   games/alcatraz/        Alcatraz (see docs/games/alcatraz.md)
   games/cutitout/        Cut It Out! (see docs/games/cutitout.md)

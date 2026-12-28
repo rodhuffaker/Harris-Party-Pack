@@ -1557,6 +1557,28 @@
     else if (name === 'back') remote.back++;
   }
   window.__rrRemote = remoteKey;
+  // (party pack) the other buttons of a phone that is the TV remote (pack-glue.js)
+  RR.party = {
+    toast,
+    playing: inMatch,
+    sheet(id) {
+      const open = !$(id).classList.contains('hidden');
+      show('#screen-settings', false);
+      show('#screen-help', false);
+      if (open) return;
+      if (inMatch() && !game.paused) togglePause('');
+      if (id === '#screen-settings') openSettings(); else show(id, true);
+    },
+    music() {
+      $(`#set-music button[data-v="${settings.music ? 'off' : 'on'}"]`).click();
+      toast(settings.music ? 'Music on' : 'Music off', undefined, 1500);
+    },
+    volume(by) {
+      audio.volume = Math.max(0, Math.min(10, Math.round((audio.volume + by) * 10))) / 10;
+      if (audio.master) audio.master.gain.setTargetAtTime(audio.volume, audio.ctx.currentTime, 0.05);
+      toast(`Volume ${Math.round(audio.volume * 100)}%`, undefined, 1500);
+    },
+  };
   const onTabletApp = () => !!(window.rrApp && window.rrApp.platform === 'android');
   const ARROW_KEYS = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
   const typing = (e) => e.target && /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName);

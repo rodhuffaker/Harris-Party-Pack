@@ -7,7 +7,7 @@ const path = require('path');
 
 const ROOT = path.join(__dirname, '..');
 const GAME = 'games/garbageband';
-const SHARED = ['pack.css', 'pack.js', 'phone.js', 'qrcode.js'];
+const SHARED = ['pack.css', 'pack.js', 'phone.js', 'qrcode.js', 'remote.js', 'tvremote.js'];
 
 // Songs between these marks stay in the pack and are not handed out with this app.
 const stripPackOnly = (text) => text.replace(/^[ \t]*\/\/ <pack-only>[\s\S]*?\/\/ <\/pack-only>[ \t]*\r?\n/gm, '');

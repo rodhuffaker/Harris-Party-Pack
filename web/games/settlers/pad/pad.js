@@ -46,6 +46,7 @@
     ws.binaryType = 'arraybuffer';
     S.ws = ws;
     ws.onopen = () => { S.lastMsg = performance.now(); sameVersion(); };
+    REMOTE.on(ws);
     ws.onmessage = (e) => {
       S.lastMsg = performance.now();
       $('offline').classList.add('hidden');

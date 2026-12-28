@@ -1,7 +1,8 @@
 // Harris Party Pad — the app's own page: who you are, then finding the party pack and
 // waiting for a game. It connects to the big screen like any phone, as "pad-app", which
 // is no game: whatever game has its lobby up answers with where its phone page is
-// ({ t: 'reject', why: 'game', go: '/games/<id>/pad/' }), and the app opens that.
+// ({ t: 'reject', why: 'game', go: '/games/<id>/pad/' }), and the app opens that. The menu
+// answers the same way with the pack's own phone page, /pad/.
 // window.PartyPad is the app (MainActivity.kt); it answers through window.PAD.
 (function () {
   'use strict';
@@ -97,8 +98,9 @@
       if (S.ws !== ws) return;
       let m;
       try { m = JSON.parse(typeof e.data === 'string' ? e.data : dec.decode(new Uint8Array(e.data))); } catch (err) { return; }
-      if (!m || m.t !== 'reject' || m.why !== 'game' || !/^\/games\/[a-z0-9_-]+\/pad\/$/.test(m.go)) return;
-      if (left && (!S.go || S.go === m.go)) {
+      if (!m || m.t !== 'reject' || m.why !== 'game' || !/^\/(games\/[a-z0-9_-]+\/)?pad\/$/.test(m.go)) return;
+      // on the menu, the party pack's phone page is where to wait (and the first phone's TV remote)
+      if (left && m.go !== '/pad/' && (!S.go || S.go === m.go)) {
         S.go = m.go;
         say('A game is on');
         $('join').classList.remove('hidden');

@@ -30,6 +30,7 @@
     ws.binaryType = 'arraybuffer';
     S.ws = ws;
     ws.onopen = () => { S.lastMsg = performance.now(); for (let i = 0; i < 10; i++) setTimeout(ping, 60 + i * 90); };
+    REMOTE.on(ws);
     ws.onmessage = (e) => {
       const got = performance.now();
       S.lastMsg = got;

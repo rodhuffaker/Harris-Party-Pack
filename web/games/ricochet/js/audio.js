@@ -7,6 +7,7 @@ window.RR = window.RR || {};
     constructor() {
       this.ctx = null;
       this.musicOn = true;
+      this.volume = 1; // all of it, from the TV remote (party pack)
       this.sfxVolume = 0.8;
       this.musicVolume = 0.22;
       this.step = 0;
@@ -20,7 +21,7 @@ window.RR = window.RR || {};
         if (!AC) return;
         this.ctx = new AC();
         this.master = this.ctx.createGain();
-        this.master.gain.value = 1;
+        this.master.gain.value = this.volume;
         this.master.connect(this.ctx.destination);
         this.sfx = this.ctx.createGain();
         this.sfx.gain.value = this.sfxVolume;

@@ -295,7 +295,13 @@ class MainActivity : Activity() {
     // ---- Back, full screen, coming and going -------------------------------------------------
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
-        if (atHome() || base.isEmpty()) { finish(); return }
+        // on the menu there's no game to leave
+        if (atHome() || base.isEmpty() || web.url == "$base/pad/") { finish(); return }
+        // the TV remote, open over a game's controller, closes first (web/shared/remote.js)
+        web.evaluateJavascript("!!(window.REMOTE && REMOTE.close())") { closed -> if (closed != "true" && !isFinishing) askToLeave() }
+    }
+
+    private fun askToLeave() {
         AlertDialog.Builder(this)
             .setMessage("Leave this game? Your seat is kept, so you can come back.")
             .setPositiveButton("Leave") { _, _ -> web.loadUrl("$base$HOME?left") }

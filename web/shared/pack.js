@@ -26,6 +26,8 @@
 //   PACK.endButtons(el, { again, lobby }) Play again, Back to lobby, All games
 //   PACK.gameBack({ where, end }) the Back button in a game: lobby -> home screen,
 //                       end screen -> lobby, playing -> press twice to end the game
+//   PACK.playing(), toggleSettings(), toggleRules(), toggleMusic(), turnVolume(by)
+//                       for a phone that is the remote (tvremote.js)
 (function () {
   'use strict';
   const app = window.packApp || null;
@@ -93,7 +95,7 @@
     b.lastChild.textContent = label;
     return b;
   }
-  let gameSettings = [];
+  let gameSettings = [], rulesTpl = null;
   PACK.bar = (parent = document.body, opts = {}) => {
     const bar = document.createElement('div');
     bar.className = 'pack-bar';
@@ -102,6 +104,7 @@
       home.addEventListener('click', () => PACK.goHome());
       bar.appendChild(home);
     }
+    rulesTpl = opts.rules || null;
     if (opts.rules) {
       const how = pill('pack-how', 'rules', 'How to play');
       how.addEventListener('click', () => PACK.showRules(opts.rules));
@@ -145,7 +148,8 @@
     body.appendChild(tpl.content.cloneNode(true));
     rulesReturn = document.activeElement;
     rulesEl.classList.remove('hidden');
-    $('#pack-rules-close').focus();
+    $('#pack-rules-close').focus({ preventScroll: true });
+    $('.pack-sheet', rulesEl).scrollTop = 0;
   };
   let rulesReturn = null;
   const rulesOpen = () => !!rulesEl && !rulesEl.classList.contains('hidden');
@@ -202,6 +206,7 @@
   // where(): 'lobby', 'end' or 'game'; end(): stop the game and go back to the lobby
   PACK.gameBack = (o) => {
     let at = 0;
+    PACK.playing = () => o.where() === 'game';
     PACK.onBack = () => {
       const w = o.where();
       if (w === 'lobby') return false;
@@ -242,15 +247,36 @@
 
   // ---- the highlight: TV remotes and arrow keys -----------------------------------
   const FOCUSABLE = 'button, a[href], input, select, [data-nav]';
+  const scrolls = (el) => el.scrollHeight > el.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(el).overflowY);
+  // Something lies over it (a game's own pop-up), so it can't be pressed. What has only
+  // scrolled out of sight still counts.
+  function covered(el) {
+    const r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+    const top = document.elementFromPoint(x, y);
+    if (!top || top.contains(el) || el.contains(top)) return false;
+    for (let up = el.parentElement; up && up !== document.body; up = up.parentElement) {
+      if (!scrolls(up)) continue;
+      const u = up.getBoundingClientRect();
+      if (x < u.left || x > u.right || y < u.top || y > u.bottom) return false;
+    }
+    return true;
+  }
   function targets() {
     const scope = settingsOpen() ? $('#pack-settings') : rulesOpen() ? rulesEl : document;
-    return Array.from(scope.querySelectorAll(FOCUSABLE)).filter((el) => !el.disabled && el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden');
+    return Array.from(scope.querySelectorAll(FOCUSABLE)).filter((el) => !el.disabled && el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden' && !covered(el));
   }
 
   function move(dir) {
     const list = targets();
     if (!list.length) return;
     const cur = document.activeElement;
+    // a slider moves with left and right
+    if (cur.type === 'range' && list.includes(cur) && (dir === 'left' || dir === 'right')) {
+      if (dir === 'left') cur.stepDown(); else cur.stepUp();
+      cur.dispatchEvent(new Event('input', { bubbles: true }));
+      cur.dispatchEvent(new Event('change', { bubbles: true }));
+      return;
+    }
     if (!list.includes(cur)) { (list.find((el) => el.hasAttribute('data-first')) || list[0]).focus(); return; }
     const a = cur.getBoundingClientRect();
     const ax = a.left + a.width / 2, ay = a.top + a.height / 2;
@@ -265,7 +291,12 @@
       const score = main + side * 2;
       if (score < bestScore) { bestScore = score; best = el; }
     }
-    if (best) best.focus();
+    if (best) { best.focus(); return; }
+    // nothing further that way: scroll to what's there to read
+    if (dir !== 'up' && dir !== 'down') return;
+    for (let up = cur.parentElement; up; up = up.parentElement) {
+      if (scrolls(up)) { up.scrollBy({ top: up.clientHeight * (dir === 'up' ? -0.4 : 0.4), behavior: 'smooth' }); return; }
+    }
   }
 
   PACK.remote = (key, down = true) => {
@@ -273,7 +304,11 @@
     document.body.classList.add('pack-remote');
     if (key === 'ok') {
       const el = document.activeElement;
-      if (el && el !== document.body && targets().includes(el)) el.click();
+      if (el && el.tagName === 'SELECT' && targets().includes(el)) {
+        // a list can't be opened from here: OK goes to its next choice
+        el.selectedIndex = (el.selectedIndex + 1) % el.length;
+        el.dispatchEvent(new Event('change', { bubbles: true }));
+      } else if (el && el !== document.body && targets().includes(el)) el.click();
       else move('down');
     } else move(key);
   };
@@ -448,6 +483,32 @@
     $('#pack-volume').value = v;
     $('#pack-volume-num').textContent = `${v}%`;
   }
+
+  // ---- what else a phone that is the remote can press -----------------------------------
+  PACK.toggleSettings = () => {
+    if (settingsOpen()) { closeSettings(); return; }
+    if (rulesOpen()) closeRules();
+    PACK.openSettings();
+  };
+  PACK.toggleRules = () => {
+    if (rulesOpen()) { closeRules(); return; }
+    if (!rulesTpl) return;
+    if (settingsOpen()) closeSettings();
+    PACK.showRules(rulesTpl);
+  };
+  PACK.toggleMusic = () => {
+    const M = window.MUSIC, on = store.get('hpp-music') === 'off';
+    if (M) M.set(on); else store.set('hpp-music', on ? 'on' : 'off');
+    syncSound();
+    PACK.toast(on ? 'Music on' : 'Music off', 1500);
+  };
+  PACK.turnVolume = (by) => {
+    const was = store.get('hpp-volume') === null ? 0.8 : +store.get('hpp-volume') || 0;
+    const v = Math.max(0, Math.min(10, Math.round((was + by) * 10))) / 10;
+    if (window.MUSIC) window.MUSIC.setVolume(v); else store.set('hpp-volume', String(v));
+    syncSound();
+    PACK.toast(`Volume ${Math.round(v * 100)}%`, 1500);
+  };
 
   const settingsOpen = () => { const el = $('#pack-settings'); return !!el && !el.classList.contains('hidden'); };
   let returnFocus = null;

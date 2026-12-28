@@ -26,4 +26,15 @@ window.RR = window.RR || {};
     window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape' }));
     return 'ok';
   };
+
+  // a phone that is the TV remote (web/shared/tvremote.js) presses these; main.js fills in RR.party
+  Object.assign(window.PACK, {
+    goHome: RR.goHome,
+    toast: (text, ms) => RR.party.toast(text, undefined, ms),
+    playing: () => RR.party.playing(),
+    toggleSettings: () => RR.party.sheet('#screen-settings'),
+    toggleRules: () => RR.party.sheet('#screen-help'),
+    toggleMusic: () => RR.party.music(),
+    turnVolume: (by) => RR.party.volume(by),
+  });
 })();
