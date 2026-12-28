@@ -632,6 +632,7 @@
   }
 
   function answer(s, seat, offer) {
+    if (!Object.values(offer.get).some(Boolean)) return 'accept'; // a gift
     const hand = s.seats[seat].hand;
     for (const [r, k] of Object.entries(offer.get)) if (hand[r] < k) return 'decline';
     if (RULES.score(s, offer.from) >= RULES.winAt(s, offer.from) - 2) return 'decline';

@@ -255,6 +255,7 @@
           <p>On your turn, after rolling, you can offer cards and gold to anyone.</p>
           <ol><li>Press <b>Trade</b>.</li><li>Tap your own cards at the top to give them. Then choose the cards you want.</li><li>Pick who to ask, and send the offer.</li>
           <li>When someone accepts, choose who to trade with.</li></ol>
+          <p>You may also give cards for nothing, or ask for them: leave the other side empty.</p>
           <p>Players trade only with the player whose turn it is.</p>` },
         { id: 'trade-answer', title: 'Answering an offer', html: () => `
           <p>An offer opens on your phone. Accept it, decline it, or press <b>Counter</b> to ask for something else.</p>

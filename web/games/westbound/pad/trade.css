@@ -14,6 +14,7 @@
 .tt { position: relative; display: grid; grid-template-columns: 1fr 1fr; padding: 8px 0 4px; border-radius: 20px; background: #0b2131; box-shadow: inset 0 0 0 2px #ffffff26; text-align: center; }
 .tt-half { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 .tt-half + .tt-half { border-left: 2px solid #ffffff1f; }
+.tt-none { font-weight: 700; opacity: .7; }
 .tt-pile { --w: 78px; --w: clamp(48px, 18cqh, 78px); flex: 1; min-height: 0; display: flex; justify-content: center; align-items: center; padding: 5px 20px; }
 /* the more cards, the more they overlap, so any pile fits its half */
 .tt-card {

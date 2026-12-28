@@ -116,7 +116,7 @@
           <li>Tap the cards you want to lay them under <b>You get</b>.</li>
           <li>Pick the players to ask, then press <b>Send offer</b>.</li>
           <li>When someone accepts, press <b>Trade</b> next to their answer.</li></ol>
-          <p>Any amounts are allowed if you both agree, but both sides must give something, and not the same resource.</p>
+          <p>Any amounts are allowed if you both agree, but not the same resource on both sides. You may also give cards for nothing, or ask for them: leave the other side empty.</p>
           <p>Only the player whose turn it is can start a trade. The others trade with that player, not with each other.</p>` },
         { id: 'trade-answer', title: 'Answering an offer', html: () => `
           <ul><li><b>Accept</b> agrees. The player whose turn it is then chooses who to trade with.</li>
