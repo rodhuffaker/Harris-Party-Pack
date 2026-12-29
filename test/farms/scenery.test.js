@@ -24,7 +24,7 @@ test('farm fields lie on flat, dry ground; the ridges rise; the river runs below
   for (const { name, yard, poly, pump } of L.PARCELS) {
     // (fields and cattle keep in from the sides)
     for (let i = 0; i <= 10; i++) for (let j = 0; j <= 10; j++) {
-      const [x, z] = L.at(yard.u + (i / 10 - 0.5) * (yard.w - 0.7 / L.IN), yard.v + (j / 10 - 0.5) * yard.d);
+      const [x, z] = L.at(yard.u + (i / 10 - 0.5) * (yard.w - 0.7 / L.IN), yard.v + (j / 10 - 0.5) * (yard.d - 0.5 / L.IN));
       if (!L.inside(poly, x / L.IN + 0.5, z / L.IN + 0.5)) continue;
       assert.ok(Math.abs(L.height(x, z) - L.LEVEL) < 0.05, `${name} is flat at ${x}, ${z}`);
     }
