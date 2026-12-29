@@ -289,22 +289,24 @@ export function createFarm3D(canvas) {
 
   // ---- dice ---------------------------------------------------------------------------------
   const DIE = 0.8;          // about as big against the board as Settlers' dice are (the roll shows in a corner too)
-  function dieFace(n) {
+  function dieFace(n, dots) {
     const c = document.createElement('canvas');
     c.width = c.height = 128;
     const x = c.getContext('2d');
     x.fillStyle = '#fffdf6';
     x.fillRect(0, 0, 128, 128);
-    x.fillStyle = '#a8322a';
+    x.fillStyle = dots;
     const P = { 1: [[64, 64]], 2: [[34, 34], [94, 94]], 3: [[30, 30], [64, 64], [98, 98]], 4: [[34, 34], [94, 34], [34, 94], [94, 94]], 5: [[30, 30], [98, 30], [64, 64], [30, 98], [98, 98]], 6: [[34, 28], [94, 28], [34, 64], [94, 64], [34, 100], [94, 100]] };
     for (const [px, py] of P[n]) { x.beginPath(); x.arc(px, py, n === 1 ? 16 : 12, 0, Math.PI * 2); x.fill(); }
     const t = new THREE.CanvasTexture(c);
     t.colorSpace = THREE.SRGBColorSpace;
     return t;
   }
-  const dieMats = [2, 5, 1, 6, 3, 4].map((n) => new THREE.MeshStandardMaterial({ map: dieFace(n), roughness: 0.35 }));
+  // the dots are the color of the farmer whose turn it is
+  const dieMats = {};
+  const dotted = (dots) => dieMats[dots] || (dieMats[dots] = [2, 5, 1, 6, 3, 4].map((n) => new THREE.MeshStandardMaterial({ map: dieFace(n, dots), roughness: 0.35 })));
   const dice = [0, 1].map(() => {
-    const d = new THREE.Mesh(new THREE.BoxGeometry(DIE, DIE, DIE), dieMats);
+    const d = new THREE.Mesh(new THREE.BoxGeometry(DIE, DIE, DIE), dotted('#a8322a'));
     d.castShadow = true;
     d.visible = false;
     scene.add(d);
@@ -321,7 +323,7 @@ export function createFarm3D(canvas) {
     dieCenter = o.center ? o.center.clone().setY(0) : new THREE.Vector3();
     diePaths = DP.make({ from, power: o.power, angle: o.angle, faces: o.dice, seed: (o.dice[0] * 977 + o.dice[1] * 131 + Math.floor(performance.now())) >>> 0 });
     dieStart = now();
-    dice.forEach((d, i) => { d.visible = i < diePaths.length; });
+    dice.forEach((d, i) => { d.visible = i < diePaths.length; if (o.dots) d.material = dotted(o.dots); });
     wake(DP.DUR + 0.5);
   }
   function hideDie() { for (const d of dice) d.visible = false; }

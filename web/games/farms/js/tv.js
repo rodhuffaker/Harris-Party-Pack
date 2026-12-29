@@ -378,6 +378,7 @@
 
   function flat(e) {
     const v = S.view[e.seat];
+    if (e.k === 'roll') document.body.style.setProperty('--dots', S.players[e.seat].color);   // (every die drawn from here is theirs)
     switch (e.k) {
       case 'roll':
         stage({ k: 'roll', seat: e.seat, dice: e.dice });
@@ -899,6 +900,7 @@
 
   function stage(s) {
     S.stage = s;
+    if (s.k === 'reap') document.body.style.setProperty('--dots', S.players[s.seat].color);
     const el = $('stage');
     const p = S.players[s.seat];
     const who = `<div class="who"><span class="dot" style="background:${p.color}"></span>${esc(p.name)}</div>`;
@@ -1093,7 +1095,7 @@
         const t = S.throw || { power: 0.6, angle: 0 };
         S.throw = null;
         V3.birdsEye(true);
-        V3.roll({ dice: e.dice, power: t.power, angle: t.angle });
+        V3.roll({ dots: S.players[e.seat].color, dice: e.dice, power: t.power, angle: t.angle });
         after(DICEPATH.DUR * 1000, () => { $('stage').innerHTML = `<div class="rolled">${e.dice.map(dieFace).join('')}<b>${e.n}</b></div>`; FARM_SOUNDS.play('settle'); });
         return DICEPATH.DUR * 1000 + 1300;
       }
