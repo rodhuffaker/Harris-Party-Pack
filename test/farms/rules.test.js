@@ -9,6 +9,12 @@ function seeded(seed) {
   let s = seed >>> 0;
   return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 2 ** 32);
 }
+// roll, and roll again for the harvest if it lands on one: everything that happened, in order
+function rollAll(g, seat, dice) {
+  const ev = g.roll(seat, dice);
+  while (ev && g.phase === 'harvest') ev.push(...g.roll(seat));
+  return ev;
+}
 const game = (n = 2, opt = {}) => new BF.Game(Object.assign({ players: Array.from({ length: n }, (_, i) => ({ name: 'P' + i })), rng: seeded(7) }, opt));
 
 test('the board is one year: 52 weeks, 12 a side plus 4 corners, every crop has its seasons', () => {
@@ -60,10 +66,10 @@ test('everyone starts with the same small farm', () => {
 
 test('only the farmer whose turn it is can roll, and only once', () => {
   const g = game();
-  assert.equal(g.roll(1), null);
-  assert.ok(g.roll(0, [1, 2]));
+  assert.equal(rollAll(g, 1), null);
+  assert.ok(rollAll(g, 0, [1, 2]));
   assert.equal(g.players[0].pos, 3);
-  assert.equal(g.roll(0, [1, 2]), null);
+  assert.equal(rollAll(g, 0, [1, 2]), null);
   assert.equal(g.end(1), null);
   assert.ok(g.end(0));
   assert.equal(g.turn, 1);
@@ -75,7 +81,7 @@ test('passing New Year pays wages and charges interest', () => {
   const p = g.players[0];
   p.pos = 50;
   p.loan = 20000;
-  const ev = g.roll(0, [2, 2]); // 51, 0 (New Year), 1, 2
+  const ev = rollAll(g, 0, [2, 2]); // 51, 0 (New Year), 1, 2
   const ny = ev.find((e) => e.k === 'newyear');
   assert.ok(ny);
   assert.equal(ny.interest, 2000);
@@ -90,7 +96,7 @@ test('a harvest you land on pays for every field, times the next-harvest bonus, 
   p.own.hay = 3;
   p.own.tractor = 1;
   p.mods.hay = 2;
-  const ev = g.roll(0, [3]); // 21 = first hay cutting
+  const ev = rollAll(g, 0, [3]); // 21 = first hay cutting
   const h = ev.find((e) => e.k === 'harvest');
   assert.equal(h.crop, 'hay');
   assert.equal(h.units, 3);
@@ -106,7 +112,7 @@ test('driving over a harvest season without landing on it pays nothing, and it c
   const p = g.players[0];
   p.pos = 20;
   p.mods.hay = 2;
-  const ev = g.roll(0, [6]); // over 21-23 (hay) and 24-25 to the corner
+  const ev = rollAll(g, 0, [6]); // over 21-23 (hay) and 24-25 to the corner
   assert.ok(!ev.some((e) => e.k === 'harvest'));
   assert.equal(p.done[0], undefined);
   assert.equal(p.mods.hay, 2); // the bonus waits for a harvest you do bring in
@@ -115,7 +121,7 @@ test('driving over a harvest season without landing on it pays nothing, and it c
 test('landing anywhere in a harvest season counts, not just on its first week', () => {
   const g = game();
   g.players[0].pos = 29;
-  assert.deepEqual(g.roll(0, [4]).filter((e) => e.k === 'harvest').map((e) => e.crop), ['wheat']); // 33
+  assert.deepEqual(rollAll(g, 0, [4]).filter((e) => e.k === 'harvest').map((e) => e.crop), ['wheat']); // 33
 });
 
 test('no harvester: a crew brings in the wheat, for a price', () => {
@@ -124,7 +130,7 @@ test('no harvester: a crew brings in the wheat, for a price', () => {
   p.pos = 29;
   p.own.wheat = 2;
   p.done[2] = true;
-  const h = g.roll(0, [1, 1]).find((e) => e.k === 'harvest');
+  const h = rollAll(g, 0, [1, 1]).find((e) => e.k === 'harvest');
   assert.equal(h.crop, 'wheat');
   assert.equal(h.hire, 2 * BF.HIRE.wheat.each);
 });
@@ -134,7 +140,7 @@ test('no crop, no harvest and no bill', () => {
   const p = g.players[0];
   p.pos = 22;
   p.done[0] = true;
-  const ev = g.roll(0, [1, 1]); // cherry picking, and no orchard
+  const ev = rollAll(g, 0, [1, 1]); // cherry picking, and no orchard
   assert.ok(!ev.some((e) => e.k === 'harvest' || (e.k === 'card' && e.deck === 'bills')));
 });
 
@@ -143,16 +149,16 @@ test('each harvest season pays once a year, however many of its weeks you stop o
   const p = g.players[0];
   p.pos = 29;
   p.done[2] = true;
-  const first = g.roll(0, [1, 1]).filter((e) => e.k === 'harvest'); // 30, 31: wheat
+  const first = rollAll(g, 0, [1, 1]).filter((e) => e.k === 'harvest'); // 30, 31: wheat
   assert.deepEqual(first.map((e) => e.crop), ['wheat']);
-  g.end(0); g.roll(1, [1, 1]); g.end(1);
-  const again = g.roll(0, [1, 1]).filter((e) => e.k === 'harvest'); // 32, 33: still wheat
+  g.end(0); rollAll(g, 1, [1, 1]); g.end(1);
+  const again = rollAll(g, 0, [1, 1]).filter((e) => e.k === 'harvest'); // 32, 33: still wheat
   assert.equal(again.length, 0);
   // next year it pays again
   p.done = {};
   p.pos = 29;
-  g.end(0); g.roll(1, [1, 1]); g.end(1);
-  assert.equal(g.roll(0, [1, 1]).filter((e) => e.k === 'harvest').length, 1);
+  g.end(0); rollAll(g, 1, [1, 1]); g.end(1);
+  assert.equal(rollAll(g, 0, [1, 1]).filter((e) => e.k === 'harvest').length, 1);
 });
 
 test('the truck drives the whole roll before anything happens, New Year included', () => {
@@ -160,7 +166,7 @@ test('the truck drives the whole roll before anything happens, New Year included
   const p = g.players[0];
   p.pos = 49;
   p.done = { 0: true };
-  const ks = g.roll(0, [6]).map((e) => e.k);
+  const ks = rollAll(g, 0, [6]).map((e) => e.k);
   assert.deepEqual(ks.slice(0, 9), ['roll', 'drive', 'step', 'step', 'step', 'step', 'step', 'step', 'newyear']);
   assert.ok(ks.indexOf('land') > ks.indexOf('newyear'));
   assert.deepEqual(p.done, {});
@@ -170,7 +176,7 @@ test('a square that sends you ahead jumps there and harvests the season you land
   const g = game();
   const p = g.players[0];
   p.pos = 16;
-  const ev = g.roll(0, [1, 1]); // 18: early spring, go to 21
+  const ev = rollAll(g, 0, [1, 1]); // 18: early spring, go to 21
   const j = ev.find((e) => e.k === 'jump');
   assert.deepEqual([j.from, j.pos], [18, 21]);
   assert.equal(p.pos, 21);
@@ -182,7 +188,7 @@ test('a natural roll is one die', () => {
   const g = game();
   for (let i = 0; i < 40; i++) {
     const s = g.turn;
-    const r = g.roll(s).find((e) => e.k === 'roll');
+    const r = rollAll(g, s).find((e) => e.k === 'roll');
     assert.equal(r.dice.length, 1);
     assert.ok(r.n >= 1 && r.n <= 6);
     g.end(s);
@@ -200,7 +206,7 @@ test('ridges: forest until somebody first rents them, pasture for the rest of th
   assert.deepEqual(g.cleared, [false, false, true, false]);   // the trees don't come back
   assert.equal(g.rent(0, 2)[0].first, false);
   g.unrent(0, 2);
-  g.roll(0, [1]); g.end(0);
+  rollAll(g, 0, [1]); g.end(0);
   g.players[1].cash = 20000;
   assert.equal(g.rent(1, 2)[0].first, false);                 // whoever rents it next
   assert.deepEqual(game().cleared, [false, false, false, false]);
@@ -217,20 +223,20 @@ test('ridges: rent one for grazing, one farmer each, rent again every New Year',
   assert.equal(p.cash, 7000);
   assert.equal(BF.feeds(p), 50);
   assert.equal(g.rent(0, 1), null);                 // already yours
-  g.roll(0, [1, 1]); g.end(0);
+  rollAll(g, 0, [1, 1]); g.end(0);
   assert.equal(g.rent(1, 1), null);                 // somebody else has it
   q.cash = 1000;
   assert.equal(g.rent(1, 0), null);                 // can't afford it
-  g.roll(1, [1, 1]); g.end(1);
+  rollAll(g, 1, [1, 1]); g.end(1);
   // no overfeed charge while the ridge feeds them
   const before = p.cash;
   g.apply(p, { overfeed: 100 }, []);
   assert.equal(p.cash, before);
   // New Year: wages, interest, then the rent
   p.pos = 51;
-  const ny = g.roll(0, [1]);
+  const ny = rollAll(g, 0, [1]);
   assert.ok(ny.some((e) => e.k === 'cash' && e.why === 'rent' && e.n === -3000));
-  g.end(0); g.roll(1, [1, 1]); g.end(1);
+  g.end(0); rollAll(g, 1, [1, 1]); g.end(1);
   assert.ok(g.unrent(0, 1));
   assert.deepEqual(p.ridges, []);
   assert.equal(g.whoRents(1), -1);
@@ -338,7 +344,7 @@ test('cards: per-field bills, calves, herd losses, the cold snap, and paying the
 test('a farmer who hurt their back misses their next turn', () => {
   const g = game(3);
   g.apply(g.players[1], { skip: true }, []);
-  g.roll(0, [1, 1]);
+  rollAll(g, 0, [1, 1]);
   const ev = g.end(0);
   assert.ok(ev.some((e) => e.k === 'skipped' && e.seat === 1));
   assert.equal(g.turn, 2);
@@ -347,11 +353,12 @@ test('a farmer who hurt their back misses their next turn', () => {
 
 test('reaching the goal wins, and the game stops', () => {
   const g = game(2, { target: 30000 });
-  g.players[1].cash = 20000; // worth 40k, but it's not about turns: the richest past the goal wins
-  const ev = g.roll(0, [1, 1]);
+  g.players[1].cash = 20000; // worth 45k, but it's not about turns: the richest past the goal wins
+  g.players[1].loan = 0;
+  const ev = rollAll(g, 0, [1, 1]);
   assert.ok(ev.some((e) => e.k === 'win' && e.seat === 1));
   assert.equal(g.phase, 'over');
-  assert.equal(g.roll(0, [1, 1]), null);
+  assert.equal(rollAll(g, 0, [1, 1]), null);
 });
 
 test('decks reshuffle when they run out', () => {
@@ -364,12 +371,13 @@ test('decks reshuffle when they run out', () => {
 // a whole game of CPU farmers
 function cpuGame(n, target, seed) {
   const g = new BF.Game({ players: Array.from({ length: n }, (_, i) => ({ name: 'C' + i, cpu: true })), target, rng: seeded(seed) });
-  const office = (s) => { let m; while (g.phase !== 'over' && (m = CPU.nextMove(g, s))) { const r = m.t === 'buy' ? g.buy(s, m.card) : m.t === 'repay' ? g.repay(s, m.n) : m.t === 'rent' ? g.rent(s, m.ridge) : m.t === 'unrent' ? g.unrent(s, m.ridge) : g.pass(s, m.card); if (!r) break; } };
+  const office = (s) => { let m; while (g.phase !== 'over' && (m = CPU.nextMove(g, s))) { const r = m.t === 'buy' ? g.buy(s, m.card, m.cash) : m.t === 'repay' ? g.repay(s, m.n) : m.t === 'rent' ? g.rent(s, m.ridge) : m.t === 'unrent' ? g.unrent(s, m.ridge) : g.pass(s, m.card); if (!r) break; } };
   for (let guard = 0; guard < 5000 && g.phase !== 'over'; guard++) {
     const s = g.turn;
     office(s);
     if (g.phase === 'over') break;
     g.roll(s);
+    if (g.phase === 'harvest') g.roll(s);
     office(s);
     if (g.phase === 'over') break;
     g.end(s);

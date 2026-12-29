@@ -1,5 +1,5 @@
 // Game of Farms — a farmer's phone: your farm, your Deal cards and the bank.
-// Roll and End turn happen here; everything else plays out on the TV. The TV only
+// The die and End turn are here; everything else plays out on the TV. The TV only
 // sends a result once it has finished showing it, so the phone never gets ahead of the board.
 (function () {
   'use strict';
@@ -134,7 +134,6 @@
     if (o && o.id !== S.offerSeen) {
       S.offerSeen = o.id;
       S.tab = 'trade';
-      closeTray();
       closePad(true);
       if (navigator.vibrate) navigator.vibrate([80, 60, 80]);
     }
@@ -146,10 +145,19 @@
   function renderAct(st) {
     const mine = st.turn === st.you;
     const free = mine && !st.busy;
-    $('roll').classList.toggle('hidden', !(free && st.step === 'office'));
-    $('look').classList.toggle('hidden', !(free && st.can3d));
-    // the tray and the touchpad only stay up while they can still be used
-    if (!(free && st.step === 'office')) closeTray();
+    // on your turn the die is simply there, and there again when a harvest needs its roll
+    const rolling = free && (st.step === 'office' || st.step === 'harvest');
+    if (rolling && $('pay-sheet').classList.contains('hidden') && !S.rolling) $('game').scrollTop = 0;
+    S.rolling = rolling;
+    if (rolling || !thrown) $('tray').classList.toggle('hidden', !rolling);
+    const reap = rolling && st.step === 'harvest' ? st.reap : null;
+    $('reap').classList.toggle('hidden', !reap);
+    if (reap) {
+      $('reap').innerHTML = `<div class="reap-top">${ICONS[reap.crop]}<span><b>${esc(reap.label)}</b><small>${reap.crop === 'cattle' ? `${reap.units} head` : `${reap.units * 10} acres`}` +
+        `${reap.mod !== 1 ? `, pays ${times(reap.mod)}` : ''}</small></span></div>${FARM_PAYOUTS.strip(reap.pays)}`;
+    }
+    $('look').classList.toggle('hidden', !(free && st.can3d && st.step !== 'harvest'));
+    // the touchpad only stays up while it can still be used
     if (!free || (!st.looking && performance.now() - padAt > 2000)) closePad(false);
     $('end').classList.toggle('hidden', !(free && st.step === 'after'));
     const who = st.farms[st.turn];
@@ -158,7 +166,8 @@
     if (st.busy) s = 'One moment…';
     else if (o && o.to === st.you) s = `${st.farms[o.from].name} has an offer for you.`;
     else if (o && o.from === st.you) s = mine ? `Waiting for ${st.farms[o.to].name}. ${st.step === 'office' ? 'Rolling' : 'Ending your turn'} takes your offer back.` : `Waiting for ${st.farms[o.to].name}.`;
-    else if (mine && st.step === 'office') s = 'Your turn! Buy, trade or visit the bank first if you like, then roll.';
+    else if (mine && st.step === 'office') s = 'Your turn! Flick the die up to roll.';
+    else if (mine && st.step === 'harvest') s = 'Roll to see what your harvest pays.';
     else if (mine) s = st.hand.length ? 'Buy a deal if you want one, then end your turn.' : 'All done? End your turn.';
     else s = who.cpu ? `${who.name} (CPU) is farming…` : `${who.name}’s turn.`;
     $('status').textContent = s;
@@ -189,35 +198,39 @@
     const notes = [];
     for (const [c, x] of Object.entries(me.mods)) if (x !== 1) notes.push(`<li class="${x > 1 ? 'up' : 'down'}">Your next ${BF.CROPS[c].name.toLowerCase()} harvest pays <b>${{ 2: 'double', 4: 'four times as much', 0.5: 'half', 0.25: 'a quarter' }[x] || times(x)}</b>.</li>`);
     if (me.skip) notes.push('<li class="down">You miss your next turn.</li>');
-    if (!me.own.tractor && me.own.hay) notes.push(`<li>No tractor: each hay cutting costs $300 a field to hire one.</li>`);
-    if (!me.own.harvester && (me.own.wheat || me.own.corn)) notes.push(`<li>No harvester: a crew brings in your wheat and corn for $600 a field.</li>`);
+    if (me.worth >= st.target && me.loan > 0) notes.unshift(`<li class="up">You’re past the goal! Pay off your ${money(me.loan)} loan to win.</li>`);
+    if (!me.own.tractor && me.own.hay) notes.push(`<li>No tractor: each hay cutting costs ${money(BF.HIRE.hay.each)} a field to hire one, from the closest farmer who has one.</li>`);
+    if (!me.own.harvester && (me.own.wheat || me.own.corn)) notes.push(`<li>No harvester: hiring one for your wheat and corn costs ${money(BF.HIRE.wheat.each)} a field, from the closest farmer who has one.</li>`);
     if (me.own.cattle) {
       const feeds = me.feeds;
       const from = me.ridges.length ? `your hay and ${me.ridges.map((r) => BF.RIDGES[r].name).join(' and ')}` : 'your hay';
       notes.push(`<li class="${me.own.cattle > feeds ? 'down' : ''}">${from[0].toUpperCase() + from.slice(1)} feed${me.ridges.length ? '' : 's'} ${feeds} head; you have ${me.own.cattle}.${me.own.cattle > feeds ? ' Rent a ridge on the Bank tab.' : ''}</li>`);
     }
     $('tab-farm').innerHTML = `<div class="owns">${rows.join('')}</div>${notes.length ? `<ul class="notes">${notes.join('')}</ul>` : ''}` +
-      `<p class="dim small">Net worth = cash + land, cattle and machines − loan.</p>`;
+      `<p class="dim small">Net worth = cash + land, cattle and machines − loan. You can’t win until your loan is paid off.</p>`;
   }
 
+  const canAct = (st) => st.turn === st.you && !st.busy && st.step !== 'harvest';
   function renderDeals(st) {
-    const mine = st.turn === st.you && !st.busy;
+    const mine = canAct(st);
+    const cash = st.farms[st.you].cash;
     if (!st.hand.length) { $('tab-deals').innerHTML = '<p class="dim empty">No Deal cards yet. Land on a Deal square to get one.</p>'; return; }
     $('tab-deals').innerHTML = st.hand.map((d) => {
       const pics = Object.keys(d.gets).map((k) => ICONS[k]).join('');
       const why = !mine ? 'You can buy on your turn.' : d.why;
       const armed = S.armed === d.card;
       return `<div class="deal"><div class="deal-pics">${pics}</div><div class="deal-body"><b>${esc(d.title)}</b><small>${esc(d.text)}</small>` +
-        `<div class="deal-price">${money(d.price)} <span class="dim">· ${money(d.down)} down, ${money(d.price - d.down)} on your loan</span></div>` +
+        `<div class="deal-price">${money(d.price)}</div>${FARM_PAYOUTS.brief(d.gets) ? `<small>${FARM_PAYOUTS.brief(d.gets)}</small>` : ''}` +
         `${why ? `<p class="why ${mine ? '' : 'later'}">${esc(why)}</p>` : ''}` +
-        `<div class="deal-btns"><button class="big small-big" data-buy="${d.card}" ${why ? 'disabled' : ''}>Buy</button>` +
+        `<div class="deal-btns"><button class="big small-big" data-buy="${d.card}" data-cash="${d.price}" ${why || cash < d.price ? 'disabled' : ''}>Pay ${money(d.price)} cash</button>` +
+        (d.least < d.price ? `<button class="seg" data-buy="${d.card}" data-cash="${d.least}" ${why ? 'disabled' : ''}>Pay ${money(d.least)}, borrow ${money(d.price - d.least)}</button>` : '') +
         `<button class="seg ${armed ? 'armed' : ''}" data-pass="${d.card}" ${st.busy ? 'disabled' : ''}>${armed ? 'Tap again to throw away' : 'Throw away'}</button></div></div></div>`;
     }).join('');
   }
 
   function renderBank(st) {
     const me = st.farms[st.you];
-    const mine = st.turn === st.you && !st.busy;
+    const mine = canAct(st);
     $('bank-loan').textContent = money(me.loan);
     $('bank-limit').textContent = money(st.limit);
     $('bank-note').textContent = mine ? `You have ${money(me.cash)} cash.` : 'You can borrow or pay back on your turn.';
@@ -272,7 +285,8 @@
   $('start').onclick = () => send({ t: 'start' });
   $('again').onclick = () => send({ t: 'again' });
   $('to-lobby').onclick = () => send({ t: 'lobby' });
-  $('roll').onclick = () => openTray();
+  $('payouts').onclick = () => { FARM_PAYOUTS.wire($('pay-chart'), S.st.farms[S.st.you].own); $('pay-sheet').classList.remove('hidden'); };
+  $('pay-close').onclick = () => $('pay-sheet').classList.add('hidden');
   $('look').onclick = () => openPad();
   $('end').onclick = () => { send({ t: 'end' }); $('end').classList.add('hidden'); };
   $('just-watch').onclick = () => { S.watching = true; render(); };
@@ -283,7 +297,7 @@
   for (const b of document.querySelectorAll('[data-tab]')) b.onclick = () => { S.tab = b.dataset.tab; S.armed = null; render(); };
   $('tab-deals').addEventListener('click', (e) => {
     const buy = e.target.closest('[data-buy]');
-    if (buy && !buy.disabled) { send({ t: 'buy', card: +buy.dataset.buy }); buy.disabled = true; return; }
+    if (buy && !buy.disabled) { send({ t: 'buy', card: +buy.dataset.buy, cash: +buy.dataset.cash }); buy.disabled = true; return; }
     const pass = e.target.closest('[data-pass]');
     if (!pass || pass.disabled) return;
     const c = +pass.dataset.pass;
@@ -313,19 +327,18 @@
     tray.classList.remove('flying');
     dieEl.style.transform = 'rotate(-8deg)';
   }
-  function openTray() { resetDie(); closePad(true); tray.classList.remove('hidden'); }
-  function closeTray() { if (!thrown) tray.classList.add('hidden'); }
   tray.addEventListener('pointerdown', (e) => {
-    if (thrown || e.target.closest('button')) return;
+    if (thrown) return;
     tray.setPointerCapture(e.pointerId);
     const r = tray.getBoundingClientRect();
-    grab = { id: e.pointerId, cx: r.left + r.width / 2, cy: r.top + r.height * 0.52, pts: [{ x: e.clientX, y: e.clientY, t: performance.now() }], shakes: 0, lastDir: 0 };
-    moveDie(e.clientX, e.clientY);
+    grab = { id: e.pointerId, cx: r.left + r.width / 2, cy: r.top + r.height / 2, onDie: !!e.target.closest('#die'), x0: e.clientX, y0: e.clientY, far: 0, pts: [{ x: e.clientX, y: e.clientY, t: performance.now() }], shakes: 0, lastDir: 0 };
+    if (!grab.onDie) moveDie(e.clientX, e.clientY);
   });
   tray.addEventListener('pointermove', (e) => {
     if (!grab || e.pointerId !== grab.id) return;
     const t = performance.now();
     const prev = grab.pts[grab.pts.length - 1];
+    grab.far = Math.max(grab.far, Math.hypot(e.clientX - grab.x0, e.clientY - grab.y0));
     grab.pts.push({ x: e.clientX, y: e.clientY, t });
     while (grab.pts.length > 2 && t - grab.pts[0].t > 90) grab.pts.shift();
     const dir = Math.sign(e.clientX - prev.x + e.clientY - prev.y);
@@ -345,7 +358,8 @@
     const speed = Math.hypot(vx, vy);
     const g = grab;
     grab = null;
-    // a quick flick upward throws it; anything else drops it back in the tray
+    // a tap on the die or a quick flick upward throws it; anything else drops it back
+    if (g.onDie && g.far < 10) { throwDie(0.6, 0, 0); return; }
     if (vy < -0.6 && speed > 0.7) throwDie(Math.min(1, speed / 3), Math.max(-1, Math.min(1, vx / speed)), b.x - g.cx);
     else resetDie();
   });
@@ -356,10 +370,9 @@
     dieEl.style.transform = `translate(${dx + angle * 240}px, -110vh) rotate(${520 + Math.random() * 200}deg)`;
     buzz(30);
     send({ t: 'roll', power, angle });
-    setTimeout(() => { tray.classList.add('hidden'); resetDie(); }, 700);
+    setTimeout(() => { resetDie(); if (S.st) render(); }, 700);
   }
-  $('tray-roll').onclick = () => { if (!thrown) throwDie(0.6, 0, 0); };
-  $('tray-back').onclick = () => tray.classList.add('hidden');
+  dieEl.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && !thrown) { e.preventDefault(); throwDie(0.6, 0, 0); } });
 
   // ---- Look around: drag to turn the TV's board, pinch to zoom ------------------------------
   const pad = $('pad');

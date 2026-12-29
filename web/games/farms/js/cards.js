@@ -178,7 +178,7 @@
     { text: 'A road crew pays to cross your land. Collect $1,000.', cash: 1000 },
   ];
 
-  // Deals: kept in your hand until you buy (20% down, the rest on your loan).
+  // Deals: kept in your hand until you buy (in cash, or at least 20% down and the rest on your loan).
   // gets: what you get. price: what you pay.
   const DEALS = [];
   const add = (n, d) => { for (let i = 0; i < n; i++) DEALS.push(d); };
@@ -188,9 +188,9 @@
   add(3, { title: '10-acre apple orchard', text: 'Rows of old trees that still bear.', price: 25000, gets: { orchard: 1 } });
   add(5, { title: '10 head of cattle', text: 'Young cows from a neighbor’s herd.', price: 5000, gets: { cattle: 10 } });
   add(2, { title: '20 head of cattle', text: 'A whole herd, trucked in from the sale barn.', price: 10000, gets: { cattle: 20 } });
-  add(2, { title: 'Tractor', text: 'No more hiring a tractor for every hay cutting.', price: 10000, gets: { tractor: 1 } });
+  add(2, { title: 'Tractor', text: 'No more hiring for the hay. Rent it out to the neighbors instead.', price: 10000, gets: { tractor: 1 } });
   add(1, { title: 'Used tractor', text: 'A bit rusty, runs fine.', price: 7000, gets: { tractor: 1 } });
-  add(2, { title: 'Harvester', text: 'Bring in your own wheat and corn, no custom crew.', price: 10000, gets: { harvester: 1 } });
+  add(2, { title: 'Harvester', text: 'Bring in your own wheat and corn, and the neighbors’ too, for a fee.', price: 10000, gets: { harvester: 1 } });
   add(1, { title: 'Estate auction: 10 acres of hay', text: 'Nobody else showed up to bid.', price: 7000, gets: { hay: 1 } });
   add(1, { title: 'Retiring neighbor', text: '10 acres of wheat, and the harvester goes with it.', price: 22000, gets: { wheat: 1, harvester: 1 } });
   add(1, { title: 'Bank sale: 10 acres of corn', text: 'The bank wants it off its books.', price: 15000, gets: { corn: 1 } });
