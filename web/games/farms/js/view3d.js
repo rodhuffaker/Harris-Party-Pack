@@ -9,6 +9,7 @@ import { flag, wood } from './view/paint.js';
 import { buildValley } from './view/valley.js';
 import { buildCountry } from './view/country.js';
 import { createHerd } from './view/herd.js';
+import { CLEARED } from './view/grazing.js';
 import { createFarmyard } from './view/farmyard.js';
 import { createCamera } from '../../settlers/js/view/camera.js';
 
@@ -106,6 +107,7 @@ function tileTexture(i) {
 const mat = (color, o = {}) => new THREE.MeshStandardMaterial(Object.assign({ color, roughness: 0.85 }, o));
 const M = {
   white: mat('#f7f4ee'), black: mat('#2e2622'), hay: mat('#e2b44a'), wheat: mat('#e8c25a'), stalk: mat('#5f9a3c'), cob: mat('#f4cd3d'), leaf: mat('#4f8a34'),
+  bark: mat('#7a5232'), pine: mat('#2f6b46'),
   apple: mat('#d8342a', { roughness: 0.5 }), gold: mat('#f2c23b', { metalness: 0.6, roughness: 0.3 }),
 };
 // a pickup in the farmer's color, looking along +x
@@ -223,13 +225,26 @@ export function createFarm3D(canvas) {
     });
     renderer.shadowMap.needsUpdate = true;
   }
-  function ridge(r) {
+  // which ridges are pasture already, and one being cleared as somebody rents it for the first
+  // time: chips fly, and hear('chop' | 'crash') as it goes. It takes CLEAR_MS.
+  function setCleared(list) { valley.grazing.set(list); renderer.shadowMap.needsUpdate = true; }
+  function clearRidge(r, hear = () => {}) {
+    valley.grazing.clear(r, now(), (x, y, z, k) => {
+      if (k % 3 === 0) burst(new THREE.Vector3(x, y, z), 6, { mats: [M.bark, M.leaf, M.pine], up: 1.9, spread: 0.9, life: 0.7 });
+      if (k % 9 === 0) hear('crash');
+    });
+    for (let ms = 0; ms < 2500; ms += 210) setTimeout(() => hear('chop'), ms + Math.random() * 70);
+    wake(CLEARED + 2);
+  }
+  function ridge(r, whole) {
     if (look.on) return;
     const spots = RIDGE_SPOTS[r];
     const c = spots.reduce((a, [u, v]) => a.add(uv(u, v)), new THREE.Vector3()).multiplyScalar(1 / spots.length);
     const out = new THREE.Vector3(Math.abs(c.x) > Math.abs(c.z) ? Math.sign(c.x) : 0, 0, Math.abs(c.z) >= Math.abs(c.x) ? Math.sign(c.z) : 0);
     // from outside the board, looking in over the ridge (its name reads the right way up from there)
-    aim(c.clone().addScaledVector(out, 6).setY(7), c.clone().addScaledVector(out, -2).setY(0.4));
+    // (whole: from further off, to see it from end to end)
+    if (whole) aim(c.clone().addScaledVector(out, 7.5).setY(9.5), c.clone().addScaledVector(out, -0.2).setY(0.3));
+    else aim(c.clone().addScaledVector(out, 6).setY(7), c.clone().addScaledVector(out, -2).setY(0.4));
   }
 
   // ---- trucks --------------------------------------------------------------------------------
@@ -547,7 +562,7 @@ export function createFarm3D(canvas) {
 
     // the breeze, the sails, the river's ducks, and cattle grazing about
     breeze.value = t;
-    valley.tick(t); country.tick(t); herd.tick(t);
+    valley.tick(t); country.tick(t); herd.tick(t); valley.grazing.tick(t);
     for (const f of farms) f.tick(t);
     // trucks driving round the road
     for (const tk of trucks) {
@@ -643,7 +658,7 @@ export function createFarm3D(canvas) {
   // for screenshots and tests: show the camera's target straight away
   function settle() { if (table.on && bird) { bird = false; birdsEye(true); } cam.pos.copy(cam.tPos); cam.look.copy(cam.tLook); wake(0.5); }
 
-  return { setTable, face, table, camera, setPlayers, setFarm, setRidges, ridge, setPos, drive, roll, hideDie, harvest, coins, fireworks, weather, wide, birdsEye, followTruck, plot, lookAround, lookMove, settle, wake, squarePos, renderer };
+  return { CLEAR_MS: CLEARED * 1000, setTable, face, table, camera, setPlayers, setFarm, setRidges, setCleared, clearRidge, ridge, setPos, drive, roll, hideDie, harvest, coins, fireworks, weather, wide, birdsEye, followTruck, plot, lookAround, lookMove, settle, wake, squarePos, renderer };
 }
 
 window.FARM3D_CREATE = createFarm3D;

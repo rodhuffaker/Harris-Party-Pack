@@ -1,11 +1,13 @@
 // Game of Farms — the valley, drawn: its painted ground, the river between its banks, the
-// roads and bridges, the timber, the ridges with their windmills, and the names of the land.
+// roads and bridges, the wooded ridges with their windmills, and the names of the land.
 // Where everything lies is land.js's business.
 import * as THREE from '../vendor/three.module.min.js';
-import { IN, LEVEL, WATER_Y, PARCELS, ROADS, TIMBER, RIVER_W, CANAL_W, RIDGE_SPOTS, MILLS, at, river, canal, height, fromWater, fromRoad, fromEdge, inside, crossing } from './land.js';
+import { IN, LEVEL, WATER_Y, PARCELS, ROADS, TIMBER, RIVER_W, CANAL_W, RIDGE_LAND, RIDGE_SPOTS, BURROWS, MILLS, at, river, canal, height, fromWater, fromRoad, fromEdge, inside, crossing, ridgeAt } from './land.js';
 import { sprout, plant, single, K } from './models.js';
 import { rand, soft, canvas, texture, earthy, dabs, words } from './paint.js';
 import { stream } from './water.js';
+import { createGrazing } from './grazing.js';
+import { createWarren } from './warren.js';
 
 function groundPicture() {
   const S = 2048, [c, x] = canvas(S), rnd = rand(17), PX = S / IN;
@@ -17,14 +19,9 @@ function groundPicture() {
   x.fillStyle = '#b9ad58';
   x.fillRect(0, 0, S, S);
   dabs(x, S, 900, ['#c8bb66', '#a7a14e', '#cfc272', '#9aa04c', '#bda855'], 46, 0.35, rnd);
-  // the ridges: sun-bleached, with bare earth on the crowns
-  for (const [v0, v1] of [[0, 0.115], [0.875, 1]]) {
-    dabs(x, S, 5200, ['#cdb568', '#c1a458', '#b3954d', '#d8c47c'], 26, 0.4, rnd, (u, v) => v > v0 && v < v1 && u > 0.16);
-    dabs(x, S, 2600, ['#a98650', '#8f8a45', '#bc9a5e'], 13, 0.35, rnd, (u, v) => v > v0 + 0.02 && v < v1 - 0.02 && u > 0.18);
-  }
-  // the timber's floor
-  blur(16); x.fillStyle = '#4c6b2b'; path(TIMBER); x.fill(); blur(0);
-  dabs(x, S, 5200, ['#5b7c33', '#3f5d25', '#6a8a3a', '#6e5a35', '#4a6e2c'], 15, 0.45, rnd, (u, v) => inside(TIMBER, u, v));
+  // the forest floor
+  blur(16); x.fillStyle = '#4c6b2b'; for (const poly of RIDGE_LAND) { path(poly); x.fill(); } blur(0);
+  dabs(x, S, 9000, ['#5b7c33', '#3f5d25', '#6a8a3a', '#6e5a35', '#4a6e2c'], 15, 0.45, rnd, (u, v) => ridgeAt(u, v) >= 0);
   // the parcels: lush pasture inside a trodden edge
   for (const p of PARCELS) {
     blur(5); x.fillStyle = '#5d8a35'; path(p.poly); x.fill();
@@ -69,6 +66,7 @@ export function buildValley(scene) {
   const p = g.attributes.position;
   for (let i = 0; i < p.count; i++) p.setY(i, height(p.getX(i), p.getZ(i)));
   g.computeVertexNormals();
+  const ground = g;
   const land = new THREE.Mesh(g, earthy(new THREE.MeshStandardMaterial({ map: groundPicture(), roughness: 0.95 })));
   land.receiveShadow = true;
   group.add(land);
@@ -84,19 +82,23 @@ export function buildValley(scene) {
   const clear = (x, z, r) => fromWater(x, z) > r && spots.every(([a, b]) => Math.hypot(a - x, b - z) > r + 0.24) && mills.every(([a, b]) => Math.hypot(a - x, b - z) > r + 0.3) && taken.every(([a, b, q]) => Math.hypot(a - x, b - z) > r + q);
   const tones = (list) => list.map((c) => new THREE.Color(c));
   const PINES = tones(['#ffffff', '#cfeef2', '#a8d4f0', '#eaf0b8']), LEAFS = tones(['#ffffff', '#e4e88a', '#a5e0a8', '#fff0a8']);
-  const SAGE = tones(['#d8dcc4', '#c4cfae', '#e6dfb4']), DRY = tones(['#fff0b0', '#f2d98a', '#e6e29a']), WARM = tones(['#f3dcb4', '#e2cba4', '#fff0d6']);
+  const WARM = tones(['#f3dcb4', '#e2cba4', '#fff0d6']);
   const one = (list) => list[(rnd() * list.length) | 0];
-  const strew = (n, u0, u1, v0, v1, r, room, make, only = () => true) => {
+  const strew = (n, u0, u1, v0, v1, r, room, make, only = () => true, free = clear) => {
     for (let i = 0; i < n; i++) for (let k = 0; k < 14; k++) {
       const u = u0 + rnd() * (u1 - u0), v = v0 + rnd() * (v1 - v0), [x, z] = at(u, v);
-      if (!only(u, v, x, z) || !clear(x, z, r)) continue;
+      if (!only(u, v, x, z) || !free(x, z, r)) continue;
       if (room) taken.push([x, z, room]);
       make(x, z);
       break;
     }
   };
 
-  // timber all down the west side: pines with a few leafy trees among them, thinning to the south
+  // The Burrows: rabbit holes, with room in front of them
+  const warren = createWarren(group);
+  for (const [u, v] of BURROWS) taken.push([...at(u, v), 0.2]);
+
+  // forest on every ridge. All down the west side: pines with a few leafy trees among them, thinning to the south
   const wood = (u, v, x, z) => inside(TIMBER, u, v) && fromEdge(TIMBER, x, z) > 0.12;
   put('logPile', ...at(0.122, 0.45), 1.1, 1.5); taken.push([...at(0.122, 0.45), 0.4]);
   strew(3, 0.01, 0.15, 0.1, 0.9, 0.2, 0.28, (x, z) => put('log', x, z, 0.9 + rnd() * 0.3), wood);
@@ -107,27 +109,41 @@ export function buildValley(scene) {
   strew(40, 0.01, 0.155, 0.02, 0.91, 0.03, 0, (x, z) => put('fern', x, z, 0.8 + rnd() * 0.5), wood);
   strew(10, 0.01, 0.155, 0.1, 0.91, 0.03, 0, (x, z) => put('mushrooms', x, z, 0.9 + rnd() * 0.5), wood);
 
-  // the grazing ridges: outcrops of warm rock, sagebrush, dry grass, and a windmill on each
+  // along the north and south: the same woods over the hills, a few outcrops of rock, and a windmill on each
   MILLS.forEach(([u, v], i) => {
     const [x, z] = at(u, v);
-    const o = put('windmill', x, z, 1.75, i ? -0.5 : 0.45, undefined, 0.05);
-    const s = single('sails');
-    s.scale.setScalar(1.75 * K);
-    s.rotation.order = 'YXZ';
-    const y = o.rotation.y, k = 1.75 * K; // its axle: HUB in tools/settlers/scenery/fields.py
-    s.position.set(x + Math.sin(y) * 0.062 * k, o.position.y + 0.262 * k, z + Math.cos(y) * 0.062 * k);
-    s.rotation.y = y;
+    // (the one on Rickety Ridge leans, and turns by fits and starts)
+    const o = put('windmill', x, z, 1.75, i ? -0.5 : 0.45, undefined, i ? 0.1 : 0.05), k = 1.75 * K;
+    if (!i) o.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0.25, 0, -1).normalize(), 0.17));
+    const s = new THREE.Group(), turning = single('sails');
+    turning.scale.setScalar(k);
+    s.add(turning);
+    s.quaternion.copy(o.quaternion);
+    s.position.set(0, 0.262 * k, 0.062 * k).applyQuaternion(s.quaternion).add(o.position); // its axle: HUB in tools/settlers/scenery/fields.py
     group.add(s);
-    sails.push(s);
+    sails.push(turning);
   });
-  for (const [u0, u1, v0, v1, rocks] of [[0.235, 0.985, 0.012, 0.108, 13], [0.16, 0.985, 0.885, 0.988, 13]]) {
-    // (nothing in front of the game's sign, nor tall under the ridges' names)
-    const here = (u, v) => !(u > 0.805 && v > 0.87), low = (u, v) => here(u, v) && Math.abs(u - (v < 0.5 ? 0.62 : 0.46)) > 0.17;
-    strew(rocks, u0, u1, v0, v1, 0.16, 0.2, (x, z) => put(rnd() < 0.55 ? 'cragLow' : 'crag', x, z, 0.65 + rnd() * 0.5, undefined, one(WARM), 0.02), here);
-    strew(16, u0, u1, v0, v1, 0.1, 0.1, (x, z) => put('boulder', x, z, 0.5 + rnd() * 0.6, undefined, one(WARM), 0.01), here);
-    strew(24, u0, u1, v0, v1, 0.08, 0.09, (x, z) => put('bush', x, z, 0.75 + rnd() * 0.6, undefined, one(SAGE)), here);
-    strew(5, u0, u1, v0, v1, 0.14, 0.2, (x, z) => put('pineWide', x, z, 0.6 + rnd() * 0.3, undefined, one(PINES)), low);
-    strew(150, u0, u1, v0, v1, 0.02, 0, (x, z) => put(rnd() < 0.6 ? 'desertGrass' : 'grassTuft', x, z, 0.9 + rnd() * 0.7, undefined, one(DRY)));
+  for (const [u0, u1, v0, v1, crags] of [[0.225, 0.99, 0.01, 0.108, 15], [0.01, 0.99, 0.885, 0.99, 2]]) {
+    // (nothing in front of the game's sign, nor in the way of the windmills' sails)
+    const here = (u, v, x, z) => !(u > 0.805 && v > 0.87) && ridgeAt(u, v) >= 0 && mills.every(([a, b]) => Math.hypot(a - x, b - z) > 0.62);
+    // (the trees may stand where the cattle will: they're gone by then)
+    const room = (x, z, r) => fromWater(x, z) > r && taken.every(([a, b, q]) => Math.hypot(a - x, b - z) > r + q);
+    strew(crags, u0, u1, v0, v1, 0.13, 0.17, (x, z) => put(rnd() < 0.35 ? 'cragLow' : 'crag', x, z, 0.55 + rnd() * 0.5, undefined, one(WARM), 0.02), here);
+    strew(crags, u0, u1, v0, v1, 0.08, 0.1, (x, z) => put('boulder', x, z, 0.5 + rnd() * 0.5, undefined, one(WARM), 0.01), here);
+    strew(70, u0, u1, v0, v1, 0.12, 0.17, (x, z) => { const s = 0.7 + rnd() * 0.4; if (rnd() < 0.84) put(rnd() < 0.62 ? 'pineTall' : 'pineWide', x, z, s, undefined, one(PINES)); else put(rnd() < 0.6 ? 'leafyRound' : 'leafyTwin', x, z, s * 1.1, undefined, one(LEAFS)); }, here, room);
+    strew(12, u0, u1, v0, v1, 0.05, 0.05, (x, z) => put('bush', x, z, 0.8 + rnd() * 0.5), here, room);
+    strew(40, u0, u1, v0, v1, 0.03, 0, (x, z) => put('fern', x, z, 0.8 + rnd() * 0.5), here, room);
+    strew(6, u0, u1, v0, v1, 0.03, 0, (x, z) => put('mushrooms', x, z, 0.9 + rnd() * 0.5), here, room);
+    strew(40, u0, u1, v0, v1, 0.02, 0, (x, z) => put('grassTuft', x, z, 0.9 + rnd() * 0.7));
+  }
+
+  // Rickety Ridge's old fence: posts every which way, rails down, whole stretches gone
+  for (let u = 0.235; u < 0.98; u += 0.0245) {
+    const [x, z] = at(u, 0.0135 + rnd() * 0.004), gone = rnd();
+    if (gone < 0.24 || fromWater(x, z) < 0.3) continue;
+    const o = put('railFence', x, z, 1, (rnd() - 0.5) * 0.3, undefined, 0.02);
+    o.rotation.x = (rnd() - 0.5) * 0.5;
+    o.rotation.z = (rnd() - 0.5) * (gone < 0.45 ? 0.55 : 0.2);
   }
 
   // along the water: rushes, stones and lush grass, lilies where it runs slow
@@ -153,16 +169,20 @@ export function buildValley(scene) {
     group.add(b);
   }
   group.add(sprout('fieldGate', ...((q) => [q[0], LEVEL, q[1]])(at(0.768, 0.285)), 1.05, Math.PI / 2));
+  // what grows on each ridge, before it's all drawn in one go: renting the ridge clears it
+  const woods = RIDGE_LAND.map(() => []);
+  for (const o of group.children) {
+    const r = o.userData.model ? ridgeAt(o.position.x / IN + 0.5, o.position.z / IN + 0.5) : -1;
+    if (r >= 0) woods[r].push(o);
+  }
   plant(group);
 
   // ---- names and signs -----------------------------------------------------------------------
   // each label reads the right way up from its own edge of the board
-  const label = (text, u, v, w, rot = 0, y = 0.95) => { const t = words(text, w, w / 6, { color: '#fff6dc', edge: 'rgba(58,40,18,0.85)' }), [x, z] = at(u, v); t.position.set(x, y, z); t.rotation.z = rot; group.add(t); };
-  // the four ridges you can rent for grazing (rules.js RIDGES, in the same order)
-  label('North Ridge · 30 head', 0.62, 0.06, 4.6, Math.PI, 1.3);
-  label('South Ridge · 50 head', 0.46, 0.935, 4.6, 0, 1.3);
-  label('Timberline · 40 head', 0.07, 0.5, 4.6, -Math.PI / 2, 1.55);
-  label('Pine Knob · 20 head', 0.11, 0.105, 2.6, Math.PI, 1.7);
+  const label = (text, u, v, w, rot = 0, y = 0.95) => { const t = words(text, w, w / 6, { color: '#fff6dc', edge: 'rgba(58,40,18,0.85)' }), [x, z] = at(u, v); t.position.set(x, y, z); t.rotation.z = rot; group.add(t); return t; };
+  // the four ridges you can rent for grazing (rules.js RIDGES), above their treetops
+  const names = [[0.11, 0.105, 2.6, Math.PI, 1.8], [0.62, 0.06, 4.6, Math.PI, 2.05], [0.07, 0.5, 4.6, -Math.PI / 2, 2.05], [0.46, 0.935, 4.6, 0, 1.95]]
+    .map((where, r) => label(`${window.BF.RIDGES[r].name} · ${window.BF.RIDGES[r].head} head`, ...where));
   // the game's sign in the south-east corner
   const sign = new THREE.Group(), face = words('Game of\nFarms', 2.2, 0.92, { upright: true, bg: '#a8322a', color: '#fff3d6', font: '"Abril Fatface", Georgia, serif', weight: 400, size: 104 });
   face.position.set(0, 0.46 * K, 0.034);
@@ -179,7 +199,8 @@ export function buildValley(scene) {
   const ducks = [[8, 26, 0.6], [11, 26, 0.6], [38, 52, 0.42], [74, 86, 0.5]].map(([a, b, speed], i) => { const o = single('duck'); o.scale.multiplyScalar(i === 1 ? 0.62 : 0.85); group.add(o); return { o, a, b, speed: speed * 0.12, phase: i * 1.7, side: i % 2 ? 0.07 : -0.06 }; });
   const on = (pts, k) => { const i = Math.max(0, Math.min(pts.length - 2, Math.floor(k))), t = k - i; return [pts[i][0] + (pts[i + 1][0] - pts[i][0]) * t, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * t]; };
   function tick(t) {
-    sails.forEach((s, i) => { s.rotation.z = -t * (0.5 + i * 0.13) - i; });
+    sails.forEach((s, i) => { s.rotation.z = i ? -t * 0.63 - i : -t * 0.34 - 0.22 * Math.sin(t * 1.9) - 0.1 * Math.sin(t * 4.7); });
+    warren.tick(t);
     for (const d of ducks) {
       const q = t * d.speed + d.phase, c = Math.cos(q), k = (d.a + d.b) / 2 + Math.sin(q) * (d.b - d.a) / 2;
       const [x, z] = on(river, k), [x2, z2] = on(river, k + 1), yaw = Math.atan2(x2 - x, z2 - z), l = Math.hypot(x2 - x, z2 - z) || 1;
@@ -187,5 +208,5 @@ export function buildValley(scene) {
       d.o.rotation.y = yaw + Math.PI * soft(0.25, -0.25, c); // comes about at each end
     }
   }
-  return { group, tick };
+  return { group, tick, grazing: createGrazing({ group, ground, woods, names }) };
 }

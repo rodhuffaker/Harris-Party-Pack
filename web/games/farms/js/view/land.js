@@ -1,6 +1,6 @@
 // Game of Farms — the lie of the land in the middle of the board. Laid out like a classic farm
-// board: six farm parcels between a winding river and two dirt roads, timber down the west side,
-// grazing ridges along the north and south, and the game's sign in the south-east corner.
+// board: six farm parcels between a winding river and two dirt roads, wooded grazing ridges down
+// the west side and along the north and south, and the game's sign in the south-east corner.
 // Only numbers here (no drawing), so a test can check it. Map units: u across (0 west, 1
 // east), v down (0 north, 1 south).
 export const T = 1.4;            // a board square, in world units
@@ -33,10 +33,21 @@ export const TIMBER = [[0, 0], [0.22, 0], [0.22, 0.1], [0.15, 0.12], [0.15, 0.92
 // where each ridge's renter puts up a flag and grazes cattle: [u, v] spots, the first for the flag
 export const RIDGE_SPOTS = [
   [[0.2, 0.03], [0.06, 0.04], [0.1, 0.02], [0.17, 0.07], [0.04, 0.08]],
-  [[0.36, 0.03], [0.45, 0.04], [0.55, 0.025], [0.72, 0.035], [0.83, 0.03], [0.92, 0.04], [0.5, 0.085], [0.77, 0.085]],
+  [[0.36, 0.03], [0.45, 0.04], [0.55, 0.025], [0.72, 0.035], [0.83, 0.03], [0.92, 0.04], [0.465, 0.085], [0.77, 0.085]],
   [[0.03, 0.3], [0.03, 0.42], [0.12, 0.6], [0.04, 0.7], [0.11, 0.78], [0.03, 0.85], [0.12, 0.36], [0.05, 0.57]],
   [[0.2, 0.965], [0.26, 0.97], [0.34, 0.905], [0.4, 0.975], [0.55, 0.9], [0.6, 0.97], [0.68, 0.91], [0.72, 0.97], [0.3, 0.92], [0.5, 0.97]],
 ];
+// the land each ridge covers, in the same order: forest until somebody first rents it, pasture after
+export const RIDGE_LAND = [
+  [[0, 0], [0.22, 0], [0.22, 0.1], [0.15, 0.12], [0.15, 0.17], [0, 0.17]],
+  [[0.22, 0], [1, 0], [1, 0.115], [0.22, 0.115]],
+  [[0, 0.17], [0.15, 0.17], [0.15, 0.92], [0, 0.92]],
+  [[0, 0.92], [0.15, 0.92], [0.15, 0.88], [1, 0.88], [1, 1], [0, 1]],
+];
+export const ridgeAt = (u, v) => RIDGE_LAND.findIndex((p) => inside(p, u, v));
+// the four in order: The Burrows, Rickety Ridge, Knobby Downs, South Slope (rules.js RIDGES)
+export const BURROWS = [[0.083, 0.068], [0.137, 0.036], [0.032, 0.128], [0.112, 0.118], [0.188, 0.085]];   // rabbit holes, each in its own mound
+export const KNOBS = [[0.04, 0.215], [0.11, 0.265], [0.045, 0.345], [0.105, 0.42], [0.035, 0.49], [0.1, 0.545], [0.045, 0.635], [0.11, 0.7], [0.04, 0.775], [0.105, 0.84]];
 export const MILLS = [[0.285, 0.06], [0.79, 0.93]];   // the two windmills up on the ridges
 
 // ---- lines and distances --------------------------------------------------------------------
@@ -106,12 +117,14 @@ const HILLS = [];
 {
   let s = 11;
   const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
-  for (const [u0, u1, v0, v1, n] of [[0.26, 0.98, 0.015, 0.1, 9], [0.17, 0.78, 0.89, 0.985, 8]]) {
-    for (let k = 0; k < n; k++) {
-      const [x, z] = at(u0 + ((k + 0.5) / n) * (u1 - u0), (v0 + v1) / 2 + (rnd() - 0.5) * 0.02);
-      HILLS.push({ x, z, w: 0.85 + rnd() * 0.5, d: 0.5 + rnd() * 0.16, h: 0.32 + rnd() * 0.3 });
-    }
+  // Rickety Ridge: a ragged line of peaks and dips
+  for (let k = 0; k < 13; k++) {
+    const [x, z] = at(0.255 + ((k + 0.5) / 13) * 0.725, 0.0575 + (rnd() - 0.5) * 0.03);
+    HILLS.push({ x, z, w: 0.4 + rnd() * 0.45, d: 0.4 + rnd() * 0.2, h: k % 2 ? 0.55 + rnd() * 0.2 : 0.22 + rnd() * 0.16 });
   }
+  // Knobby Downs: round green knobs, one after another; The Burrows: little mounds
+  for (const [u, v] of KNOBS) { const [x, z] = at(u, v), w = 0.52 + rnd() * 0.1; HILLS.push({ x, z, w, d: w, h: 0.52 + rnd() * 0.16 }); }
+  for (const [u, v] of BURROWS) { const [x, z] = at(u, v); HILLS.push({ x, z, w: 0.3, d: 0.3, h: 0.24 }); }
 }
 export function height(x, z) {
   const wet = fromWater(x, z);
@@ -126,6 +139,8 @@ export function height(x, z) {
   // the forest floor is bumpy
   const u = x / IN + 0.5, v = z / IN + 0.5;
   if (u < 0.17) h += (0.05 + 0.05 * Math.sin(x * 2.9 + 1) * Math.sin(z * 2.3)) * soft(0.165, 0.13, u) * soft(0.95, 0.9, v);
+  // South Slope: one long hillside, from its crest by the farms down to the road
+  h += 0.62 * soft(1, 0.905, v) * soft(0.866, 0.9, v) * soft(0.08, 0.2, u) * soft(0.825, 0.755, u);
   const edge = IN / 2 - Math.max(Math.abs(x), Math.abs(z));
   h *= soft(0, 0.3, edge) * soft(0.08, 0.6, wet);
   // the banks go down to the water
