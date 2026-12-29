@@ -1,4 +1,4 @@
-// Game of Farms — the sound effects: recordings of dice, cards, coins, tractors and the farm
+// Game of Farms — the sound effects: recordings of dice, cards, tractors and the farm
 // itself (../sounds, built by tools/farms/sounds/build.py; who made them: sounds/CREDITS.md).
 //
 //   FARM_SOUNDS.play(name, loud)    a sound; ones with several takes never play the same one twice
@@ -14,9 +14,9 @@
   // how many takes of each there are (name1.mp3, name2.mp3...; a single one is name.mp3)
   const TAKES = {
     // on the table
-    dice: 3, settle: 2, square: 3, card: 3, paper: 2, deal: 2, trade: 2,
-    // money
-    coin: 3, coins: 2, buy: 3, pay: 2,
+    dice: 3, settle: 2, square: 3, card: 3, deal: 2, trade: 2,
+    // money in or out, and something bought
+    money: 3, buy: 3,
     // on the farm
     chop: 4, crash: 2, plant: 3, reap: 3, bale: 2, pick: 3, moo: 3,
     rain: 1, hail: 1, bugs: 1, pop: 3, gear: 2,

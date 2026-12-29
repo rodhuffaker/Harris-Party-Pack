@@ -418,7 +418,7 @@
         return D.harvest;
       case 'card':
         stage({ k: 'card', seat: e.seat, deck: e.deck, card: e.card });
-        FARM_SOUNDS.play(e.deck === 'bills' ? 'paper' : 'card');
+        FARM_SOUNDS.play('card');
         return D.card;
       case 'none':
         stampStage('Not this time');
@@ -426,7 +426,7 @@
       case 'cash':
         v.cash += e.n;
         floatOn(e.seat, (e.n > 0 ? '+' : '') + money(e.n), e.n > 0 ? 'good' : 'bad');
-        if (!V3 || (e.n < 1000 && e.why !== 'harvest')) FARM_SOUNDS.play(e.n > 0 ? (e.n >= 2000 ? 'coins' : 'coin') : 'pay');
+        if (!V3 || e.why !== 'harvest') FARM_SOUNDS.play('money');   // (a harvest's own card has it)
         renderFarms();
         return D.cash;
       case 'loan':
@@ -443,7 +443,7 @@
         v.own[e.what] -= e.lot; v.cash += e.got;
         const what = e.what === 'cattle' ? `${e.lot} head of cattle` : e.what === 'tractor' || e.what === 'harvester' ? `the ${e.what}` : `10 acres of ${BF.CROPS[e.what].name.toLowerCase()}`;
         floatOn(e.seat, `Sold ${what} for ${money(e.got)}`, 'bad');
-        FARM_SOUNDS.play('coins');
+        FARM_SOUNDS.play('money');
         renderFarms();
         return D.sold;
       }
@@ -451,7 +451,7 @@
         v.cash -= e.cost;
         v.ridges.push(e.ridge);
         stage({ k: 'rent', seat: e.seat, ridge: e.ridge, cost: e.cost });
-        FARM_SOUNDS.play('pay');
+        FARM_SOUNDS.play('money');
         renderFarms();
         return D.buy;
       case 'unrent':
@@ -1058,7 +1058,7 @@
   // the crops on a farm grow with every week its truck drives (view/season.js)
   const year3 = (seat) => { const v = S.view[seat]; return { pos: v.pos, done: v.done }; };
   const sowSoon = () => S.sowing || S.queue.some((q) => q.k === 'sow');
-  const LOUD = { plant: 0.8, reap: 0.8, bale: 0.9, pick: 0.9, moo: 0.9, coins: 0.7 };
+  const LOUD = { plant: 0.8, reap: 0.8, bale: 0.9, pick: 0.9, moo: 0.9 };
   const hear = (what) => FARM_SOUNDS.play(what, LOUD[what]);
   function engine(w) { if (w.engine && FARM_SOUNDS.engine) FARM_SOUNDS.engine(w.busy, w.engine); }
   function doing(seat, text) {   // who's working, beside the picture
@@ -1073,12 +1073,12 @@
     engine(w);
     return w.ms * FAST + 500;
   }
-  // the machines bring it in; then the coins land and the card says what it made
+  // the machines bring it in; then the card says what it made
   function harvest3(e) {
     const card = S.stage;
     $('stage').innerHTML = '';
     const w = V3.harvest(e.seat, e.crop, year3(e.seat), { amount: e.gross, rate: FAST, hear });
-    const pay = () => { if (S.stage !== card) return; stage(card); FARM_SOUNDS.play('coins'); };
+    const pay = () => { if (S.stage !== card) return; stage(card); FARM_SOUNDS.play('money'); };
     if (!w) { V3.plot(e.seat); pay(); return null; }
     doing(e.seat, e.label);
     engine(w);
@@ -1149,17 +1149,13 @@
         }
         return 2800;   // long enough to read before the board comes back
       }
-      case 'cash':
-        if (e.n < 1000 || e.why === 'harvest') return null;
-        V3.coins(e.seat, e.n, { rate: FAST, hear: () => hear('coins') });
-        return 1700;
       case 'buy':
         V3.plot(e.seat, true);
         after(900, () => { farm3(e.seat, true); if (BF.DEALS[e.card].gets.cattle) FARM_SOUNDS.play('moo'); });
         return 3200;
       case 'trade': {
         // over to one farm and then the other, as what each of them got arrives
-        const got = (seat, x) => { farm3(seat, true); if (x.cash) V3.coins(seat, x.cash, { rate: FAST, hear: () => hear('coins') }); if (x.cattle || !x.cash) FARM_SOUNDS.play(x.cattle ? 'moo' : 'square'); };
+        const got = (seat, x) => { farm3(seat, true); FARM_SOUNDS.play(x.cattle ? 'moo' : x.cash ? 'money' : 'square'); };
         banner(null);
         V3.plot(e.seat);
         after(900, () => got(e.seat, e.get));
@@ -1239,7 +1235,7 @@
   }
 
   MUSIC.onvolume = FARM_SOUNDS.refresh;
-  PACK.bar(document.body, { music: true, rules: $('rules'), sounds: { on: () => FARM_SOUNDS.on, set(on) { FARM_SOUNDS.set(on); if (on) FARM_SOUNDS.play('coin'); } }, settings: [{ title: 'This game', el: leaving, when: () => S.phase === 'play' }, { title: 'Game of Farms', toggles: [{
+  PACK.bar(document.body, { music: true, rules: $('rules'), sounds: { on: () => FARM_SOUNDS.on, set(on) { FARM_SOUNDS.set(on); if (on) FARM_SOUNDS.play('card'); } }, settings: [{ title: 'This game', el: leaving, when: () => S.phase === 'play' }, { title: 'Game of Farms', toggles: [{
     label: 'Playing on',
     choices: ['TV', 'Tablet'],
     live: true,

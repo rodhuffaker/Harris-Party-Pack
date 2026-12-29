@@ -24,7 +24,7 @@ Back Porch, Red River Valley, Home on the Range and the short jingles are played
 
 - A wooden die on a wooden table: Wuzzy, /content/wooden-dice-on-wodden-table-roll
 - Cards, chips and dice shaken in the hand: Kenney, /content/54-casino-sound-effects-cards-dice-chips
-- Coins, doors, pages, leather, a knife and an axe chop: Kenney, /content/50-rpg-sound-effects
+- Doors, leather, a knife and an axe chop: Kenney, /content/50-rpg-sound-effects
 - Dry leaves (the crops): qubodup, /content/20-rustles-dry-leaves
 - A gear stick (gear): Ziph, /content/some-sounds-0
 - A shovel in dirt: themightyglider, /content/shovel-sound, from freesound.org/people/RavenWolfProds/sounds/503672
@@ -32,7 +32,7 @@ Back Porch, Red River Valley, Home on the Range and the short jingles are played
 **CC0 1.0, from Freesound**, by way of com.mavrodiev.asset-library: floorboards, a thud on dirt, cracking wood, rain, thunder, crickets,
 birds, fire crackles and a distant boom. The Freesound pages of the ones Settlers uses too are in games/settlers/sounds/CREDITS.md.
 
-**SFX Kit by Wyzowl, CC0 1.0** (github.com/wyzowl/sfx-kit): coins, notes, paper and a firework.
+**SFX Kit by Wyzowl, CC0 1.0** (github.com/wyzowl/sfx-kit): a firework.
 
 **Sonic Pi's samples, CC0 1.0**: a drum, in the fireworks.
 
