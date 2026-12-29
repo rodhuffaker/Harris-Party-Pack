@@ -23,10 +23,10 @@
   // The ridges round the valley: grazing you can rent, one farmer each. Each feeds this many
   // head; the rent is paid when you take it and again every New Year.
   const RIDGES = [
-    { name: 'Pine Knob', head: 20, rent: 2000 },
-    { name: 'North Ridge', head: 30, rent: 3000 },
-    { name: 'Timberline', head: 40, rent: 4000 },
-    { name: 'South Ridge', head: 50, rent: 5000 },
+    { name: 'The Burrows', head: 20, rent: 2000 },
+    { name: 'Rickety Ridge', head: 30, rent: 3000 },
+    { name: 'Knobby Downs', head: 40, rent: 4000 },
+    { name: 'South Slope', head: 50, rent: 5000 },
   ];
   const START = { cash: 5000, loan: 5000, own: { hay: 1, wheat: 1 } };
   const WAGES = 5000, INTEREST = 10, DOWN = 20, LIMIT = 50000;
@@ -136,6 +136,7 @@
       this.turns = 0;       // turns taken, all players
       this.phase = 'office'; // office (before rolling) | after (rolled; End turn) | over
       this.winner = null;
+      this.cleared = RIDGES.map(() => false); // ridges are forest until somebody first rents them
       this.offer = null;    // the trade on the table: { id, from, to, give, get, round } (give: what `from` hands over)
       this.offers = 0;      // offers made so far (for ids)
       this.last = null;     // the last card shown: { deck, i, seat }
@@ -345,7 +346,9 @@
       if (p.cash < RIDGES[r].rent) return null;
       p.cash -= RIDGES[r].rent;
       p.ridges.push(r);
-      return [{ k: 'rent', seat, ridge: r, cost: RIDGES[r].rent }];
+      const first = !this.cleared[r];   // the trees come down, for good
+      this.cleared[r] = true;
+      return [{ k: 'rent', seat, ridge: r, cost: RIDGES[r].rent, first }];
     }
     unrent(seat, r) {
       if (!this.mine(seat)) return null;

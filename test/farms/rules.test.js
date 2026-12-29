@@ -189,14 +189,31 @@ test('a natural roll is one die', () => {
   }
 });
 
+test('ridges: forest until somebody first rents them, pasture for the rest of the game', () => {
+  const g = game();
+  assert.deepEqual(BF.RIDGES.map((r) => r.name), ['The Burrows', 'Rickety Ridge', 'Knobby Downs', 'South Slope']);
+  assert.deepEqual(g.cleared, [false, false, false, false]);
+  g.players[0].cash = g.players[1].cash = 20000;
+  assert.equal(g.rent(0, 2)[0].first, true);
+  assert.deepEqual(g.cleared, [false, false, true, false]);
+  g.unrent(0, 2);
+  assert.deepEqual(g.cleared, [false, false, true, false]);   // the trees don't come back
+  assert.equal(g.rent(0, 2)[0].first, false);
+  g.unrent(0, 2);
+  g.roll(0, [1]); g.end(0);
+  g.players[1].cash = 20000;
+  assert.equal(g.rent(1, 2)[0].first, false);                 // whoever rents it next
+  assert.deepEqual(game().cleared, [false, false, false, false]);
+});
+
 test('ridges: rent one for grazing, one farmer each, rent again every New Year', () => {
   const g = game();
   const [p, q] = g.players;
   p.cash = 10000;
   p.own.cattle = 40;
   assert.equal(BF.feeds(p), 20);
-  const ev = g.rent(0, 1); // North Ridge, 30 head
-  assert.deepEqual(ev[0], { k: 'rent', seat: 0, ridge: 1, cost: 3000 });
+  const ev = g.rent(0, 1); // Rickety Ridge, 30 head
+  assert.deepEqual(ev[0], { k: 'rent', seat: 0, ridge: 1, cost: 3000, first: true });
   assert.equal(p.cash, 7000);
   assert.equal(BF.feeds(p), 50);
   assert.equal(g.rent(0, 1), null);                 // already yours

@@ -14,7 +14,7 @@ The first phone in the list is the host (the crown) and can start from their pho
 
 ## The TV and your phone
 
-The TV shows the board in 3D: the 52 weeks around the edge (12 a side, with a corner between the seasons), and in the middle a valley laid out like a classic farm board: six farm parcels between a winding river and two dirt roads, timber down the west side, grazing ridges along the north and south, and the game's sign in the south-east corner. Each farmer gets a parcel, fenced in their color, with a farmhouse, a wind pump and their name on a sign. A farm grows as you buy: rows of wheat and corn that bow in the breeze, baled hay, apple orchards, cattle that wander and graze, a tractor and a harvester by the house. Two windmills turn up on the ridges, ducks swim on the river, and past the board the countryside runs on, with barns, fields and sheep. Every turn starts in a **bird's eye view** of the whole board, and the die is rolled there. Then the picture cuts straight to the truck and stays with it until it stops, cuts to a farm for each harvest, purchase and bit of weather (New Year gets fireworks), and cuts back to the bird's eye view.
+The TV shows the board in 3D: the 52 weeks around the edge (12 a side, with a corner between the seasons), and in the middle a valley laid out like a classic farm board: six farm parcels between a winding river and two dirt roads, wooded grazing ridges down the west side and along the north and south, and the game's sign in the south-east corner. Each farmer gets a parcel, fenced in their color, with a farmhouse, a wind pump and their name on a sign. A farm grows as you buy: rows of wheat and corn that bow in the breeze, baled hay, apple orchards, cattle that wander and graze, a tractor and a harvester by the house. Two windmills turn up on the ridges (the one on Rickety Ridge leans), rabbits look out of their holes in The Burrows, ducks swim on the river, and past the board the countryside runs on, with barns, fields and sheep. Every turn starts in a **bird's eye view** of the whole board, and the die is rolled there. Then the picture cuts straight to the truck and stays with it until it stops, cuts to a farm for each harvest, purchase and bit of weather (New Year gets fireworks), and cuts back to the bird's eye view.
 
 Your phone is the remote: your money, your farm, your Deal cards and the bank. Nothing on the phone shows the board.
 
@@ -72,7 +72,7 @@ On your turn, before or after you roll, the **Trade** tab on your phone makes an
 - **Can't pay a bill?** The bank lends what it can, then you sell to the bank at **half price** (cattle first, then hay, machines, wheat, corn, orchard). If there's nothing left, the bank carries the debt.
 - **Machines:** without a tractor you hire one for each hay cutting ($300 a field); without a harvester a crew brings in wheat and corn ($600 a field).
 - **Cattle** need grazing: each 10 acres of hay feeds 20 head, and each ridge you rent feeds more. When you get snowed in (January) or hit a heat wave (July), every head you can't feed costs $100.
-- **Ridges** (rent them on the phone's Bank tab, on your turn): Pine Knob 20 head for $2,000 a year, North Ridge 30 for $3,000, Timberline 40 for $4,000, South Ridge 50 for $5,000. One farmer per ridge; you pay when you take it and again every New Year; give it back any time on your turn. Rented, not owned, so it doesn't count in net worth. On the TV your flag goes up on the ridge and your cattle graze there.
+- **Ridges** (rent them on the phone's Bank tab, on your turn): The Burrows 20 head for $2,000 a year, Rickety Ridge 30 for $3,000, Knobby Downs 40 for $4,000, South Slope 50 for $5,000. One farmer per ridge; you pay when you take it and again every New Year; give it back any time on your turn. Rented, not owned, so it doesn't count in net worth. All four start the game as forest. The first time anybody rents one, the trees come down one after another and grass comes up; then your flag goes up and your cattle graze there. It stays pasture for the rest of the game, whoever has it.
 
 | Crop | Worth | Harvest per field (die 1 to 6) |
 |---|---|---|
@@ -85,6 +85,7 @@ On your turn, before or after you roll, the **Trade** tab on your phone makes an
 ## Changing the game
 
 - `web/games/farms/js/cards.js` has the board squares and all three decks (Bills, Almanac, Deals), with the card text. Each card's effect is a few fields (see the top of the file).
+- `web/games/farms/js/view/grazing.js` fells a ridge's forest and grows its grass (the timing is at the top); `land.js` there has each ridge's outline and hills. The axe and the crash are Settlers' clips, played by `js/sounds.js`.
 - `web/games/farms/js/rules.js` has the prices, harvest tables, wages, interest, loan limit and goals.
 - `web/games/farms/js/cpu.js` has what a CPU thinks things are worth in a trade (`worthTo`).
 - `test/farms/` checks the rules and plays hundreds of CPU games to make sure every goal ends in a sensible number of years. Run `node --test test/*/*.test.js` after changing numbers.

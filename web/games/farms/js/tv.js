@@ -981,6 +981,7 @@
       if (own3[i] !== k) { V3.setFarm(i, v.own, false); own3[i] = k; }
       V3.setPos(i, v.pos);
     });
+    V3.setCleared(S.g.cleared);
     ridges3();
     $('year3').innerHTML = $('year').innerHTML;
   }
@@ -1094,7 +1095,18 @@
         farm3(e.seat, false);
         return null;
       case 'rent':
-        V3.ridge(e.ridge);
+        V3.ridge(e.ridge, e.first && BF.RIDGES[e.ridge].head > 20);   // (the smallest fits in a closer shot)
+        if (e.first) {
+          // nobody has had it before: the forest comes down, and then the cattle move in
+          // (the card waits for that, so nothing is in the way)
+          const card = S.stage;
+          $('stage').innerHTML = '';
+          const ms = V3.CLEAR_MS;
+          setTimeout(() => V3.clearRidge(e.ridge, (what) => FARM_SOUNDS.play(what, what === 'chop' ? 0.45 : 0.35)), 700);
+          setTimeout(() => { if (S.stage !== card) return; ridges3(true); MUSIC.sting('coin'); }, 700 + ms);
+          setTimeout(() => { if (S.stage === card) stage(card); }, 1500 + ms);
+          return (3900 + ms) * FAST;   // (the show takes as long as it takes)
+        }
         after(1000, () => { ridges3(true); MUSIC.sting('coin'); });
         return 3200;
       case 'unrent':

@@ -110,6 +110,7 @@ export function plant(group) {
     list.forEach((o, i) => {
       o.updateMatrix();
       im.setMatrixAt(i, o.matrix);
+      o.userData.im = im; o.userData.i = i;   // (where to find this copy again)
       im.setColorAt(i, o.userData.tint || WHITE);
     });
     im.castShadow = !look.flat;

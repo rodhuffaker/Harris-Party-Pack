@@ -35,6 +35,18 @@ test('farm fields lie on flat, dry ground; the ridges rise; the river runs below
   for (const [x, z] of L.river.slice(8, -8)) assert.ok(L.height(x, z) < L.WATER_Y);
 });
 
+test('each ridge has its own land: its cattle, its burrows and its knobs all lie on it', async () => {
+  const L = await view('land.js');
+  L.RIDGE_SPOTS.forEach((list, r) => { for (const [u, v] of list.slice(1)) { assert.equal(L.ridgeAt(u, v), r, `${u}, ${v}`); assert.ok(L.fromWater(...L.at(u, v)) > 0.25, `${u}, ${v} is dry`); } });
+  for (const [u, v] of L.BURROWS) assert.equal(L.ridgeAt(u, v), 0);
+  for (const [u, v] of L.KNOBS) { assert.equal(L.ridgeAt(u, v), 2); assert.ok(L.height(...L.at(u, v)) > L.LEVEL + 0.3); }
+  // South Slope runs down from the farms to the road
+  const down = [0.91, 0.93, 0.95, 0.97, 0.99].map((v) => L.height(...L.at(0.4, v)));
+  for (let i = 1; i < down.length; i++) assert.ok(down[i] < down[i - 1]);
+  // none of it is on a farm
+  for (const p of L.PARCELS) assert.equal(L.ridgeAt(p.yard.u, p.yard.v), -1);
+});
+
 test('the Blender models are whole, stand on the ground and stay light enough to draw', async () => {
   const models = (await view('models/farm.js')).default, { geo } = await view('models.js');
   assert.equal(Object.keys(models).length, 22);
