@@ -386,48 +386,19 @@
   $('tray-back').onclick = () => { if (!thrown) { S.away = true; render(); } };
   $('to-die').onclick = () => { S.away = false; closePad(true); render(); };
 
-  // ---- Look around: drag to turn the TV's board, pinch to zoom ------------------------------
+  // ---- Look around: a touchpad for the board, with the gestures of Settlers (touch.js there) ----
   const pad = $('pad');
-  const touches = new Map();
-  let acc = { dx: 0, dy: 0, z: 1 }, pinch0 = 0, padTimer = 0;
+  TOUCH.create({ el: $('touchpad'), piece: $('pad-ring'), send });
   function openPad() {
     padAt = performance.now();
     send({ t: 'look', on: true });
     pad.classList.remove('hidden');
-    clearInterval(padTimer);
-    // a few small messages a second, not one per finger movement
-    padTimer = setInterval(() => {
-      if (!acc.dx && !acc.dy && acc.z === 1) return;
-      send({ t: 'lk', dx: Math.round(acc.dx), dy: Math.round(acc.dy), z: +acc.z.toFixed(3) });
-      acc = { dx: 0, dy: 0, z: 1 };
-    }, 50);
   }
   function closePad(tell) {
     if (pad.classList.contains('hidden')) return;
     pad.classList.add('hidden');
-    clearInterval(padTimer);
-    touches.clear();
     if (tell) send({ t: 'look', on: false });
   }
-  const spread = () => { const [a, b] = [...touches.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
-  pad.addEventListener('pointerdown', (e) => {
-    if (e.target.closest('button')) return;
-    pad.setPointerCapture(e.pointerId);
-    touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (touches.size === 2) pinch0 = spread();
-  });
-  pad.addEventListener('pointermove', (e) => {
-    const t = touches.get(e.pointerId);
-    if (!t) return;
-    if (touches.size === 1) { acc.dx += e.clientX - t.x; acc.dy += e.clientY - t.y; }
-    t.x = e.clientX; t.y = e.clientY;
-    if (touches.size === 2 && pinch0) { const d = spread(); acc.z *= d / pinch0; pinch0 = d; }
-  });
-  const lift = (e) => { touches.delete(e.pointerId); pinch0 = touches.size === 2 ? spread() : 0; };
-  pad.addEventListener('pointerup', lift);
-  pad.addEventListener('pointercancel', lift);
-  // a mouse wheel zooms too (on a laptop)
-  pad.addEventListener('wheel', (e) => { acc.z *= Math.exp(-e.deltaY * 0.002); }, { passive: true });
   $('pad-done').onclick = () => closePad(true);
 
   // a name from before (any game in the pack) joins straight away

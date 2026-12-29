@@ -4,6 +4,7 @@
 //   looking: exactly the gestures of the board itself (rig.js)
 // The pad stays the same element however often the page is redrawn, so a finger on it is
 // never lost. What it sends is described in js/view/remote.js.
+// (Game of Farms uses it too, for looking)
 (function (root) {
   'use strict';
   const EVERY = 33;         // ms between messages while a finger moves

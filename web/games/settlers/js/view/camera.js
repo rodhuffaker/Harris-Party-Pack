@@ -85,6 +85,20 @@ export function createCamera(world, island, { onTap, rig = RIG.createRig() }) {
     d.x = a.x; d.y = a.y;
     world.wake(0.5);
   }
+  // what a phone sends when it's a touchpad for the view (pad/touch.js): gestures in parts of
+  // the pad's short side, from its middle
+  const num = (x, most) => Math.max(-most, Math.min(most, Number(x) || 0));
+  function steer(list) {
+    if (!Array.isArray(list)) return;
+    const { w, h } = rig.state, k = Math.min(w, h);
+    const x = (v) => w / 2 + num(v, 3) * k, y = (v) => h / 2 + num(v, 3) * k;
+    for (const g of list.slice(0, 8)) {
+      if (!g) continue;
+      if (g.t === 'doubletap') proxy({ t: 'doubletap' });
+      else if (g.t === 'drag') proxy({ t: 'drag', dx: num(g.dx, 1) * k, dy: num(g.dy, 1) * k, x: x(g.x), y: y(g.y) });
+      else if (g.t === 'two') proxy({ t: 'two', x0: x(g.x0), y0: y(g.y0), x: x(g.x), y: y(g.y), scale: Math.max(0.2, Math.min(5, Number(g.scale) || 1)) });
+    }
+  }
   world.onFrame((t, dt) => {
     const { drag, two } = drift, k = held ? 1 : 1 - Math.exp(-dt / 0.045), now = performance.now();
     const take = (o, key) => { const v = Math.abs(o[key]) < (key === 'zoom' ? 0.0005 : 0.1) ? o[key] : o[key] * k; o[key] -= v; return v; };
@@ -138,7 +152,7 @@ export function createCamera(world, island, { onTap, rig = RIG.createRig() }) {
 
   return {
     cutBack, moved,
-    setEdge, setTurns, setTv, turnTo, proxy, hold, takeBack, put, rig,
+    setEdge, setTurns, setTv, turnTo, steer, hold, takeBack, put, rig,
     // where the camera is now, for a cutscene to start from
     view: () => rig.view(performance.now()),
     // the board direction [x, z] toward a screen edge

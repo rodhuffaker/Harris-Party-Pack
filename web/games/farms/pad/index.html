@@ -113,9 +113,9 @@
   <div id="pay-chart" class="pay-chart"></div>
 </div>
 
-<div id="pad" class="lookpad hidden" aria-label="Look around: drag to turn the board, pinch to zoom">
-  <p class="pad-hint">Drag to turn the board.<br>Pinch to zoom in and out.</p>
-  <div class="pad-ring" aria-hidden="true"></div>
+<div id="pad" class="lookpad hidden" aria-label="Look around">
+  <p class="pad-hint">One finger turns the board.<br>Two fingers slide and zoom it.<br>Double tap to tilt it.</p>
+  <div id="touchpad" class="touchpad"><div id="pad-ring" class="pad-ring" aria-hidden="true"></div></div>
   <button id="pad-done" class="big">Done</button>
 </div>
 
@@ -130,6 +130,8 @@
 <script src="../js/cards.js"></script>
 <script src="../js/rules.js"></script>
 <script src="../js/art.js"></script>
+<script src="../../settlers/js/rig.js"></script>
+<script src="../../settlers/pad/touch.js"></script>
 <script src="payouts.js"></script>
 <script src="trade.js"></script>
 <script src="../js/playbook.js"></script>

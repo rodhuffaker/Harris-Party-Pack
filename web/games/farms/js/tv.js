@@ -274,14 +274,11 @@
       case 'look':
         // Look Around: the phone steers the camera (only between moves on your own turn)
         if (!V3 || tablet || g.phase === 'harvest') return false;
+        // { on } opens and closes it, { g: [gesture] } moves the board (Settlers' js/view/remote.js)
+        if (m.g) { if (S.looking) V3.steer(m.g); return true; }
         S.looking = !!m.on;
-        V3.lookAround(S.looking);
-        if (!S.looking) V3.birdsEye();
         $('look-tag').classList.toggle('hidden', !S.looking);
         broadcast();
-        return true;
-      case 'lk':
-        if (V3 && S.looking) V3.lookMove(+m.dx || 0, +m.dy || 0, +m.z || 0);
         return true;
       case 'buy': ev = g.buy(seat, m.card, m.cash === undefined ? undefined : +m.cash); break;
       case 'pass': ev = g.pass(seat, m.card); break;
@@ -333,6 +330,7 @@
 
   // ---- playing events out on the screen -----------------------------------------------
   function play(ev) {
+    stopLooking();
     S.queue.push(...ev);
     if (!S.busy) { S.busy = true; broadcast(); pump(); }
   }
@@ -1049,7 +1047,6 @@
   function stopLooking() {
     if (!S.looking) return;
     S.looking = false;
-    if (V3) V3.lookAround(false);
     $('look-tag').classList.add('hidden');
   }
 
