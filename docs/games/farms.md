@@ -14,7 +14,7 @@ The first phone in the list is the host (the crown) and can start from their pho
 
 ## The TV and your phone
 
-The TV shows the board in 3D: the 52 weeks around the edge (12 a side, with a corner between the seasons), and in the middle a valley laid out like a classic farm board: six farm parcels between a winding river and two dirt roads, timber down the west side, grazing ridges along the north and south, and the game's sign in the south-east corner. Each farmer gets a parcel, fenced in their color with their name on a sign. A farm grows as you buy: new fields drop in, apple trees, cattle in the pasture, a tractor and a harvester by the house. Every turn starts in a **bird's eye view** of the whole board, and the die is rolled there. Then the picture cuts straight to the truck and stays with it until it stops, cuts to a farm for each harvest, purchase and bit of weather (New Year gets fireworks), and cuts back to the bird's eye view.
+The TV shows the board in 3D: the 52 weeks around the edge (12 a side, with a corner between the seasons), and in the middle a valley laid out like a classic farm board: six farm parcels between a winding river and two dirt roads, timber down the west side, grazing ridges along the north and south, and the game's sign in the south-east corner. Each farmer gets a parcel, fenced in their color, with a farmhouse, a wind pump and their name on a sign. A farm grows as you buy: rows of wheat and corn that bow in the breeze, baled hay, apple orchards, cattle that wander and graze, a tractor and a harvester by the house. Two windmills turn up on the ridges, ducks swim on the river, and past the board the countryside runs on, with barns, fields and sheep. Every turn starts in a **bird's eye view** of the whole board, and the die is rolled there. Then the picture cuts straight to the truck and stays with it until it stops, cuts to a farm for each harvest, purchase and bit of weather (New Year gets fireworks), and cuts back to the bird's eye view.
 
 Your phone is the remote: your money, your farm, your Deal cards and the bank. Nothing on the phone shows the board.
 
@@ -76,7 +76,10 @@ On your turn, before or after you roll, the **Trade** tab on your phone makes an
 - `web/games/farms/js/cpu.js` has what a CPU thinks things are worth in a trade (`worthTo`).
 - `test/farms/` checks the rules and plays hundreds of CPU games to make sure every goal ends in a sensible number of years. Run `node --test test/*/*.test.js` after changing numbers.
 
-Open the TV page with `?fast=10` to speed every animation up ten times.
+- `web/games/farms/js/view/land.js` has where everything in the valley lies (parcels, river, roads, ridges). `test/farms/scenery.test.js` checks that the layout stays put.
+- The cows, corn, farmhouse, machines and trucks are Blender models: change `tools/farms/scenery/farm.py` and run it again (`pip install bpy`). The wheat, trees, bales, barn, windmill, sheep and rocks are Settlers' own models, loaded from that game's folder, so changing them there changes them here too.
+
+Open the TV page with `?fast=10` to speed every animation up ten times. A screen that can't keep up is given less to draw, step by step (a softer picture, then no distant trees and barns, then no shadows); `?fine` turns that off.
 
 ## Files
 
@@ -89,7 +92,10 @@ web/games/farms/
   js/art.js        the little crop, cattle and machine pictures
   js/songs.js      the music
   js/tv.js         the TV: runs the game and plays each turn out
-  js/view3d.js     the 3D board: the valley, ridges, farms, trucks, the die, effects and the camera
+  js/view3d.js     the 3D board: the squares, trucks, the die, effects and the camera
+  js/view/         the scenery: land.js (the layout), valley.js, water.js, country.js (outside
+                   the board), farmyard.js (one farm), herd.js (cattle), paint.js (textures),
+                   models.js and models/farm.js (the Blender models)
   js/shots.js      where the camera goes for the bird's eye view (tested)
   js/dicepath.js   the die's flight (shared idea with Settlers)
   js/vendor/       three.js
