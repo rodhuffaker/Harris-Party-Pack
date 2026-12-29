@@ -120,25 +120,32 @@
       src.playbackRate.setValueAtTime(truck ? 0.6 : 0.8, t);
       motor = { kind, g, src, end, start: t };
       src.onended = () => g.disconnect();
-      if (truck) { const m = motor; setTimeout(() => { if (motor === m && m.end > m.start + SHIFT + 0.5) play('gear', 0.8); }, SHIFT * 1000 - 60); }
+      if (truck) { const m = motor; setTimeout(() => shift(m), SHIFT * 1000); }
     }
-    const m = motor, vol = m.g.gain, speed = m.src.playbackRate, shift = m.start + SHIFT;
-    m.end = Math.max(m.end, end);
-    vol.cancelScheduledValues(t); speed.cancelScheduledValues(t);
-    vol.setTargetAtTime(1, t, 0.12);
-    if (!truck) speed.setTargetAtTime(1, t, 0.4);
-    else {
-      if (t < shift) speed.setTargetAtTime(1.2, t, 0.5);
-      if (m.end > shift + 0.5) {
-        if (t < shift) { vol.setTargetAtTime(0.55, shift - 0.05, 0.04); vol.setTargetAtTime(1, shift + 0.15, 0.1); }   // off the gas, and on again
-        if (t < shift + 0.15) speed.setTargetAtTime(0.78, Math.max(t, shift - 0.05), 0.07);
-        speed.setTargetAtTime(1.05, Math.max(t, shift + 0.15), 0.9);
-      }
-    }
+    motor.end = Math.max(motor.end, end);
+    motor.g.gain.cancelScheduledValues(t); motor.src.playbackRate.cancelScheduledValues(t);
+    motor.g.gain.setTargetAtTime(1, t, 0.12);
+    if (!truck) motor.src.playbackRate.setTargetAtTime(1, t, 0.4);
+    else if (motor.second) motor.src.playbackRate.setTargetAtTime(1.05, t, 0.9);
+    else motor.src.playbackRate.setTargetAtTime(1.2, t, 0.5);
     relevel();
-    vol.setTargetAtTime(0, m.end, FADE);
-    speed.setTargetAtTime(truck ? 0.5 : 0.72, m.end, FADE);
+    pullUp(motor);
+  }
+  function pullUp(m) {
+    m.g.gain.setTargetAtTime(0, m.end, FADE);
+    m.src.playbackRate.setTargetAtTime(m.kind === 'truck' ? 0.5 : 0.72, m.end, FADE);
     m.src.stop(m.end + FADE * 6);
+  }
+  // off the gas, the stick goes across, and on again (unless it's nearly there already)
+  function shift(m) {
+    const t = ctx.currentTime, vol = m.g.gain, speed = m.src.playbackRate;
+    if (motor !== m || m.end < t + 0.35) return;
+    m.second = true;
+    play('gear', 0.8);
+    vol.cancelScheduledValues(t); speed.cancelScheduledValues(t);
+    vol.setTargetAtTime(0.55, t, 0.04); vol.setTargetAtTime(1, t + 0.2, 0.1);
+    speed.setTargetAtTime(0.78, t, 0.07); speed.setTargetAtTime(1.05, t + 0.2, 0.9);
+    pullUp(m);
   }
   function stop() {
     if (!motor) return;
