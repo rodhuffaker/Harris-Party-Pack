@@ -228,7 +228,9 @@
     drive();
   }
 
-  const snap = (p) => ({ cash: p.cash, loan: p.loan, own: Object.assign({}, p.own), pos: p.pos, year: p.year, hand: p.hand.slice(), mods: Object.assign({}, p.mods), skip: p.skip, ridges: p.ridges.slice() });
+  const snap = (p) => ({ cash: p.cash, loan: p.loan, own: Object.assign({}, p.own), pos: p.pos, year: p.year, hand: p.hand.slice(), mods: Object.assign({}, p.mods), skip: p.skip, ridges: p.ridges.slice(), done: seasonsHad(p) });
+  // the harvests they've had this year, as far as the TV has shown them (not one still to be rolled for)
+  const seasonsHad = (p) => { const d = Object.assign({}, p.done); if (S.g && S.g.phase === 'harvest' && S.g.turn === p.seat) delete d[SQ[p.pos].season]; return d; };
 
   function playAgain() { backToLobby(); start(); }
 
@@ -340,6 +342,7 @@
     const e = S.queue.shift();
     if (!e) {
       S.busy = false;
+      S.sowing = false;
       // the screen has caught up with the game
       S.view = S.g.players.map(snap);
       renderFarms(); placeTokens(); sync3d();
@@ -349,8 +352,22 @@
       drive();
       return;
     }
+    spring(e);
     const ms = show(e);
     S.timer = setTimeout(pump, ms / FAST);
+  }
+
+  // the truck has reached Spring Planting, or gone past it: once it stops, the farm is planted
+  function spring(e) {
+    if (e.k !== 'step' && e.k !== 'jump') return;
+    const was = S.view[e.seat].pos, at = SQ.findIndex((q) => q.kind === 'corner');
+    if (e.pos >= at && (was < at || was > e.pos)) S.sowing = true;
+    if (!S.sowing || e.k === 'step' && !e.land) return;
+    S.sowing = false;
+    // (after New Year, if it went by that too)
+    let i = 0;
+    while (S.queue[i] && !['land', 'harvest', 'reap', 'card', 'turn'].includes(S.queue[i].k)) i++;
+    S.queue.splice(S.queue.slice(0, i).some((q) => q.k === 'newyear') ? i : 0, 0, { k: 'sow', seat: e.seat });
   }
 
   // show one event; returns how long to leave it up
@@ -391,13 +408,15 @@
       }
       case 'newyear':
         v.year = e.year;
+        v.done = {};
         stage({ k: 'newyear', seat: e.seat, year: e.year, wages: e.wages, interest: e.interest });
         MUSIC.sting('newyear');
         renderYear();
         return D.newyear;
       case 'harvest':
+        v.done[SQ[v.pos].season] = true;
         stage({ k: 'harvest', seat: e.seat, e });
-        MUSIC.sting(e.die >= 4 ? 'bumper' : 'harvest');
+        if (!V3) MUSIC.sting(e.die >= 4 ? 'bumper' : 'harvest');
         return D.harvest;
       case 'card':
         stage({ k: 'card', seat: e.seat, deck: e.deck, card: e.card });
@@ -990,10 +1009,12 @@
 
   function sync3d() {
     if (!V3 || !S.view) return;
+    const first = !own3.length;
     S.view.forEach((v, i) => {
       const k = JSON.stringify(v.own);
       if (own3[i] !== k) { V3.setFarm(i, v.own, false); own3[i] = k; }
       V3.setPos(i, v.pos);
+      V3.season(i, { pos: v.pos, done: v.done }, first);
     });
     V3.setCleared(S.g.cleared);
     ridges3();
@@ -1034,6 +1055,36 @@
   }
 
   const after = (ms, fn) => setTimeout(fn, ms / FAST);
+  // the crops on a farm grow with every week its truck drives (view/season.js)
+  const year3 = (seat) => { const v = S.view[seat]; return { pos: v.pos, done: v.done }; };
+  const sowSoon = () => S.sowing || S.queue.some((q) => q.k === 'sow');
+  const LOUD = { plant: 0.5, reap: 0.5, bale: 0.6, pick: 0.5, moo: 0.6, coins: 0.5 };
+  const hear = (what) => FARM_SOUNDS.play(what, LOUD[what]);
+  function engine(w) { if (w.engine && FARM_SOUNDS.engine) FARM_SOUNDS.engine(w.busy, w.engine); }
+  function doing(seat, text) {   // who's working, beside the picture
+    banner(seat);
+    $('banner').innerHTML = `<span class="dot" style="background:${S.players[seat].color}"></span><b>${esc(S.players[seat].name)}</b> <span>${esc(text)}</span>`;
+  }
+  function sow3(seat) {
+    $('stage').innerHTML = '';
+    const w = V3.sow(seat, year3(seat), { rate: FAST, hear });
+    if (!w) return 0;
+    doing(seat, 'Spring planting');
+    engine(w);
+    return w.ms * FAST + 500;
+  }
+  // the machines bring it in; then the coins land and the card says what it made
+  function harvest3(e) {
+    const card = S.stage;
+    $('stage').innerHTML = '';
+    const w = V3.harvest(e.seat, e.crop, year3(e.seat), { amount: e.gross, rate: FAST, hear });
+    const pay = () => { if (S.stage !== card) return; stage(card); MUSIC.sting(e.die >= 4 ? 'bumper' : 'harvest'); };
+    if (!w) { V3.plot(e.seat); pay(); return null; }
+    doing(e.seat, e.label);
+    engine(w);
+    setTimeout(pay, w.money);
+    return w.money * FAST + 3000;
+  }
   function three(e) {
     if (e.k !== 'roll') V3.hideDie();   // (it never lies about in the next shot)
     $('year3').innerHTML = $('year').innerHTML;
@@ -1054,10 +1105,13 @@
       case 'drive':
         S.rolling = false;
         return 0;
+      case 'sow':
+        return sow3(e.seat);
       case 'jump':
         // a square sends the truck ahead: it puts its foot down and drives straight there
         V3.followTruck(e.seat);
         V3.drive(e.seat, e.pos, 1700 / FAST, 'both');
+        if (!sowSoon()) V3.season(e.seat, year3(e.seat));
         return 1900;
       case 'step': {
         if ($('stage').querySelector('.rolled') || $('stage').querySelector('.card')) $('stage').innerHTML = '';
@@ -1070,19 +1124,20 @@
         S.rolling = goesOn;
         const ms = (ease === 'none' ? STEP : ease === 'both' ? STEP * 2.5 : STEP * 2);
         V3.drive(e.seat, e.pos, ms / FAST, ease);
+        if (!sowSoon()) V3.season(e.seat, year3(e.seat));   // (the fields wait for the seeder)
         return ms + (goesOn ? 0 : 900);   // a moment to see where it landed
       }
       case 'land':
+        banner(null);
         V3.followTruck(e.seat);   // (back to it, after a harvest or New Year)
         return null;
       case 'newyear':
+        V3.season(e.seat, year3(e.seat));
         V3.wide();
         after(500, () => V3.fireworks());
         return 3200;
       case 'harvest':
-        V3.plot(e.seat);
-        after(700, () => V3.harvest(e.seat, e.crop));
-        return 3300;
+        return harvest3(e);
       case 'card': {
         const c = (e.deck === 'bills' ? BF.BILLS : BF.ALMANAC)[e.card];
         if (e.deck === 'almanac') {
@@ -1092,15 +1147,16 @@
         return 2800;   // long enough to read before the board comes back
       }
       case 'cash':
-        if (e.n >= 1000 && e.why !== 'harvest') V3.coins(e.seat);
-        return null;
+        if (e.n < 1000 || e.why === 'harvest') return null;
+        V3.coins(e.seat, e.n, { rate: FAST, hear: () => FARM_SOUNDS.play('coins', 0.5) });
+        return 1700;
       case 'buy':
         V3.plot(e.seat, true);
         after(900, () => { farm3(e.seat, true); MUSIC.sting('coin'); });
         return 3200;
       case 'trade': {
         // over to one farm and then the other, as what each of them got arrives
-        const got = (seat, x) => { farm3(seat, true); if (x.cash) V3.coins(seat); MUSIC.sting('coin'); };
+        const got = (seat, x) => { farm3(seat, true); if (x.cash) V3.coins(seat, x.cash, { rate: FAST }); MUSIC.sting('coin'); };
         banner(null);
         V3.plot(e.seat);
         after(900, () => got(e.seat, e.get));

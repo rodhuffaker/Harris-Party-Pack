@@ -9,7 +9,9 @@
   // loud: 0 to 1, on top of the pack's own volume. Quiet while the pack's music is off, like the stings.
   function play(name, loud = 1) {
     if (!MUSIC.on) return;
-    const list = TAKES[name], i = next[name] = ((next[name] || 0) + 1) % list.length;
+    const list = TAKES[name];
+    if (!list) return;
+    const i = next[name] = ((next[name] || 0) + 1) % list.length;
     const a = clips[list[i]].cloneNode();
     let v = 0.8;
     try { const s = localStorage.getItem('hpp-volume'); if (s !== null) v = +s || 0; } catch (e) { /* private mode */ }

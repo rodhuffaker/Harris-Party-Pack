@@ -15,7 +15,8 @@ export function createHerd(scene) {
   o.rotation.order = 'YXZ';
 
   // cows: [{ x, y, z, turn, size, red, reach, born }]. y may be a height(x, z) to walk over;
-  // born: when it drops in (seconds), or nothing if it was there before
+  // born: when it drops in (seconds), or nothing if it was there before. going(t): instead of
+  // grazing, it's on its way somewhere: { x, y, z, turn, size }, or null when it's out of sight
   function set(key, cows) { groups.set(key, cows); }
   function clear() { groups.clear(); }
 
@@ -25,6 +26,20 @@ export function createHerd(scene) {
       cows.forEach((c, i) => {
         const kind = c.red ? 'cowRed' : 'cow', at = n[kind];
         if (at >= MOST) return;
+        if (c.going) {
+          const g = c.going(t);
+          if (!g) return;
+          o.position.set(g.x, g.y + Math.abs(Math.sin(t * 9 + i)) * 0.014, g.z);
+          o.rotation.y = g.turn;
+          o.scale.setScalar(g.size * K);
+          h.position.set(0, NECK[0] / K, NECK[1] / K);
+          h.rotation.x = 0.12 + Math.sin(t * 9 + i) * 0.1;
+          o.updateMatrix(); h.updateMatrix();
+          kinds[kind][0].setMatrixAt(at, o.matrix);
+          kinds[kind][1].setMatrixAt(at, m.multiplyMatrices(o.matrix, h.matrix));
+          n[kind]++;
+          return;
+        }
         // to one end of its stretch, a long graze there, about turn, and back
         const q = t * (0.13 + (i % 4) * 0.017) + i * 1.9 + c.x, cos = Math.cos(q), far = Math.sin(q) > 0;
         const along = Math.max(-1, Math.min(1, Math.sin(q) * 1.5)) * (c.reach || 0);
