@@ -22,7 +22,7 @@ Your phone is the remote: your money, your farm, your Deal cards and the bank. N
 - **Payouts** (next to your net worth, any time) opens the payout chart: what each crop pays for every number on the die, side by side or for 10 to 60 acres, with your own acres marked.
 - **👀 Look around** (on your turn, between moves) turns your phone into a touchpad for the TV's camera: drag left and right to turn the board, up and down to tilt it (within limits), pinch (or a mouse wheel) to zoom. **Done**, rolling or ending your turn hands the camera back.
 
-**The crops follow each farmer's year.** All winter the wheat and corn fields are stubble. When a truck reaches or passes **Spring Planting**, and has stopped, tractors with seeders plant that farm; the crops then grow with every week the truck drives. Orchards blossom, then have cherries, then apples. At a harvest, after the roll for it, the crop is brought in: combines cut the wheat and corn and fill a grain wagon, the hay is mown and drops out of a baler in round bales (and grows back for the next cutting), the fruit is shaken down into crates, and calves walk up into a cattle trailer. Then the pay lands as stacks of gold coins (more money, more coins) with the card that says how much. A farmer's own tractor or harvester does the work; a farmer without one sees a hired one.
+**The crops follow each farmer's year.** All winter the wheat and corn fields are stubble. When a truck reaches or passes **Spring Planting**, and has stopped, tractors with seeders plant that farm; the crops then grow with every week the truck drives. Orchards blossom, then have cherries, then apples. At a harvest, after the roll for it, the crop is brought in: combines cut the wheat and corn and fill a grain wagon, the hay is mown and drops out of a baler in round bales (and grows back for the next cutting), the fruit is shaken down into crates, and calves walk up into a cattle trailer. Then a card says how much it paid. A farmer's own tractor or harvester does the work; a farmer without one sees a hired one.
 
 A screen that can't draw 3D (or the TV page opened with `?flat`) gets a flat board instead, with the same game.
 
@@ -108,7 +108,7 @@ They work as in [Settlers](settlers.md#the-tutorial-and-the-playbook), with Farm
 - `test/farms/` checks the rules and plays hundreds of CPU games to make sure every goal ends in a sensible number of years. Run `node --test test/*/*.test.js` after changing numbers.
 
 - `web/games/farms/js/view/land.js` has where everything in the valley lies (parcels, river, roads, ridges). `test/farms/scenery.test.js` checks that the layout stays put.
-- `web/games/farms/js/view/season.js` says how each crop looks in each week (tested in `test/farms/season.test.js`), `farmyard.js` draws it, `fieldwork.js` plays the planting and the harvests, and `coins.js` stacks the money. The seeder, baler, mower, wagon, trailer, seedlings, hay and fruit are Blender models: change `tools/farms/scenery/harvest.py` and run it again.
+- `web/games/farms/js/view/season.js` says how each crop looks in each week (tested in `test/farms/season.test.js`), `farmyard.js` draws it and `fieldwork.js` plays the planting and the harvests. The seeder, baler, mower, wagon, trailer, seedlings, hay and fruit are Blender models: change `tools/farms/scenery/harvest.py` and run it again.
 - The cows, corn, farmhouse, machines and trucks are Blender models: change `tools/farms/scenery/farm.py` and run it again (`pip install bpy`). The wheat, trees, bales, barn, windmill, sheep and rocks are Settlers' own models, loaded from that game's folder, so changing them there changes them here too.
 
 - The sound effects and the music are put together by `tools/farms/sounds/build.py`, from the free recordings listed in `web/games/farms/sounds/CREDITS.md`. A new sound goes there and in `TAKES` at the top of `js/sounds.js`; `test/farms/sounds.test.js` checks that they match.
@@ -132,7 +132,7 @@ web/games/farms/
   js/view3d.js     the 3D board: the squares, trucks, the die, effects and the camera
   js/view/         the scenery: land.js (the layout), valley.js, water.js, country.js (outside
                    the board), farmyard.js (one farm), season.js (the crops' year), fieldwork.js
-                   (planting and harvests), coins.js, herd.js (cattle), paint.js (textures),
+                   (planting and harvests), herd.js (cattle), paint.js (textures),
                    models.js, models/farm.js and models/harvest.js (the Blender models)
   js/tabletop.js   the tablet lying flat: edges, turning and fitting the board (tested)
   js/shots.js      where the camera goes for the bird's eye view (tested)

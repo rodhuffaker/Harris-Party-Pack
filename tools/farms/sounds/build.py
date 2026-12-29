@@ -139,24 +139,17 @@ def _(i): return room(mix(0.5, (0, unit(lo(trim(rpg(f'doorClose_{i + 1}')), 3200
 
 @sound('card', -23, 3)         # drawn off the pile and turned over
 def _(i): return room(mix(0.75, (0, unit(hi(cut(casino(f'card-shove-{i + 1}'), 0.08, 0.5, 0.01, 0.15), 150)), 0), (0.36, unit(hi(trim(casino(f'card-place-{i + 1}')), 120)), -2)), 0.06, 0.14)
-@sound('paper', -24, 2)        # a bill in the mail
-def _(i): return room(mix(0.9, (0, unit(rpg(f'bookFlip{i + 1}')), 0), (0.3, unit(fm('foley-paper-touch')), -4)), 0.06, 0.14)
 @sound('deal', -23, 2)         # a card slid across to you
 def _(i): return room(mix(0.6, (0, unit(hi(casino(f'card-slide-{i * 3 + 1}'), 160)), 0), (0.22, unit(trim(casino(f'card-place-{i + 2}'))), -6)), 0.06, 0.14)
-@sound('trade', -22, 2)        # cards both ways, and coins to seal it
-def _(i): return room(mix(1.4, (0, unit(hi(casino(f'card-slide-{i + 2}'), 160)), 0), (0.24, unit(hi(casino(f'card-slide-{i + 5}'), 160)), -1), (0.55, unit(rpg('handleCoins' + ('2' if i else ''))), -3)), 0.07, 0.16)
+@sound('trade', -24, 2)        # cards both ways
+def _(i): return room(mix(1.0, (0, unit(hi(casino(f'card-slide-{i + 2}'), 160)), 0), (0.3, unit(hi(casino(f'card-slide-{i + 5}'), 160)), -1)), 0.07, 0.16)
 
-@sound('coin', -25, 3)         # one stack set down
-def _(i): return room(mix(0.6, (0, unit(casino(f'chips-stack-{i + 1}')), -6), (0, unit(pitch(fm('money-coin-stack'), i - 1)), 0)), 0.07, 0.16)
-@sound('coins', -23, 2)        # a good handful
-def _(i): return room(mix(1.5, (0, unit(rpg('handleCoins' + ('2' if i else ''))), 0), (0.25, unit(pitch(fm('money-coins-pour'), -1 + 2 * i)), -4)), 0.08, 0.2)
-@sound('buy', -23, 3)          # shaken on: the notes counted out, coins put down on the table, and the deed slid over
-def _(i):
-    deed = unit(hi(cut(casino(f'card-shove-{i + 1}'), 0.08, 0.5, 0.01, 0.15), 150))
-    return room(mix(1.7, (0, unit(rpg(f'bookFlip{i + 1}')), -7), (0.12, unit(pitch(fm('money-notes'), -2 - i)), -2),
-                    (0.8, unit(lo(BOARDS[i], 1800)), -5), (0.8, unit(pitch(casino(f'chips-stack-{i + 1}'), -4)), -9), (1.08, deed, -4)), 0.08, 0.18)
-@sound('pay', -25, 2)          # notes counted out
-def _(i): return room(mix(0.9, (0, unit(pitch(fm('money-notes'), -i)), 0)), 0.05, 0.14)
+# Money is one soft tap on the table, whether it comes or goes: Nathan found notes, coins and a cash register annoying.
+TAP = lambda i, s: unit(lo(pitch(BOARDS[i], s), 900))
+@sound('money', -31, 3)
+def _(i): return room(mix(0.35, (0, TAP(i, 3), 0), (0.004, unit(lo(trim(casino(f'card-place-{i + 1}')), 2500)), -9)), 0.05, 0.12)
+@sound('buy', -26, 3)          # the deed slid across, and a hand set down on it
+def _(i): return room(mix(0.8, (0, unit(lo(hi(cut(casino(f'card-shove-{i + 1}'), 0.08, 0.5, 0.03, 0.2), 150), 5000)), -3), (0.4, TAP(i, 0), 0)), 0.06, 0.15)
 
 @sound('chop', -21, 4)         # an axe in a tree
 def _(i): return room(mix(0.5, (0, unit(pitch(cut(rpg('chop'), 0.02, 0.24, fout=0.1), -3 + i)), 0), (0, unit(BOARDS[i]), -8)), 0.18, 0.4)
