@@ -39,6 +39,11 @@
         <button class="seg" data-goal="standard">$150k<small>standard</small></button>
         <button class="seg" data-goal="long">$250k<small>long</small></button>
       </div>
+      <div class="goal" role="group" aria-label="Playing on">
+        <span>Playing on</span>
+        <button class="seg" data-screen="tv">TV</button>
+        <button class="seg" data-screen="tablet">Tablet<small>flat on the table</small></button>
+      </div>
     </div>
     <button id="start" class="big" disabled data-first>Start</button>
     <p class="hint" id="start-hint">Waiting for farmers. You need 2 to 6.</p>
@@ -67,6 +72,9 @@
   </div>
   <div id="tokens" class="tokens"></div>
 </section>
+
+<!-- on a tablet lying flat: the farmers' names on the edges where they sit -->
+<div id="edges" class="edges"></div>
 
 <section id="over" class="screen hidden">
   <div class="final">
@@ -119,6 +127,9 @@
 <script src="js/art.js"></script>
 <script src="js/dicepath.js"></script>
 <script src="js/shots.js"></script>
+<script src="js/tabletop.js"></script>
+<script src="../settlers/js/edges.js"></script>
+<script src="../settlers/js/rig.js"></script>
 <script src="js/tv.js"></script>
 <script type="module" src="js/view3d.js"></script>
 </body>

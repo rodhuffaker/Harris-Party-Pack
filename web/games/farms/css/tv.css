@@ -226,7 +226,7 @@ body.three .card.trade { width: min(100%, 42vw); }
 .farm.off { opacity: .6; }
 .f-top { display: flex; align-items: center; gap: 8px; }
 .f-top .nm { font: 700 clamp(15px, 1.25vw, 22px)/1.1 Rubik, sans-serif; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.f-top .tag { font-size: 13px; color: var(--dim); white-space: nowrap; }
+.f-top .tag { font-size: 13px; color: var(--dim); white-space: nowrap; margin: 0; text-shadow: none; }
 .f-top .nw { margin-left: auto; font: 800 clamp(16px, 1.35vw, 24px)/1 Rubik, sans-serif; }
 .bar { height: 7px; background: #0001; border-radius: 4px; margin: .5vh 0; overflow: hidden; }
 .bar i { display: block; height: 100%; border-radius: 4px; transition: width .5s; }
@@ -284,3 +284,47 @@ body.three .farm { background: #fffaf0e0; backdrop-filter: blur(4px); }
 .rolled { position: fixed; left: 1vw; top: 50%; display: flex; align-items: center; gap: 14px; background: #fffaf0ee; padding: 12px 24px 12px 14px; border-radius: 20px; box-shadow: 0 8px 20px #0004; animation: pop .3s cubic-bezier(.3, 1.5, .6, 1); }
 .rolled .die { width: 64px; }
 .rolled b { font: 400 56px/1 'Abril Fatface', serif; color: var(--barn); }
+
+/* the pack's buttons: in the lobby, and in a game only on a tablet, as small icons */
+body.in-game .pack-bar { display: none; }
+body.tablet .pack-bar { top: 14px; right: 14px; gap: 8px; }
+body.in-game.tablet .pack-bar { display: flex; }
+body.in-game .pack-pill, body.tablet .pack-pill { padding: 10px; }
+body.in-game .pack-pill span, body.tablet .pack-pill span { display: none; }
+
+/* ---- on a tablet lying flat: every farmer's name and score on their own edge of the screen,
+   and everything else turned to face the farmer whose turn it is (--turned, set in tv.js) ---- */
+.edges { position: fixed; inset: 0; pointer-events: none; z-index: 5; overflow: hidden; }
+.edge-tag {
+  position: absolute; left: 0; top: 0; transform-origin: 0 0; display: flex; align-items: center; gap: 10px; white-space: nowrap; pointer-events: auto; touch-action: none; cursor: grab;
+  background: var(--cream); border: 3px solid #d9c497; border-radius: 14px; padding: 9px 18px; font-weight: 700; font-size: 20px; box-shadow: 0 6px 16px #0005;
+}
+.edge-tag.off { opacity: .6; }
+.dragging { z-index: 9; box-shadow: 0 18px 40px #000a !important; cursor: grabbing; }
+body.tablet #lobby { padding: 84px 84px 72px; }
+body.tablet .how { display: none; }
+
+body.tablet.three .farms { position: absolute; inset: 0; width: auto; display: block; }
+body.tablet.three .farm { position: absolute; left: 0; top: 0; transform-origin: 0 0; pointer-events: auto; touch-action: none; padding: 6px 12px; transition: border-color .2s, box-shadow .2s; }
+body.tablet.three .farm.now { box-shadow: 0 0 0 4px #e8b23e66, 0 0 34px #ffd97a; }
+body.tablet.three .stage, body.tablet.three .hud, body.tablet #over .final { transform: translate(-50%, -50%) rotate(var(--turned)); }
+body.tablet.three .stage, body.tablet.three .hud { inset: auto; left: 50%; top: 50%; width: var(--fw); height: var(--fh); }
+/* (--names: how thick the names along their edge are) */
+body.tablet.three .stage { padding: 0 3vw calc(var(--names) + 14px); }
+body.tablet.three .farm .nm { font-size: 17px; }
+body.tablet.three .farm .nw { font-size: 18px; }
+body.tablet.three .farm.narrow .tag { display: none; } /* (a missing phone still fades the whole name) */
+body.tablet.three .farm.narrow .nm, body.tablet.three .farm.narrow .nw { font-size: 15px; }
+body.tablet.three .farm.narrow { padding: 6px 9px; }
+body.tablet.three .mini-logo { display: none; }
+body.tablet.three .hud-top { top: auto; bottom: 14px; left: auto; right: 14px; width: 104px; }
+body.tablet.three.at-right .hud-top { right: auto; left: 14px; } /* (their other corner has the buttons) */
+body.tablet.three .hud-top .year { padding: 7px 10px; font-size: 14px; text-align: center; }
+/* whose turn it is and the roll: beside the board, or at the short sides, in front of it */
+body.tablet.three .banner, body.tablet.three .rolled { top: auto; left: 14px; bottom: 90px; }
+body.tablet.three .banner { width: 15vw; }
+body.tablet.three.from-side .banner, body.tablet.three.from-side .rolled { left: 0; right: 0; margin: 0 auto; width: max-content; bottom: calc(var(--names) + 18px); }
+body.tablet #over .final { position: absolute; left: 50%; top: 50%; min-width: 0; width: min(900px, calc(var(--fw) - 200px)); max-height: calc(var(--fh) - 180px); }
+body.tablet { touch-action: none; user-select: none; -webkit-user-select: none; }
+body.tablet .world { touch-action: none; }
+body.tablet .pack-modal, body.tablet .pack-sheet { touch-action: pan-y; }

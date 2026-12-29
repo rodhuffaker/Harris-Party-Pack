@@ -23,6 +23,19 @@ Your phone is the remote: your money, your farm, your Deal cards and the bank. N
 
 A screen that can't draw 3D (or the TV page opened with `?flat`) gets a flat board instead, with the same game.
 
+## On a tablet in the middle of the table
+
+**Playing on: TV / Tablet** in the lobby (also in **Settings**, mid-game too) is remembered on that screen. TV is the default. **Tablet** is for a tablet lying face up with the players round it, as in [Settlers](settlers.md):
+
+- **Everyone has an edge.** In the lobby each farmer's name sits on an edge of the screen: drag it to where they sit. In the game their money and farm are shown there, facing them (a name can still be dragged to another edge). Turns go clockwise round the table, starting with whoever joined first.
+- **The board comes to whoever's turn it is**, in one glide: its front turns to their edge and the view leans toward them. The cards, the roll, the drive and every close-up face them too, and the end screen faces the winner.
+- **Settings > On a tablet, turn the board to each player.** Off: the board stays the way it lies, and fingers can't turn it either.
+- **Settings > On a tablet, tilt the board toward each player.** Off: everything is seen from straight above.
+- **Fingers move the board** between moves: one finger turns it, two slide and zoom it, a double tap goes between tilted and straight above (the same switch as the one in Settings). Every turn, and every roll, starts with the whole board again. The phones have no Look around button.
+- The pack's buttons stay in the corner as small icons.
+
+How it works: `js/tabletop.js` has the math (who sits where, which way the board lies, the view that shows it all). Between moves the camera is Settlers' own (`js/rig.js` and `js/view/camera.js` there, given Farms' board to fit), and every other shot is the TV's, turned to the player by `film()` and `TABLETOP.roll` in `js/view3d.js`. `face(seat)` in `js/tv.js` turns the cards and the camera to a farmer. A screen that can't draw 3D shows the flat board the TV way. Tests: `test/farms/tabletop.test.js`.
+
 ## A turn
 
 1. **Before you roll** you can buy a Deal, borrow or pay back (on your phone).
@@ -96,6 +109,7 @@ web/games/farms/
   js/view/         the scenery: land.js (the layout), valley.js, water.js, country.js (outside
                    the board), farmyard.js (one farm), herd.js (cattle), paint.js (textures),
                    models.js and models/farm.js (the Blender models)
+  js/tabletop.js   the tablet lying flat: edges, turning and fitting the board (tested)
   js/shots.js      where the camera goes for the bird's eye view (tested)
   js/dicepath.js   the die's flight (shared idea with Settlers)
   js/vendor/       three.js

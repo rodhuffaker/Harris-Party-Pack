@@ -7,24 +7,21 @@
 //   tap          -> handed to onTap(x, y) unless the camera is still gliding
 // (a mouse: drag, right-drag to pan, wheel to zoom)
 // The math is all in rig.js; this puts it on the real camera.
-import * as THREE from '../vendor/three.module.min.js';
-
 const RIG = window.RIG;
 
-export function createCamera(world, island, { onTap }) {
+// (Game of Farms uses this too, with a rig of its own)
+export function createCamera(world, island, { onTap, rig = RIG.createRig() }) {
   const cam = world.camera;
-  const rig = RIG.createRig();
   // a cutscene can borrow the camera: while held, nothing here moves it, and a new
   // turn only changes where it will go once the cutscene hands it back
   let held = false;
   let dirty = true;
 
-  const target = new THREE.Vector3();
   function put(v) {
     const p = RIG.place(v);
     cam.position.set(...p.pos);
     cam.up.set(...p.up);
-    cam.lookAt(target.set(...p.look));
+    cam.lookAt(...p.look);
   }
   // the numbers on the tiles read right for the player whose turn it is
   function faceNumbers() {
@@ -136,7 +133,11 @@ export function createCamera(world, island, { onTap }) {
     moved(rig.glideFrom(v, performance.now()));
   }
 
+  // the camera back from wherever it was, straight to where the rig says (a cut, not a glide)
+  function cutBack() { held = false; moved(); }
+
   return {
+    cutBack, moved,
     setEdge, setTurns, setTv, turnTo, proxy, hold, takeBack, put, rig,
     // where the camera is now, for a cutscene to start from
     view: () => rig.view(performance.now()),
