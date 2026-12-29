@@ -51,6 +51,9 @@
 .pack-choice span { display: flex; padding: 4px; border-radius: 999px; background: #0004; }
 .pack-choice button { min-width: 84px; min-height: 44px; border: 0; border-radius: 999px; background: none; color: inherit; font: inherit; cursor: pointer; }
 .pack-choice button[aria-pressed="true"] { background: var(--pk-lamp); color: #1a2133; font-weight: 600; }
+.pack-tunes { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; margin-top: 12px; }
+.pack-tunes button { min-height: 44px; padding: 6px 14px; border: 0; border-radius: 12px; background: #0004; color: var(--pk-ink); font: inherit; cursor: pointer; }
+.pack-tunes button[aria-pressed="true"] { background: var(--pk-lamp); color: #1a2133; font-weight: 600; }
 .pack-modal.hidden, .pack-sheet .hidden { display: none !important; }
 
 /* ---- toast ---- */

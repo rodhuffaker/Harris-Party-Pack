@@ -1053,7 +1053,7 @@ const TURNS = 'hpp-settlers-rotation';
 let turns = true;
 try { turns = localStorage.getItem(TURNS) !== 'off'; } catch (e) { /* private mode */ }
 camera.setTurns(turns);
-PACK.bar(document.body, { music: true, rules: $('rules'), settings: [{ title: 'Points to win', el: newGoal.el, when: newGoal.when }, { title: 'Settlers', toggles: [{
+PACK.bar(document.body, { music: 'settings', rules: $('rules'), settings: [{ title: 'Points to win', el: newGoal.el, when: newGoal.when }, { title: 'Settlers', toggles: [{
   label: 'Playing on',
   choices: ['Tablet', 'TV'],
   value: tv ? 'TV' : 'Tablet',

@@ -555,7 +555,7 @@
       `<span class="nm">${esc(S.players[q.seat].name)}</span><span class="nw">${money(BF.netWorth(q))}</span>${holdings(q.own, true)}</div>`).join('');
     PACK.endButtons($('end-buttons'), { again: playAgain, lobby: backToLobby });
     FARM_SOUNDS.play('win');
-    setTimeout(() => { if (S.phase !== 'play') MUSIC.play('lobby'); }, 7500);   // the band gets to finish first
+    setTimeout(() => { if (S.phase !== 'play') FARM_TUNES.play(); }, 7500);   // the band gets to finish first
     render();
     broadcast();
     const first = $('end-buttons').querySelector('[data-first]');
@@ -1212,7 +1212,7 @@
     const want = S.phase === 'play' ? 'farm' : 'lobby';
     if (want === scored) return;
     scored = want;
-    MUSIC.play(S.phase === 'over' ? '' : want);   // (finish() brings the lobby's back)
+    FARM_TUNES.play(S.phase !== 'over');   // (finish() brings it back)
     FARM_SOUNDS.outside(want === 'farm');
   }
 
@@ -1235,7 +1235,7 @@
   }
 
   MUSIC.onvolume = FARM_SOUNDS.refresh;
-  PACK.bar(document.body, { music: true, rules: $('rules'), sounds: { on: () => FARM_SOUNDS.on, set(on) { FARM_SOUNDS.set(on); if (on) FARM_SOUNDS.play('card'); } }, settings: [{ title: 'This game', el: leaving, when: () => S.phase === 'play' }, { title: 'Game of Farms', toggles: [{
+  PACK.bar(document.body, { music: 'settings', tunes: FARM_TUNES, rules: $('rules'), sounds: { on: () => FARM_SOUNDS.on, set(on) { FARM_SOUNDS.set(on); if (on) FARM_SOUNDS.play('card'); } }, settings: [{ title: 'This game', el: leaving, when: () => S.phase === 'play' }, { title: 'Game of Farms', toggles: [{
     label: 'Playing on',
     choices: ['TV', 'Tablet'],
     live: true,
