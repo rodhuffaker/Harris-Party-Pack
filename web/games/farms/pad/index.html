@@ -9,6 +9,7 @@
 <link rel="icon" href="icon.svg">
 <title>Game of Farms</title>
 <link rel="stylesheet" href="pad.css">
+<link rel="stylesheet" href="trade.css">
 <link rel="stylesheet" href="book.css">
 </head>
 <body>
@@ -28,14 +29,14 @@
   <p class="you-line"><span id="you-dot" class="dot"></span><span id="you-line-text"></span></p>
   <form id="rename-form" class="rename">
     <input id="rename" maxlength="16" aria-label="Change your name">
-    <button class="seg" type="submit">Rename</button>
+    <button class="small" type="submit">Change name</button>
   </form>
   <h3>Farmers</h3>
   <ol id="who"></ol>
   <button id="wait-tutor" class="bk-switch" role="switch" aria-checked="false"></button>
   <p id="goal-line" class="dim"></p>
-  <button id="start" class="big hidden">Start</button>
   <p id="wait-text" class="dim"></p>
+  <button id="start" class="big hidden">Start</button>
 </section>
 
 <section id="claim" class="screen hidden">
@@ -43,58 +44,41 @@
   <h3>Are you one of these?</h3>
   <p class="dim">The game has started. Tap your farm to pick up where you left off, or take over a CPU's farm.</p>
   <div id="claim-list" class="claim-list"></div>
-  <button id="just-watch" class="seg">Just watch</button>
+  <button id="just-watch" class="big quiet">Just watch</button>
 </section>
 
-<section id="game" class="screen hidden">
-  <!-- stays at the top as the rest scrolls, with the ? beside it -->
-  <div class="me-top"><span id="me-dot" class="dot"></span><b id="me-name"></b><span id="me-when" class="dim"></span></div>
-  <header class="me">
-    <div class="worth"><span id="me-worth"></span><small id="me-goal"></small><button id="payouts" class="seg">Payouts</button></div>
-    <div class="bar"><i id="me-bar"></i></div>
-    <div class="cashline"><span>Cash <b id="me-cash"></b></span><span>Loan <b id="me-loan"></b></span></div>
+<section id="game" class="game hidden">
+  <header class="top">
+    <span id="me-dot" class="dot"></span><span class="me"><b id="me-name"></b><small id="me-when"></small></span>
+    <span id="status" class="status"></span>
+    <!-- the last roll, as a die -->
+    <span id="last-roll" class="last-roll hidden" role="img"></span>
   </header>
-
+  <!-- the farm and the money stay here whatever the middle of the screen shows -->
+  <div id="hand" class="hand"></div>
+  <div id="goods" class="goods"></div>
   <!-- the play-along tutorial: one step at a time (book.js) -->
   <div id="coach" class="coach hidden"></div>
-
-  <div class="act" id="act">
-    <div id="reap" class="reap hidden"></div>
+  <div id="body" class="body">
+    <div id="mid" class="mid"></div>
+    <div id="foot" class="foot"></div>
     <div id="tray" class="tray hidden" aria-label="The die: drag it, shake it, and flick it up off the top">
       <div class="tray-hint">Shake the die, then flick it up</div>
       <div class="dice" id="die"><div class="die"></div></div>
-      <div class="tray-foot"><button id="tray-back" class="seg">Buy, trade or bank</button><button id="tray-roll" class="seg">Or tap to roll</button></div>
+      <button id="tray-roll" class="small quiet">Or tap to roll</button>
     </div>
-    <button id="to-die" class="big hidden">Back to the die</button>
-    <button id="end" class="big hidden">End turn</button>
-    <button id="look" class="seg look-btn hidden">👀 Look around</button>
-    <p id="status" class="status"></p>
-  </div>
-
-  <nav class="tabs" role="tablist">
-    <button data-tab="farm" class="on">My farm</button>
-    <button data-tab="deals">Deals <span id="deal-n"></span></button>
-    <button data-tab="trade">Trade<i id="trade-dot" class="tab-dot hidden"></i></button>
-    <button data-tab="bank">Bank</button>
-    <button data-tab="all">Everyone</button>
-  </nav>
-
-  <div id="tab-farm" class="tab"></div>
-  <div id="tab-deals" class="tab hidden"></div>
-  <div id="tab-trade" class="tab hidden"></div>
-  <div id="tab-bank" class="tab hidden">
-    <div class="bank-card">
-      <p>You owe the bank <b id="bank-loan"></b>. It lends up to <b id="bank-limit"></b>, and charges 10% at every New Year.</p>
-      <p class="dim" id="bank-note"></p>
-      <div class="bank-row"><span>Borrow</span><button class="seg" data-borrow="1000">$1,000</button><button class="seg" data-borrow="5000">$5,000</button></div>
-      <div class="bank-row"><span>Pay back</span><button class="seg" data-repay="1000">$1,000</button><button class="seg" data-repay="5000">$5,000</button><button class="seg" data-repay="all">All I can</button></div>
+    <!-- Look around: this phone moves the view of the board -->
+    <div id="touch" class="touch hidden">
+      <div class="nav"><button class="back-btn" data-open="home" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4 7 12l8 8" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button><h2>Look around</h2></div>
+      <div id="touchpad" class="touchpad" aria-label="Touchpad: slide a finger to turn the board, two fingers to slide and zoom it, double tap to tilt it"><span id="touch-art" class="touch-art"><svg viewBox="0 0 100 60" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 30q44-46 88 0-44 46-88 0z"/><circle cx="50" cy="30" r="12"/></g></svg></span></div>
+      <button class="big" data-open="home">Done</button>
     </div>
-    <div class="bank-card">
-      <p><b>Ridges for grazing.</b> Rent one for more cattle than your hay can feed. You pay now and again every New Year.</p>
-      <div id="ridges"></div>
+    <div id="viewer" class="viewer hidden" role="dialog" aria-label="Card">
+      <div id="viewer-card" class="viewer-card"></div>
+      <div id="viewer-foot" class="viewer-foot"></div>
+      <button class="x" aria-label="Close">✕</button>
     </div>
   </div>
-  <div id="tab-all" class="tab hidden"></div>
 </section>
 
 <section id="over" class="screen hidden">
@@ -103,27 +87,17 @@
   <div id="over-list" class="all-list"></div>
   <div id="over-buttons" class="over-buttons hidden">
     <button id="again" class="big">Play again</button>
-    <button id="to-lobby" class="seg">Back to lobby</button>
+    <button id="to-lobby" class="big quiet">Back to lobby</button>
   </div>
   <p id="over-wait" class="dim"></p>
 </section>
 
-<div id="pay-sheet" class="sheet hidden" role="dialog" aria-label="Payouts">
-  <div class="sheet-top"><h2>Payouts</h2><button id="pay-close" class="seg">Close</button></div>
-  <div id="pay-chart" class="pay-chart"></div>
-</div>
-
-<div id="pad" class="lookpad hidden" aria-label="Look around">
-  <p class="pad-hint">One finger turns the board.<br>Two fingers slide and zoom it.<br>Double tap to tilt it.</p>
-  <div id="touchpad" class="touchpad"><div id="pad-ring" class="pad-ring" aria-hidden="true"></div></div>
-  <button id="pad-done" class="big">Done</button>
-</div>
-
 <button id="help" class="help hidden" aria-label="Playbook" aria-expanded="false"><span></span></button>
 <div id="book" class="book hidden" role="dialog" aria-label="Playbook"><div id="book-page"></div><div id="book-foot"></div></div>
 
-<div id="msg" class="overlay hidden"><div class="card"><h2 id="msg-title"></h2><p id="msg-text"></p><button id="msg-retry" class="big">Try again</button></div></div>
+<div id="msg" class="overlay hidden"><div><h2 id="msg-title"></h2><p id="msg-text"></p><button id="msg-retry" class="big">Try again</button></div></div>
 <div id="offline" class="offline hidden">Reconnecting…</div>
+<div id="toast" class="toast"></div>
 
 <script src="../../../shared/phone.js"></script>
 <script src="../../../shared/remote.js"></script>
@@ -132,6 +106,7 @@
 <script src="../js/art.js"></script>
 <script src="../../settlers/js/rig.js"></script>
 <script src="../../settlers/pad/touch.js"></script>
+<script src="pics.js"></script>
 <script src="payouts.js"></script>
 <script src="trade.js"></script>
 <script src="../js/playbook.js"></script>

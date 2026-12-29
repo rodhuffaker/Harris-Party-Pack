@@ -1,9 +1,11 @@
-// Game of Farms — the Trade tab on a farmer's phone. Lay out what you give and what you get
-// from one other farmer, answer an offer, or answer with one of your own. The rules are
-// checked by the game (js/rules.js); this only offers what each farm really has.
+// Game of Farms — trading on a farmer's phone, laid out like Settlers' (settlers/pad/trade.js):
+// what you give and what you get lie on a table as cards. A tap on your own cards at the top
+// gives 10 acres (or 5 head), a tap under the table asks for something, a tap on the table takes
+// it back, and holding on goes faster. An offer from someone else is answered here too. The rules
+// are checked by the game (js/rules.js); this only offers what each farm really has.
 (function (root) {
   'use strict';
-  const { ICONS, money, bundle } = BF_ART;
+  const { ICONS, money } = BF_ART;
   const NAMES = { hay: 'Hay', wheat: 'Wheat', corn: 'Corn', orchard: 'Apple orchard', cattle: 'Cattle', tractor: 'Tractor', harvester: 'Harvester' };
   const STEP = { cash: 500, cattle: 5 };
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -13,7 +15,8 @@
     return dir > 0 ? Math.min(max, Math.floor(n / step) * step + step) : Math.max(0, Math.ceil(n / step) * step - step);
   }
 
-  // io: { box, send(msg), buzz(ms) }
+  // io: { box and foot (where it draws), cards (the farm at the top, whose cards can be tapped), nav(title),
+  //       hand() (draw that farm again), send(msg), buzz(ms), toast(text) }
   function create(io) {
     let st = null;
     let draft = null;     // the offer being laid out: { to, give, get, reply: the offer it answers, or 0 }
@@ -56,154 +59,182 @@
     }
 
     // ---- drawing -----------------------------------------------------------------------------
-    function row(which, key, icon, name, sub, control, off) {
-      return `<div class="tr-row${off ? ' off' : ''}" data-row="${which}:${key}">${icon}<span class="tr-what"><b>${name}</b><small>${sub}</small></span>${control}</div>`;
-    }
-    const stepper = (which, key, name) => `<span class="tr-step"><button type="button" data-step="${which}:${key}:-1" aria-label="Less ${name}">−</button><output></output><button type="button" data-step="${which}:${key}:1" aria-label="More ${name}">+</button></span>`;
-    const pick = (which, key, off) => `<button type="button" class="tr-pick" data-pick="${which}:${key}" ${off ? 'disabled' : ''} aria-pressed="false"></button>`;
+    const SWAP = '<div class="tt-swap"><svg viewBox="0 0 34 34" aria-hidden="true"><circle cx="17" cy="17" r="17" fill="#a8322a"/><path d="M9 13h15m-4-4 4 4-4 4M25 22H10m4-4-4 4 4 4" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div>';
+    const emo = (x) => `<span class="emo">${x}</span>`;
+    const PICTURE = { cash: emo('💵'), ridge: emo('⛰️'), deal: emo('🤝') };
+    const ridge = (key) => (/^r\d/.test(key) ? +key.slice(1) : -1);
+    const deal = (key) => (/^d\d/.test(key) ? +key.slice(1) : -1);
+    const kind = (key) => (ridge(key) >= 0 ? 'ridge' : deal(key) >= 0 ? 'deal' : key);
+    const icon = (key) => PICTURE[kind(key)] || ICONS[key];
+    const name = (key) => (ridge(key) >= 0 ? BF.RIDGES[ridge(key)].name : deal(key) >= 0 ? BF.DEALS[deal(key)].title : key === 'cash' ? 'Cash' : NAMES[key]);
+    const amount = (key, n) => (key === 'cash' ? money(n) : key === 'cattle' ? `${n}` : BF.FIELDS.includes(key) ? `${n * 10} ac` : '');
+    const has = (x, key) => (ridge(key) >= 0 ? x.ridges.includes(ridge(key)) : deal(key) >= 0 ? x.deals.includes(deal(key)) : x[key] > 0);
+    // everything on one side of an offer, in order
+    const keys = (x) => ['cash', ...BF.FIELDS, 'cattle', ...Object.keys(BF.GEAR)].filter((k) => x[k] > 0).concat(x.ridges.map((r) => `r${r}`), x.deals.map((c) => `d${c}`));
 
-    function sideHtml(which) {
-      const l = limits(which);
-      const rows = [];
-      if (l.most.cash) rows.push(row(which, 'cash', '<span class="tr-emo">💵</span>', 'Cash', `has ${money(l.most.cash)}`, stepper(which, 'cash', 'cash')));
-      for (const k of BF.FIELDS) if (l.most[k]) rows.push(row(which, k, ICONS[k], NAMES[k], `${money(BF.CROPS[k].value)} a field`, stepper(which, k, NAMES[k])));
-      if (l.most.cattle) rows.push(row(which, 'cattle', ICONS.cattle, 'Cattle', `${l.most.cattle} head · ${money(BF.CROPS.cattle.value)} each`, stepper(which, 'cattle', 'cattle')));
-      for (const k of Object.keys(BF.GEAR)) {
-        if (l.blocked.includes(k)) rows.push(row(which, k, ICONS[k], NAMES[k], 'You each have one already', pick(which, k, true), true));
-        else if (l.most[k]) rows.push(row(which, k, ICONS[k], NAMES[k], money(BF.GEAR[k].value), pick(which, k)));
-      }
-      for (const r of l.ridges) rows.push(row(which, `r${r}`, '<span class="tr-emo">⛰️</span>', esc(BF.RIDGES[r].name), `${BF.RIDGES[r].head} head · ${money(BF.RIDGES[r].rent)} rent a year`, pick(which, `r${r}`)));
-      for (const c of l.deals) rows.push(row(which, `d${c}`, '<span class="tr-emo">🤝</span>', esc(BF.DEALS[c].title), `Deal card · costs ${money(BF.DEALS[c].price)}`, pick(which, `d${c}`)));
-      return `<section class="tr-side"><h3>${which === 'give' ? 'You give' : `You get from ${esc(farm(draft.to).name)}`}</h3>${rows.join('') || '<p class="dim">Nothing to trade.</p>'}</section>`;
+    // what is on the table, card by card. Only what changed is touched, so a held finger keeps its card
+    function lay(which, x, still) {
+      const pile = io.box.querySelector(`[data-pile="${which}"]`), want = keys(x);
+      for (const el of [...pile.children]) if (!want.includes(el.dataset.key)) el.remove();
+      want.forEach((key, i) => {
+        let el = pile.children[i];
+        const text = amount(key, x[key]);
+        if (!el || el.dataset.key !== key) {
+          el = document.createElement(still ? 'div' : 'button');
+          el.className = `tt-card res-${kind(key)}${text ? '' : ' named'}`;
+          el.dataset.key = key;
+          if (!still) { el.type = 'button'; el.dataset.hold = `${which}:${key}:-1`; el.setAttribute('aria-label', `Take back ${name(key)}`); }
+          el.innerHTML = `${icon(key)}<span></span>`;
+          pile.insertBefore(el, pile.children[i] || null);
+        }
+        el.lastChild.textContent = text || name(key).replace(/^.*: /, '');
+      });
+      io.box.querySelector(`[data-sum="${which}"]`).textContent = want.length ? sum(x) : '';
     }
-
+    const table = () => `<div class="tt">${['give', 'get'].map((w) => `<div class="tt-half"><div class="tt-label">${w === 'give' ? 'You give' : 'You get'}</div><div class="tt-pile" data-pile="${w}"></div><small data-sum="${w}"></small></div>`).join('')}${SWAP}</div>`;
+    // cash, machines, ridges and Deal cards, for one side
+    function more(which) {
+      const l = limits(which), out = [];
+      const one = (key, text, off) => out.push(`<button type="button" ${key === 'cash' ? 'data-hold' : 'data-pick'}="${which}:${key}${key === 'cash' ? ':1' : ''}"${off ? ' disabled title="You each have one already"' : ''}>${icon(key)}<span>${text}</span></button>`);
+      if (l.most.cash) one('cash', 'Cash');
+      for (const k of Object.keys(BF.GEAR)) if (l.most[k] || l.blocked.includes(k)) one(k, NAMES[k], l.blocked.includes(k));
+      for (const r of l.ridges) one(`r${r}`, esc(BF.RIDGES[r].name));
+      for (const c of l.deals) one(`d${c}`, esc(BF.DEALS[c].title));
+      return out.length ? `<div class="tt-more" data-more="${which}">${out.join('')}</div>` : '';
+    }
     function editor() {
       const others = st.farms.map((f, i) => i).filter((i) => i !== st.you);
-      const said = !draft.reply && st.said ? `<p class="tr-said">${esc(st.said)} turned down your offer.</p>` : '';
-      const who = draft.reply ? `<h3>Your counter-offer to ${esc(farm(draft.to).name)}</h3>`
-        : `<div class="tr-with" role="group" aria-label="Trade with">${others.map((i) => `<button type="button" data-with="${i}" class="${i === draft.to ? 'on' : ''}" aria-pressed="${i === draft.to}" ${farm(i).online ? '' : 'disabled'}>` +
-          `<span class="dot" style="background:${farm(i).color}"></span><span class="nm">${esc(farm(i).name)}</span>${farm(i).online ? '' : '<small>away</small>'}</button>`).join('')}</div>`;
-      return `${said}${who}${sideHtml('give')}${sideHtml('get')}<div class="tr-foot"><div class="tr-sums"><span>You give <b data-sum="give"></b></span><span>You get <b data-sum="get"></b></span></div>` +
-        `<button type="button" class="big" data-do="send">${draft.reply ? 'Send counter-offer' : 'Send offer'}</button>${draft.reply ? '<button type="button" class="seg" data-do="back">Back to their offer</button>' : ''}</div>`;
+      const said = !draft.reply && st.said ? `<p class="tt-said">${esc(st.said)} turned down your offer.</p>` : '';
+      const wants = `<div class="tt-wants">${[...BF.FIELDS, 'cattle'].map((k) => `<button type="button" class="tt-want res-${k}" data-hold="get:${k}:1" aria-label="Ask for ${NAMES[k]}">${ICONS[k]}<span></span></button>`).join('')}</div>`;
+      const mine = more('give');
+      return `${said}${table()}${mine ? `<div class="tt-label">You can add</div>${mine}` : ''}<div class="tt-label">What you want</div>${wants}${more('get')}` +
+        (draft.reply ? '' : `<div class="tt-label">Trade with</div><div class="tt-with" style="--cols:${others.length}">${others.map((i) => `<button type="button" data-with="${i}" class="${i === draft.to ? 'on' : ''}" aria-pressed="${i === draft.to}" ${farm(i).online ? '' : 'disabled'}><span class="dot" style="background:${farm(i).color}"></span><span class="nm">${esc(farm(i).name)}</span></button>`).join('')}</div>`);
     }
 
-    // an offer as it stands, from this phone's side
-    function sheet(o, mine) {
-      const give = mine ? o.give : o.get, get = mine ? o.get : o.give;
-      return `<div class="tr-sheet"><div><h3>You give</h3>${bundle(give)}<small>worth ${sum(give)}</small></div><div><h3>You get</h3>${bundle(get)}<small>worth ${sum(get)}</small></div></div>`;
-    }
     // land, cattle, machines and cash at their value; Deal cards and ridges are named, not priced
     function sum(x) {
       const w = BF.sideWorth(x), extra = [];
-      if (x.deals.length) extra.push(x.deals.length > 1 ? `${x.deals.length} Deal cards` : 'a Deal card');
+      if (x.deals.length) extra.push(x.deals.length > 1 ? `${x.deals.length} deals` : 'a deal');
       if (x.ridges.length) extra.push(x.ridges.length > 1 ? `${x.ridges.length} ridges` : 'a ridge');
-      return w || !extra.length ? [money(w), ...extra].join(' + ') : extra.join(' + ');
+      return `Worth ${w || !extra.length ? [money(w), ...extra].join(' + ') : extra.join(' + ')}`;
     }
+
+    const answering = () => !!st.offer && st.offer.to === st.you && !(draft && draft.reply);
+    const waiting = () => !!st.offer && st.offer.from === st.you;
+    const editing = () => !!st && !!draft && !answering() && !waiting();
+    const title = () => (answering() ? `${farm(st.offer.from).name}’s offer` : draft && draft.reply ? 'Counter-offer' : 'Trade');
 
     function html() {
       const o = st.offer;
-      if (o && o.to === st.you && !(draft && draft.reply)) {
-        return `<h3 class="tr-title">${esc(farm(o.from).name)}’s offer</h3>${sheet(o, false)}${o.why ? `<p class="why">${esc(o.why)}</p>` : ''}` +
-          `<button type="button" class="big" data-do="accept" ${o.why ? 'disabled' : ''}>Accept</button><div class="tr-two"><button type="button" class="seg" data-do="counter">Counter-offer</button><button type="button" class="seg" data-do="decline">No thanks</button></div>`;
-      }
-      if (o && o.from === st.you) {
-        return `<h3 class="tr-title">Your offer to ${esc(farm(o.to).name)}</h3>${sheet(o, true)}<p class="dim empty">Waiting for ${esc(farm(o.to).name)}…</p><button type="button" class="seg" data-do="withdraw">Take it back</button>`;
-      }
+      if (answering()) return `${table()}${o.why ? `<p class="tt-said">${esc(o.why)}</p>` : ''}`;
+      if (waiting()) return `${table()}<p class="tt-wait">Waiting for ${esc(farm(o.to).name)}…</p>`;
       if (draft) return editor();
-      if (st.turn === st.you && st.step === 'harvest') return '<p class="dim empty">Roll for your harvest first.</p>';
-      if (st.turn === st.you) return '<p class="dim empty">Nobody is around to trade with.</p>';
-      return '<p class="dim empty">You can offer a trade on your turn.</p>';
+      return '<p class="empty">Nobody is around to trade with.</p>';
+    }
+    const btn = (what, text, cls = 'big') => `<button type="button" class="${cls}" data-do="${what}">${text}</button>`;
+    function footHtml() {
+      if (answering()) return `<div class="tt-foot">${btn('accept', 'Accept')}<div class="tt-two">${btn('counter', 'Counter-offer', 'big quiet')}${btn('decline', 'No thanks', 'big quiet')}</div></div>`;
+      if (waiting()) return btn('withdraw', 'Take it back', 'big quiet');
+      if (!draft) return '';
+      return draft.reply ? `<div class="tt-foot tt-two">${btn('back', 'Back', 'big quiet')}${btn('send', 'Send')}</div>` : btn('send', 'Send offer');
     }
 
     const canSend = () => !st.busy && farm(draft.to).online && !BF.isEmpty(draft.give) && !BF.isEmpty(draft.get);
 
-    // the numbers, filled in without redrawing (so a held button stays put)
+    // the cards and the numbers, filled in without redrawing (so a held button stays put)
     function paint() {
-      if (draft && io.box.querySelector('.tr-foot')) {
+      const o = st.offer;
+      if (answering()) { lay('give', o.get, true); lay('get', o.give, true); }
+      else if (waiting()) { lay('give', o.give, true); lay('get', o.get, true); }
+      else if (draft) {
         const l = { give: limits('give'), get: limits('get') };
-        for (const el of io.box.querySelectorAll('[data-row]')) {
-          const [which, key] = el.dataset.row.split(':');
-          const x = draft[which];
-          const out = el.querySelector('output');
-          if (out) {
-            const n = x[key], most = l[which].most[key];
-            out.textContent = key === 'cash' ? money(n) : key === 'cattle' ? n : `${n * 10} ac`;
-            const [less, more] = el.querySelectorAll('[data-step]');
-            less.disabled = n <= 0; more.disabled = n >= most;
-            el.classList.toggle('on', n > 0);
-          } else {
-            const on = has(x, key);
-            const b = el.querySelector('[data-pick]');
-            b.setAttribute('aria-pressed', on);
-            b.textContent = on ? '✓' : 'Add';
-            el.classList.toggle('on', on);
-          }
+        for (const w of ['give', 'get']) lay(w, draft[w]);
+        for (const b of io.box.querySelectorAll('.tt-want, .tt-more [data-hold]')) {
+          const [which, key] = b.dataset.hold.split(':'), left = l[which].most[key] - draft[which][key];
+          b.classList.toggle('off', left <= 0);
+          if (key !== 'cash') b.lastChild.textContent = l[which].most[key] ? left * (key === 'cattle' ? 1 : 10) : '';
+          else b.lastChild.textContent = `${which === 'give' ? 'Your' : 'Their'} cash ${money(left)}`;
         }
-        for (const which of ['give', 'get']) io.box.querySelector(`[data-sum="${which}"]`).textContent = sum(draft[which]);
-        io.box.querySelector('[data-do="send"]').disabled = !canSend();
+        for (const b of io.box.querySelectorAll('[data-pick]')) { const [which, key] = b.dataset.pick.split(':'); b.setAttribute('aria-pressed', has(draft[which], key)); }
       }
-      for (const b of io.box.querySelectorAll('[data-do]')) {
-        if (b.dataset.do === 'accept') b.disabled = st.busy || !!(st.offer && st.offer.why);
-        else if (b.dataset.do !== 'send') b.disabled = st.busy;
-      }
+      for (const b of io.foot.querySelectorAll('[data-do]')) b.disabled = b.dataset.do === 'send' ? !canSend() : b.dataset.do === 'accept' ? st.busy || !!(o && o.why) : !!st.busy;
+      io.hand();
     }
-    const has = (x, key) => (key[0] === 'r' && +key.slice(1) >= 0 ? x.ridges.includes(+key.slice(1)) : /^d\d/.test(key) ? x.deals.includes(+key.slice(1)) : x[key] > 0);
     function toggle(x, key) {
-      const list = /^r\d/.test(key) ? 'ridges' : /^d\d/.test(key) ? 'deals' : null;
+      const list = ridge(key) >= 0 ? 'ridges' : deal(key) >= 0 ? 'deals' : null;
       if (!list) { x[key] = x[key] ? 0 : 1; return; }
       const i = +key.slice(1);
       x[list] = x[list].includes(i) ? x[list].filter((n) => n !== i) : x[list].concat(i);
     }
 
-    function draw(state) {
+    // call with every new state, before drawing
+    function take(state) {
       const had = st && st.offer;
       st = state;
       // the haggling is over: start the next offer from nothing
       if (had && !st.offer) { if (!keep && !st.said) draft = null; keep = false; }
       tidy();
-      const h = html();
-      if (h !== drawn) { io.box.innerHTML = h; drawn = h; }
+    }
+    function draw() {
+      const h = io.nav(esc(title())) + html(), f = footHtml();
+      if (h !== drawn || !io.box.querySelector('.trade')) {
+        const slid = [...io.box.querySelectorAll('.tt-more')].map((x) => [x.dataset.more, x.scrollLeft]);
+        io.box.innerHTML = `<div class="trade${answering() || waiting() ? ' asking' : ''}">${h}</div>`;
+        drawn = h;
+        for (const [w, x] of slid) { const el = io.box.querySelector(`[data-more="${w}"]`); if (el) el.scrollLeft = x; }
+      }
+      if (io.foot.kept !== f) { io.foot.innerHTML = f; io.foot.kept = f; }
       paint();
     }
+    // the farm at the top while this panel is open: how much is left of each, or null when it's all there
+    const hand = () => (editing() ? Object.fromEntries([...BF.FIELDS, 'cattle'].map((k) => [k, farm(st.you).own[k] - draft.give[k]])) : null);
 
     // ---- buttons ---------------------------------------------------------------------------------
     let held = 0;
     function letGo() { clearTimeout(held); held = 0; }
     function step(which, key, dir, times) {
-      if (!draft) { letGo(); return; }
-      const x = draft[which], most = limits(which).most[key];
+      if (!draft || !editing()) { letGo(); return; }
+      const x = draft[which];
+      if (ridge(key) >= 0 || deal(key) >= 0 || BF.GEAR[key]) { letGo(); toggle(x, key); io.buzz(6); paint(); return; }
+      const most = limits(which).most[key];
       // held down, cash goes faster and faster
       const by = (STEP[key] || 1) * (key === 'cash' && times > 14 ? 4 : 1);
       const n = stepped(x[key], dir, by, most);
-      if (n === x[key]) { letGo(); return; }
+      if (n === x[key]) { letGo(); if (!times && dir > 0) io.toast(which === 'give' ? `You have no more ${NAMES[key] ? NAMES[key].toLowerCase() : 'cash'}.` : `${farm(draft.to).name} has no more ${NAMES[key] ? NAMES[key].toLowerCase() : 'cash'}.`); return; }
       x[key] = n;
       io.buzz(6);
       paint();
     }
-    io.box.addEventListener('pointerdown', (e) => {
-      const b = e.target.closest('[data-step]');
-      if (!b || b.disabled) return;
-      const [which, key, dir] = b.dataset.step.split(':');
+    function hold(e) {
+      const b = e.target.closest('[data-hold]');
+      if (!b || !editing()) return;
+      const [which, key, dir] = b.dataset.hold.split(':');
       letGo();
       let times = 0;
       const again = () => { held = setTimeout(again, times ? 90 : 420); step(which, key, +dir, times++); };
+      // (the row of extras slides under a finger: only a tap or a still finger counts there)
+      if (e.pointerType === 'touch' && b.closest('.tt-more')) { held = setTimeout(again, 260); b.tapped = () => { if (!times) step(which, key, +dir, 0); }; return; }
       again();
-    });
+    }
+    for (const el of [io.box, io.cards]) {
+      el.addEventListener('pointerdown', hold);
+      el.addEventListener('contextmenu', (e) => { if (e.target.closest('[data-hold]')) e.preventDefault(); });
+      el.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-hold]');
+        if (!b || !editing()) return;
+        // a finger or a mouse was dealt with on the way down; this is the keyboard, or a tap on the sliding row
+        if (b.tapped) { b.tapped(); b.tapped = null; } else if (e.detail === 0) { const [which, key, dir] = b.dataset.hold.split(':'); step(which, key, +dir, 0); }
+      });
+    }
     for (const k of ['pointerup', 'pointercancel', 'blur']) window.addEventListener(k, letGo);
-    io.box.addEventListener('contextmenu', (e) => { if (e.target.closest('[data-step]')) e.preventDefault(); });
-    io.box.addEventListener('click', (e) => {
+    function press(e) {
       const b = e.target.closest('button');
-      if (!b || b.disabled) return;
-      if (b.dataset.step) {
-        // a finger or a mouse was dealt with on the way down; this is the keyboard
-        if (e.detail === 0) { const [which, key, dir] = b.dataset.step.split(':'); step(which, key, +dir, 0); }
-        return;
-      }
+      if (!b || b.disabled || !st) return;
       if (b.dataset.pick) { const [which, key] = b.dataset.pick.split(':'); toggle(draft[which], key); io.buzz(6); paint(); return; }
       if (b.dataset.with) {
         // somebody else: keep what you'd give, start again on what you'd get
-        if (+b.dataset.with !== draft.to) { draft.to = +b.dataset.with; draft.get = BF.side(); }
-        draw(st);
+        if (+b.dataset.with !== draft.to) { draft.to = +b.dataset.with; draft.get = BF.side(); tidy(); }
+        draw();
         return;
       }
       const o = st.offer;
@@ -213,17 +244,19 @@
           b.disabled = true;
           io.buzz(15);
           break;
-        case 'counter': draft = { to: o.from, give: BF.side(o.get), get: BF.side(o.give), reply: o.id }; draw(st); break;
-        case 'back': draft = null; draw(st); break;
+        case 'counter': draft = { to: o.from, give: BF.side(o.get), get: BF.side(o.give), reply: o.id }; draw(); break;
+        case 'back': draft = null; draw(); break;
         case 'accept': case 'decline': case 'withdraw':
           keep = b.dataset.do !== 'accept';
           if (o) io.send({ t: b.dataset.do, id: o.id });
           b.disabled = true;
           break;
       }
-    });
+    }
+    io.box.addEventListener('click', press);
+    io.foot.addEventListener('click', press);
 
-    return { draw, incoming };
+    return { take, draw, incoming, hand };
   }
 
   const API = { create, stepped };
