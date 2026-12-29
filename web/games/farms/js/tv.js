@@ -45,6 +45,10 @@
   const SCREEN = 'hpp-farms-screen', TURN = 'hpp-farms-turn', TILT = 'hpp-farms-tilt';
   let tablet = recall(SCREEN) === 'tablet';
   let boardTurns = recall(TURN) !== 'off', boardTilts = recall(TILT) !== 'off';
+  // Settings > Game of Farms tutorial: the parts of the play-along tutorial switched on for the phones
+  const TUTOR = 'hpp-farms-tutorial';
+  let tutor = {};
+  try { tutor = JSON.parse(recall(TUTOR)) || {}; } catch (e) { /* nothing kept yet */ }
   let joined = 0;   // counts phones and CPUs in the order they sat down
   const sitDown = (p) => Object.assign(p, { edge: TABLETOP.freeEdge(S.players), pos: 0.5, joined: ++joined });
 
@@ -555,7 +559,7 @@
       t: 'state', phase: S.phase, you: seat, name: p.name,
       leader: p === l, hostName: l ? l.name : '',
       players: S.players.map((q) => ({ name: q.name, color: q.color, online: q.cpu || q.online, cpu: q.cpu })),
-      goal: S.goal, target: BF.TARGETS[S.goal], min: MIN, max: MAX,
+      goal: S.goal, target: BF.TARGETS[S.goal], min: MIN, max: MAX, tutor,
     };
     if (S.phase === 'lobby') return st;
     const g = S.g;
@@ -1159,7 +1163,17 @@
     live: true,
     get on() { return boardTilts; },
     set(on) { boardTilts = on; remember(TILT, on ? 'on' : 'off'); setScreen(); },
-  }] }] });
+  }] }, {
+    title: 'Game of Farms tutorial',
+    note: 'Shows players what to do on their own phones, step by step, as each part comes up. Pick the parts to explain. Players can change it for themselves behind the ? on their phone.',
+    columns: true,
+    all: 'Everything',
+    toggles: PLAYBOOK.parts.map((p) => ({
+      label: p.name,
+      on: !!tutor[p.id],
+      set(on) { tutor = Object.assign({}, tutor, { [p.id]: on }); remember(TUTOR, JSON.stringify(tutor)); broadcast(); },
+    })),
+  }] });
 
   function drawJoin() {
     const url = PACK.joinUrl(S.urls[0], 'farms');

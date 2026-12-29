@@ -53,6 +53,14 @@ On your turn, before or after you roll, the **Trade** tab on your phone makes an
 - You can't see another farmer's Deal cards. They can add one with a counter-offer.
 - **CPU farmers** pay what land, cattle and machines are worth and want about 20% more than that for their own land and machines (10% for cattle). If you're a little short they name their price once. They keep $3,000 cash, never agree to a trade that hands somebody the win, and don't start trades themselves.
 
+## The tutorial and the playbook
+
+They work as in [Settlers](settlers.md#the-tutorial-and-the-playbook), with Farms' own words.
+
+- **The ? button** at the top right of every phone opens the **playbook**: all the rules by category, with **About right now** for whatever that player is doing.
+- **The tutorial** is a small box on the phone that explains each thing the first time it matters to that player and lights up its button. It's off until someone switches it on: in **Settings > Game of Farms tutorial** for every phone (turns and harvests, buying and the bank, machines and cattle, trading, or everything), or on a single phone in the lobby and behind the ?.
+- Changing a rule means changing its page and step in `js/playbook.js` too; its header describes the format. Nothing there may mention a tablet or a TV (a test checks). Tests: `test/farms/playbook.test.js`.
+
 ## The board (one year)
 
 | | Square | |
@@ -103,6 +111,8 @@ web/games/farms/
   js/cards.js      the board and the cards
   js/rules.js      the rules (no screen; tested in test/farms/)
   js/cpu.js        the CPU farmer
+  js/playbook.js   the playbook's pages and the tutorial's steps
+  js/tutor.js      which tutorial step a phone shows (no DOM)
   js/art.js        the little crop, cattle and machine pictures
   js/songs.js      the music
   js/tv.js         the TV: runs the game and plays each turn out
@@ -114,5 +124,6 @@ web/games/farms/
   js/shots.js      where the camera goes for the bird's eye view (tested)
   js/dicepath.js   the die's flight (shared idea with Settlers)
   js/vendor/       three.js
-  pad/             the phone page (dice tray, Look around touchpad); trade.js is the Trade tab
+  pad/             the phone page (dice tray, Look around touchpad); trade.js is the Trade tab;
+                   book.js and book.css are the ? button, the playbook and the tutorial box
 ```

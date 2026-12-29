@@ -66,7 +66,11 @@
   const trade = FARM_TRADE.create({ box: $('tab-trade'), send, buzz: (ms) => { if (navigator.vibrate) navigator.vibrate(ms); } });
 
   // ---- drawing ---------------------------------------------------------------------
-  function render() {
+  const payChart = () => '<p>(chart)</p>';
+  // the playbook behind the ? and the play-along tutorial (book.js)
+  const book = BOOK.create({ message: () => S.st, tab: () => S.tab, chart: payChart });
+  function render() { drawScreen(); book.draw(); }
+  function drawScreen() {
     const st = S.st;
     if (!st) return;
     if (st.phase === 'lobby') { S.watching = false; renderLobby(st); return; }
