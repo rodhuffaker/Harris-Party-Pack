@@ -18,7 +18,7 @@ The TV shows the board in 3D: the 52 weeks around the edge (12 a side, with a co
 
 Your phone is the remote: your money, your farm, your Deal cards and the bank. Nothing on the phone shows the board.
 
-- **The die** is there on your turn. Shake it, then **flick it up off the top of your phone**: it flies onto the TV and tumbles to a stop (how hard and which way you flick decides its flight; the number is decided fairly first). A tap on it rolls too.
+- **The die** comes up by itself when your turn starts (and again for a harvest), in a tray that fills the phone under your money. Shake it, then **flick it up off the top of your phone**: it flies onto the TV and tumbles to a stop (how hard and which way you flick decides its flight; the number is decided fairly first). **Or tap to roll** does it for you. **Buy, trade or bank** puts the tray away first, and **Back to the die** brings it back.
 - **Payouts** (next to your net worth, any time) opens the payout chart: what each crop pays for every number on the die, side by side or for 10 to 60 acres, with your own acres marked.
 - **👀 Look around** (on your turn, between moves) turns your phone into a touchpad for the TV's camera: drag left and right to turn the board, up and down to tilt it (within limits), pinch (or a mouse wheel) to zoom. **Done**, rolling or ending your turn hands the camera back.
 
