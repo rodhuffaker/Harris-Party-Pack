@@ -14,7 +14,7 @@
     STEP: 1 / 120, HW: 0.38, TALL: 1.6, LOW: 0.78,
     G: 46, FALL: 26, RUN: 12.5, ACC: 38, AIR: 30, BRAKE: 60,
     JUMP: 15.2, JUMP2: 13.8, WALLX: 11, WALLY: 14.5, WALLFALL: 5,
-    BOOST: 19, SPRING: 30, SAUCE: 17.5, CART: 18,
+    BOOST: 19, SPRING: 30, SERUM: 17.5, CAR: 18,
     HOOK: 11, SWING: 15,
     STUN: 1.0, SAFE: 1.3,
     VIEW: 34, SHRINK_AT: 40, SHRINK_FOR: 40, SMALLEST: 0.24, LIMIT: 120,
@@ -24,15 +24,15 @@
   // w: how often a runner in front / at the back gets it
   SB.ITEMS = {
     banana: { name: 'Banana Peel', w: [5, 1] },
-    goose: { name: 'Goose Missile', w: [0, 5] },
-    sauce: { name: 'Hot Sauce', w: [2, 4] },
-    yoink: { name: 'Yoink', w: [0, 3] },
-    boxes: { name: 'Junk Boxes', w: [2.5, 0.5] },
-    boom: { name: 'Big Boomer', w: [3, 2] },
-    horn: { name: 'Air Horn', w: [3, 2] },
-    chill: { name: 'Cold Snap', w: [0.5, 3] },
-    ball: { name: 'Bowling Ball', w: [0.5, 3] },
-    cart: { name: 'Runaway Cart', w: [0, 1.2] },
+    missile: { name: 'Homing Missile', w: [0, 5] },
+    serum: { name: 'Turbo Serum', w: [2, 4] },
+    claw: { name: 'Swap Claw', w: [0, 3] },
+    boxes: { name: 'Decoy Crates', w: [2.5, 0.5] },
+    boom: { name: 'Remote Bomb', w: [3, 2] },
+    shock: { name: 'Shockwave', w: [3, 2] },
+    chill: { name: 'Freeze Ray', w: [0.5, 3] },
+    ball: { name: 'Wrecking Ball', w: [0.5, 3] },
+    car: { name: 'Getaway Car', w: [0, 1.2] },
   };
 
   SB.rng = (seed) => { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
@@ -61,7 +61,7 @@
         x: s.x - i * 0.55 * s.dir, y: s.y, vx: 0, vy: 0, face: s.dir,
         ground: true, ramp: 0, low: false, wall: 0, air: 1, coyote: 0, buffer: 0, lock: 0, cut: false,
         hook: null, miss: null, hookWait: 0,
-        stun: 0, safe: 0, ice: 0, sauce: 0, cart: 0, tripped: '',
+        stun: 0, safe: 0, ice: 0, serum: 0, car: 0, tripped: '',
         item: null, bomb: null, itemWait: 0,
         seen: { jumps: 0, items: 0, hooks: 0 }, fresh: true,
         s: 0, prog: 0, out: false, off: 0, pose: 'stand',
@@ -138,7 +138,7 @@
       if (r.fresh) { r.seen = { jumps: inp.jumps, items: inp.items, hooks: inp.hooks }; r.fresh = false; }
       const press = (k) => { const n = inp[k] !== r.seen[k]; r.seen[k] = inp[k]; return n; };
       const jumpNow = press('jumps'), itemNow = press('items'), hookNow = press('hooks');
-      for (const k of ['stun', 'safe', 'ice', 'sauce', 'cart', 'lock', 'coyote', 'buffer', 'hookWait', 'itemWait']) if (r[k] > 0) r[k] = Math.max(0, r[k] - dt);
+      for (const k of ['stun', 'safe', 'ice', 'serum', 'car', 'lock', 'coyote', 'buffer', 'hookWait', 'itemWait']) if (r[k] > 0) r[k] = Math.max(0, r[k] - dt);
       if (r.miss && (r.miss.t -= dt) <= 0) r.miss = null;
       const can = !r.stun && !r.ice;
       const x = can ? clamp(inp.x || 0, -1, 1) : 0;
@@ -146,18 +146,18 @@
       if (can && itemNow) this.useItem(r);
 
       // ---- low: sliding, or squeezed under something
-      const wantLow = can && !!inp.slide && !r.hook && !r.cart;
+      const wantLow = can && !!inp.slide && !r.hook && !r.car;
       if (wantLow && !r.low) { r.low = true; if (r.ground && Math.abs(r.vx) > 4) this.say('slide', r); }
       else if (r.low && !wantLow && this.boxFree(r.x, r.y, C.TALL, r.ramp ? 0.6 : 0)) r.low = false;
 
       // ---- grapple
-      if (hookNow && can && !r.hook && !r.hookWait && !r.cart) this.throwHook(r);
+      if (hookNow && can && !r.hook && !r.hookWait && !r.car) this.throwHook(r);
       if (r.hook && (!inp.hook || !can)) this.letGo(r);
 
       if (r.hook) this.swing(r, dt); else {
         // ---- speed
-        const top = r.cart ? C.CART : r.sauce ? C.SAUCE : C.RUN;
-        if (r.cart) { if (Math.abs(x) > 0.3) r.face = Math.sign(x); r.vx = toward(r.vx, r.face * top, 90 * dt); }
+        const top = r.car ? C.CAR : r.serum ? C.SERUM : C.RUN;
+        if (r.car) { if (Math.abs(x) > 0.3) r.face = Math.sign(x); r.vx = toward(r.vx, r.face * top, 90 * dt); }
         else if (r.lock) { /* just off a wall */ }
         else if (r.low && r.ground) {
           // a slide keeps its speed and dies slowly; under a low roof you can still crawl
@@ -171,7 +171,7 @@
           r.face = go;
           if (r.vx * go < 0) r.vx = toward(r.vx, 0, (r.ground ? C.BRAKE : C.AIR * 1.3) * dt);
           else if (Math.abs(r.vx) > Math.abs(want)) r.vx = toward(r.vx, want, (r.ground ? 7 : 3) * dt);
-          else r.vx = toward(r.vx, want, (r.ground ? C.ACC : C.AIR) * (r.sauce ? 1.7 : 1) * dt);
+          else r.vx = toward(r.vx, want, (r.ground ? C.ACC : C.AIR) * (r.serum ? 1.7 : 1) * dt);
           if (r.ground && r.ramp && r.ramp * go < 0 && Math.abs(r.vx) < 17) r.vx += go * 9 * Math.abs(r.ramp) * dt; // downhill
         } else r.vx = toward(r.vx, 0, (r.ice ? 3 : r.stun ? 14 : r.ground ? C.BRAKE * 0.6 : 6) * dt);
 
@@ -210,7 +210,7 @@
         if (Math.abs(edge - r.x) < 0.5 && this.boxFree(edge, r.y, h, step)) r.x = edge;
         if (Math.abs(r.vx) > 9 && r.ground) this.say('bump', r);
         r.vx = 0;
-        if (r.cart) r.face = d;
+        if (r.car) r.face = d;
         r.wall = d;
       }
       if (!r.wall && !r.ground) for (const d of [1, -1]) if (!this.boxFree(r.x + d * 0.06, r.y - 0.2, Math.min(h, 1) - 0.2)) r.wall = d;
@@ -294,7 +294,7 @@
     touch(r, can) {
       const h = this.height(r), top = r.y - h;
       const hits = (o) => r.x + C.HW > o.x && r.x - C.HW < o.x + o.w && r.y > o.y && top < o.y + o.h;
-      for (const s of this.track.spikes) if (!r.safe && !r.cart && hits({ x: s.x + 0.1, y: s.y + 0.45, w: s.w - 0.2, h: 0.55 })) { this.knock(r, 'spikes'); r.vy = -7; r.ground = false; }
+      for (const s of this.track.spikes) if (!r.safe && !r.car && hits({ x: s.x + 0.1, y: s.y + 0.45, w: s.w - 0.2, h: 0.55 })) { this.knock(r, 'spikes'); r.vy = -7; r.ground = false; }
       for (const b of this.track.boosts) if (r.ground && hits({ x: b.x, y: b.y + 0.4, w: b.w, h: 0.7 })) { if (Math.abs(r.vx) < C.BOOST - 0.5 || r.vx * b.dir < 0) this.say('boost', r); r.vx = b.dir * Math.max(C.BOOST, r.vx * b.dir); r.face = b.dir; }
       for (const b of this.track.springs) if (r.vy >= 0 && r.ground && hits({ x: b.x, y: b.y + 0.4, w: b.w, h: 0.7 })) { r.vy = -(b.v || C.SPRING); r.ground = false; r.ramp = 0; r.cut = false; r.air = 1; r.coyote = 0; if (b.vx !== undefined) r.vx = b.vx; b.hit = this.t; this.say('spring', r); }
       for (const g of this.gates) if (!g.shut && hits(g.pad)) {
@@ -304,7 +304,7 @@
       }
       if (this.itemsOn) for (const c of this.crates) if (!c.back && hits({ x: c.x - 0.75, y: c.y - 0.75, w: 1.5, h: 1.5 })) {
         c.back = this.t + 0.45;
-        if (!r.item && !r.bomb && !r.cart) { r.item = this.deal(r); this.say('got', r, { item: r.item }); } else this.say('crate', r);
+        if (!r.item && !r.bomb && !r.car) { r.item = this.deal(r); this.say('got', r, { item: r.item }); } else this.say('crate', r);
       }
     }
 
@@ -317,9 +317,9 @@
     }
 
     knock(r, why, by) {
-      if (r.out || r.safe || r.cart || r.stun) return false;
+      if (r.out || r.safe || r.car || r.stun) return false;
       this.letGo(r);
-      r.stun = C.STUN; r.safe = C.STUN + C.SAFE; r.ice = 0; r.sauce = 0; r.tripped = why;
+      r.stun = C.STUN; r.safe = C.STUN + C.SAFE; r.ice = 0; r.serum = 0; r.tripped = why;
       r.vx *= 0.45;
       this.say('knock', r, { why, by: by || null });
       return true;
@@ -343,28 +343,28 @@
       r.item = null; r.boxes = 0;
       this.say('use', r, { item: k });
       if (k === 'banana') add({ kind: 'banana', x: r.x - r.face * 0.9, y: r.y - 0.2, vx: -r.face * 2, vy: -5 });
-      else if (k === 'goose') { const q = this.ahead(r); add({ kind: 'goose', x: r.x + r.face * 0.8, y: r.y - 1.4, a: r.face > 0 ? -0.35 : Math.PI + 0.35, at: q ? q.id : null, dir: r.face, s: r.s, life: 5 }); }
-      else if (k === 'sauce') r.sauce = 2.4, r.vx = r.face * Math.max(Math.abs(r.vx), C.SAUCE);
-      else if (k === 'yoink') { const q = this.ahead(r); if (q && q.prog - r.prog < 34) add({ kind: 'yoink', y: r.y - 1, at: q.id, life: 1.4 }); else add({ kind: 'yoink', y: r.y - 1, at: null, vx: r.face * 26, vy: -6, life: 0.4 }); }
+      else if (k === 'missile') { const q = this.ahead(r); add({ kind: 'missile', x: r.x + r.face * 0.8, y: r.y - 1.4, a: r.face > 0 ? -0.35 : Math.PI + 0.35, at: q ? q.id : null, dir: r.face, s: r.s, life: 5 }); }
+      else if (k === 'serum') r.serum = 2.4, r.vx = r.face * Math.max(Math.abs(r.vx), C.SERUM);
+      else if (k === 'claw') { const q = this.ahead(r); if (q && q.prog - r.prog < 34) add({ kind: 'claw', y: r.y - 1, at: q.id, life: 1.4 }); else add({ kind: 'claw', y: r.y - 1, at: null, vx: r.face * 26, vy: -6, life: 0.4 }); }
       else if (k === 'boom') r.bomb = add({ kind: 'boom', y: r.y - 0.1, life: 9 });
-      else if (k === 'horn') this.blast(r.x, r.y - 0.8, 6.5, r, 'horn');
+      else if (k === 'shock') this.blast(r.x, r.y - 0.8, 6.5, r, 'shock');
       else if (k === 'chill') add({ kind: 'chill', dir: r.face, life: 1.1 });
       else if (k === 'ball') add({ kind: 'ball', x: r.x + r.face * 1.1, y: r.y - 0.05, vx: r.face * Math.max(19, Math.abs(r.vx) + 6), dir: r.face, life: 4 });
-      else if (k === 'cart') { this.letGo(r); r.cart = 3; r.low = false; r.vx = r.face * C.CART; }
+      else if (k === 'car') { this.letGo(r); r.car = 3; r.low = false; r.vx = r.face * C.CAR; }
     }
 
     // a push with no stun; also clears what's lying around
     blast(x, y, R, by, kind) {
-      this.events.push({ type: kind === 'horn' ? 'horn' : 'boom', x, y, id: by ? by.id : null });
+      this.events.push({ type: kind === 'shock' ? 'shock' : 'boom', x, y, id: by ? by.id : null });
       for (const q of this.runners) {
-        if (q.out || q.cart || (kind === 'horn' && q === by)) continue;
+        if (q.out || q.car || (kind === 'shock' && q === by)) continue;
         const dx = q.x - x, dy = q.y - 0.8 - y, d = Math.hypot(dx, dy);
         if (d > R) continue;
         const k = 1 - d / R * 0.5, u = d < 0.3 ? q.face : dx / d;
         this.letGo(q);
         q.vx = u * 21 * k + (q === by ? q.face * 4 : 0); q.vy = Math.min(-9 * k, (dy / (d || 1)) * 14 * k); q.ground = false; q.cut = false; q.lock = Math.max(q.lock, 0.22);
       }
-      for (const t of this.things) if (t.by !== undefined && Math.hypot(t.x - x, t.y - y) < R && t.kind !== 'boom' && !(kind === 'horn' && t.kind === 'chill')) { t.dead = true; this.events.push({ type: 'pop', x: t.x, y: t.y, kind: t.kind }); }
+      for (const t of this.things) if (t.by !== undefined && Math.hypot(t.x - x, t.y - y) < R && t.kind !== 'boom' && !(kind === 'shock' && t.kind === 'chill')) { t.dead = true; this.events.push({ type: 'pop', x: t.x, y: t.y, kind: t.kind }); }
     }
     explode(b) { b.dead = true; const r = this.runners.find((q) => q.id === b.by); if (r && r.bomb === b) r.bomb = null; this.blast(b.x, b.y - 0.4, 5.5, r, 'boom'); this.things = this.things.filter((t) => !t.dead); }
 
@@ -386,15 +386,15 @@
         if (t.kind === 'banana' || t.kind === 'box') {
           for (const r of this.runners) {
             if (r.out || t.dead || (r.id === t.by && age < 0.5) || !near(t, r, 0.7, 0.25)) continue;
-            if (r.cart) t.dead = true;
+            if (r.car) t.dead = true;
             else if (this.knock(r, t.kind, t.by)) t.dead = true;
             if (t.dead) this.events.push({ type: 'pop', x: t.x, y: t.y, kind: t.kind });
           }
         } else if (t.kind === 'ball') {
           for (const r of this.runners) if (!r.out && r.id !== t.by && near(t, r, 0.9, 0.5)) this.knock(r, 'ball', t.by);
           for (const q of this.things) if (q.kind === 'box' && Math.hypot(q.x - t.x, q.y - t.y) < 1.1) { q.dead = true; this.events.push({ type: 'pop', x: q.x, y: q.y, kind: 'box' }); }
-        } else if (t.kind === 'goose') this.fly(t, get(t.at), dt, near, open);
-        else if (t.kind === 'yoink') {
+        } else if (t.kind === 'missile') this.fly(t, get(t.at), dt, near, open);
+        else if (t.kind === 'claw') {
           const r = get(t.by), q = get(t.at);
           if (!r || r.out) { t.dead = true; continue; }
           if (!q) { t.x += t.vx * dt; t.y += t.vy * dt; continue; }
@@ -402,7 +402,7 @@
           const dx = q.x - t.x, dy = q.y - 0.8 - t.y, d = Math.hypot(dx, dy), go = 42 * dt;
           if (d <= go + 0.4) {
             t.dead = true;
-            if (q.low || q.safe || q.cart) { this.say('dodge', q); continue; } // sliding ducks under it
+            if (q.low || q.safe || q.car) { this.say('dodge', q); continue; } // sliding ducks under it
             this.swap(r, q);
           } else { t.x += dx / d * go; t.y += dy / d * go; }
         } else if (t.kind === 'chill') {
@@ -413,7 +413,7 @@
           t.len = len;
           for (const q of this.runners) {
             const d = (q.x - t.x) * t.dir;
-            if (q === r || q.out || q.ice || q.safe || q.cart || q.stun || d < 0 || d > len || t.y < q.y - this.height(q) - 0.35 || t.y > q.y + 0.35) continue;
+            if (q === r || q.out || q.ice || q.safe || q.car || q.stun || d < 0 || d > len || t.y < q.y - this.height(q) - 0.35 || t.y > q.y + 0.35) continue;
             this.letGo(q); q.ice = 1.7; q.safe = 1.7 + C.SAFE; this.say('freeze', q, { by: r.id });
           }
         }
@@ -428,7 +428,7 @@
       this.say('swap', a, { with: b.id, x2: b.x, y2: b.y });
     }
 
-    // the goose follows the track, then goes straight for its runner when it can see them
+    // the missile follows the track, then goes straight for its runner when it can see them
     fly(t, q, dt, near, open) {
       const tr = this.track;
       if (!q || q.out) { let b = null; for (const r of this.runners) if (!r.out && r.id !== t.by && (!b || Math.hypot(r.x - t.x, r.y - t.y) < Math.hypot(b.x - t.x, b.y - t.y))) b = r; q = b; t.at = b ? b.id : null; }
@@ -445,13 +445,13 @@
       const v = 19;
       let nx = t.x + Math.cos(t.a) * v * dt, ny = t.y + Math.sin(t.a) * v * dt;
       t.stuck = 0;
-      if (!open(nx, ny)) { // walls: slide along them; only a goose that sees its runner can crash
-        if (sees) { t.dead = true; this.events.push({ type: 'pop', x: t.x, y: t.y, kind: 'goose' }); return; }
+      if (!open(nx, ny)) { // walls: slide along them; only a missile that sees its runner can crash
+        if (sees) { t.dead = true; this.events.push({ type: 'pop', x: t.x, y: t.y, kind: 'missile' }); return; }
         if (open(nx, t.y)) ny = t.y; else if (open(t.x, ny)) nx = t.x; else { nx = t.x; ny = t.y; }
         t.a += clamp(turn, -9 * dt, 9 * dt);
       }
       t.x = nx; t.y = ny;
-      for (const r of this.runners) if (!r.out && r.id !== t.by && near(t, r, 0.75, 0.35)) { if (r.safe && !r.cart) continue; t.dead = true; this.knock(r, 'goose', t.by); this.events.push({ type: 'pop', x: t.x, y: t.y, kind: 'goose' }); return; }
+      for (const r of this.runners) if (!r.out && r.id !== t.by && near(t, r, 0.75, 0.35)) { if (r.safe && !r.car) continue; t.dead = true; this.knock(r, 'missile', t.by); this.events.push({ type: 'pop', x: t.x, y: t.y, kind: 'missile' }); return; }
     }
 
     // ---- the camera and the closing frame --------------------------------------------------------------
@@ -507,7 +507,7 @@
     poseOf(r, x) {
       if (r.ice) return 'ice';
       if (r.stun) return 'butt';
-      if (r.cart) return 'cart';
+      if (r.car) return 'car';
       if (r.hook) return 'swing';
       if (r.low) return r.ground ? 'slide' : 'tuck';
       if (!r.ground) return r.wall && r.vy > 0 && x * r.wall > 0.3 ? 'wall' : r.vy < 0 ? 'jump' : 'fall';

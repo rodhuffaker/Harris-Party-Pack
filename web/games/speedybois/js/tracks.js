@@ -70,10 +70,10 @@
   }
 
   const MAKE = {
-    // ---- a back yard, seen by someone very small ------------------------------------------------
-    backyard() {
-      const t = new Track('backyard', 'Big Backyard', 'yard', 126, 50);
-      t.dig(3, 31, 120, 12);                       // under the lawn: to the right
+    // ---- the rooftops at sunset, and the alley under them ---------------------------------------
+    rooftops() {
+      const t = new Track('rooftops', 'Gargoyle Heights', 'city', 126, 50);
+      t.dig(3, 31, 120, 12);                       // the alley: to the right
       t.fill(28, 41, 2, 2).fill(34, 40, 2, 3);
       t.tunnel(42, 43, 9, 31);
       t.crate([55, 41.5], [57, 40.5], [59, 41.5]);
@@ -81,9 +81,9 @@
       t.hook(66, 35, 14, 5).hint('hook', 61, 36, 3.5, 8);
       t.slope(88, 43, 3, 1).fill(94, 40, 5, 3).slope(99, 43, 3, -1);
       t.boost(95, 40, 1).spike(107, 43, 2);
-      t.dig(112, 8, 11, 35);                       // up the drainpipe
+      t.dig(112, 8, 11, 35);                       // up the air shaft
       t.spring(116, 43, 34).ledge(114, 33, 6).spring(116, 33, 34);
-      t.dig(3, 0, 120, 23);                        // over the lawn: to the left
+      t.dig(3, 0, 120, 23);                        // over the rooftops: to the left
       t.fill(114, 23, 9, 1, T.AIR);
       t.boost(103, 23, -1).fill(94, 21, 2, 2).spike(89, 23, 3);
       t.ramp(80, 23, 4, -1).fill(70, 19, 10, 4);
@@ -91,16 +91,16 @@
       t.dig(52, 23, 18, 3).ramp(52, 26, 3, -1).spike(59, 26, 6);
       t.hook(54, 11, 14).hint('hook', 70, 11, 3.5, 9);
       t.crate([48, 21.5]);
-      t.fill(43, 21, 3, 2).fill(28, 18, 13, 2);    // over the flowerpot shelf, or under it if it's open
+      t.fill(43, 21, 3, 2).fill(28, 18, 13, 2);    // over the high deck, or under it if it's open
       t.gate(39, 20, 1, 3, { x: 31, y: 23 }).boost(32, 18, -1);
       t.spike(20, 23, 2);
       t.dig(3, 22, 10, 21).ledge(8, 29, 5).ledge(3, 35, 5);
-      t.put('gnome', 88, 23).put('shroom', 25, 43).put('flower', 62, 23).put('flower', 107, 23, 1.3).put('flower', 72, 19, 0.8).put('shroom', 85, 43, 0.8).put('can', 17, 23).put('flower', 49.5, 23, 1.1).put('shroom', 104.5, 43, 0.7);
+      t.put('gargoyle', 88, 23).put('bins', 25, 43).put('aerial', 62, 23).put('tower', 107, 23).put('aerial', 72, 19, 0.8).put('hydrant', 85, 43).put('tower', 17, 23, 0.9).put('sign', 49.5, 23).put('bins', 104.5, 43, 0.9);
       return t.route(1, [18, 43], [64, 43], [80, 43], [88, 43], [94, 40], [99, 40], [105, 43], [117, 43], [117, 23], [84, 23], [80, 19], [70, 19], [52, 23], [44, 21], [40, 18], [28, 18], [25, 23], [8, 23], [8, 43]);
     },
-    // ---- a factory for snacks: four floors ----------------------------------------------------------
-    factory() {
-      const t = new Track('factory', 'Snack Factory', 'snack', 104, 72);
+    // ---- a villain's hideout: four floors ----------------------------------------------------------
+    lair() {
+      const t = new Track('lair', 'Doomsday Lair', 'lair', 104, 72);
       t.dig(3, 56, 98, 10);                        // bottom floor: right
       t.fill(34, 64, 3, 2).fill(42, 63, 3, 3).fill(50, 64, 3, 2).spike(46, 66, 3);
       t.tunnel(60, 66, 8, 56).crate([73, 64.5], [75, 64.5]).boost(27, 66, 1).spike(82, 66, 3);
@@ -122,13 +122,13 @@
       t.hook(41, 9, 15, 3).hint('hook', 58, 8, 3.2, 10);
       t.tunnel(27, 18, 7, 5).spike(19, 18, 2);
       t.dig(3, 18, 9, 48).ledge(3, 30, 4).ledge(8, 40, 4).ledge(3, 50, 4);
-      t.put('jar', 22, 66).put('jar', 87, 50, 0.9).put('donut', 78, 66).put('jar', 47, 50, 0.8).put('donut', 89, 34).put('jar', 28.500, 34, 0.8).put('donut', 61, 18).put('jar', 88, 18).put('donut', 37, 18);
+      t.put('tank', 22, 66).put('tank', 87, 50, 0.9).put('console', 78, 66).put('rocket', 47, 50).put('console', 89, 34).put('tank', 28.5, 34, 0.8).put('console', 61, 18).put('rocket', 88, 18).put('tank', 37, 18, 0.85);
       return t.route(1, [18, 66], [96, 66], [96, 50], [77, 50], [74, 47], [70, 47], [50, 50], [20, 50], [20, 34], [38, 34], [42, 32], [46, 32], [50, 34], [55, 33], [60, 31], [74, 31], [78, 34], [96, 34], [96, 18], [58, 18], [40, 18], [7, 18], [7, 66]);
     },
-    // ---- a base on the moon --------------------------------------------------------------------------------
-    moon() {
-      const t = new Track('moon', 'Moon Base Bonk', 'moon', 140, 52);
-      t.dig(3, 34, 134, 11);                       // inside the base: right
+    // ---- a museum after closing time ----------------------------------------------------------------
+    museum() {
+      const t = new Track('museum', 'Midnight Museum', 'museum', 140, 52);
+      t.dig(3, 34, 134, 11);                       // through the galleries: right
       t.boost(26, 45, 1).tunnel(36, 45, 6, 34).fill(47, 43, 2, 2).tunnel(54, 45, 6, 34);
       t.crate([65, 43.500], [67, 42.500], [69, 43.500]);
       t.ramp(74, 45, 4, 1).fill(78, 41, 6, 4);
@@ -136,7 +136,7 @@
       t.hook(84, 35, 16, 2).hint('hook', 80.5, 34, 3.4, 8);
       t.boost(106, 45, 1).fill(114, 43, 2, 2).spike(118, 45, 2);
       t.dig(126, 10, 11, 35).spring(130, 45, 35).ledge(128, 35, 6).spring(130, 35, 35);
-      t.dig(3, 0, 134, 25);                        // out on the surface: left
+      t.dig(3, 0, 134, 25);                        // out on the roof: left
       t.slope(110, 25, 3, -1).fill(104, 22, 6, 3).slope(98, 25, 3, 1).boost(105, 22, -1);
       t.crate([94, 23.500], [92, 23.500]).spike(87, 25, 2);
       t.dig(62, 25, 20, 4).ramp(62, 29, 4, -1).spike(69, 29, 7);
@@ -145,12 +145,12 @@
       t.gate(50, 22, 1, 3, { x: 43, y: 25 }).boost(42, 20, -1).crate([46, 18.500]);
       t.ramp(30, 25, 3, -1).fill(24, 22, 6, 3).ramp(21, 25, 3, 1).spike(16, 25, 2);
       t.dig(3, 24, 10, 21).ledge(3, 31, 5).ledge(8, 38, 5);
-      t.put('rover', 119, 25).put('flag', 107, 22).put('crystal', 51, 45).put('crystal', 72, 45, 0.7).put('flag', 26, 22).put('crystal', 90, 25, 0.8).put('crystal', 104, 45).put('crystal', 60, 25).put('crystal', 22, 45, 0.8);
+      t.put('chopper', 119, 25).put('lamp', 107, 22).put('knight', 51, 45).put('gem', 72, 45).put('lamp', 26, 22).put('lamp', 90, 25).put('bust', 104, 45).put('lamp', 60, 25).put('dino', 22, 45);
       return t.route(1, [18, 45], [74, 45], [78, 41], [84, 41], [102, 45], [131, 45], [131, 25], [116, 25], [110, 22], [104, 22], [98, 25], [82, 25], [62, 25], [56, 23], [51, 20], [40, 20], [37, 25], [33, 25], [30, 22], [24, 22], [21, 25], [8, 25], [8, 45]);
     },
   };
   const made = {};
   SB.TRACKS = Object.keys(MAKE);
-  SB.TRACK_NAMES = { backyard: 'Big Backyard', factory: 'Snack Factory', moon: 'Moon Base Bonk' };
+  SB.TRACK_NAMES = { rooftops: 'Gargoyle Heights', lair: 'Doomsday Lair', museum: 'Midnight Museum' };
   SB.track = (id) => (made[id] = made[id] || MAKE[id]());
 })(typeof window !== 'undefined' ? window : globalThis);

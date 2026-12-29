@@ -6,7 +6,11 @@ A running race for up to **6** around a looping track seen from the side. The ca
 
 ## Your runner
 
-Everyone makes their own on their phone: head, build, eyes, mouth, face, hair, hat, shirt (with a number), pants, shoes, something on the back, a speed trail and a victory dance, all in any of 18 colors. It shows on the big screen as it changes. The phone keeps it (`sb-look`), and the big screen remembers it for that player too (`sb-looks`), so it comes back every time.
+Everyone designs their own masked hero on their phone: mask, ears or horns, eyes, jaw, mouth, hair, hat, suit, emblem (or a number), belt, build, a cape or other gear, a speed trail and a victory move, all in any of 20 colors. It shows on the big screen as it changes. The phone keeps it (`sb-look2`), and the big screen remembers it for that player too (`sb-looks2`), so it comes back every time.
+
+## The look
+
+Night-time spy thriller, in the spirit of old superhero cartoons: angular masked heroes, capes, long shadows, stepped skyscrapers against a red sky. Every hero, emblem, place and item is our own design. `LOOK.draw` takes a `rim` color: each runner is drawn twice, first a little fatter in their player color, so dark suits stand out against dark streets.
 
 ## Moves
 
@@ -14,42 +18,42 @@ Everyone makes their own on their phone: head, build, eyes, mouth, face, hair, h
 | --- | --- | --- | --- |
 | Run | left side: stick | left stick, D-pad | A, D |
 | Jump (hold: higher; again in the air: second jump; against a wall: kick off) | Jump | bottom button | W, Space |
-| Slide (under low walls, faster downhill, ducks a Yoink) | Slide | left shoulder or trigger, stick down | S |
+| Slide (under low walls, faster downhill, ducks a Swap Claw) | Slide | left shoulder or trigger, stick down | S |
 | Grapple (hold on to striped ceilings, let go on the way up) | Grapple | left button, right shoulder or trigger | K |
 | Item | Item | right or top button | L |
 
 - A thumb can roll from one button to the next without lifting.
 - The controller is laid out sideways even when the phone's rotation is locked.
-- **Game controllers** are paired with the device running the pack, and join by pressing any button in the lobby. There, up and down pick a part of the runner, left and right change it, the top button makes a random one, the right button leaves and **+** starts.
+- **Game controllers** are paired with the device running the pack, and join by pressing any button in the lobby. There, up and down pick a part of the hero, left and right change it, the top button makes a random one, the right button leaves and **+** starts.
 
 ## A round
 
 - The frame starts to close in after the first runner is out, or after 40 seconds. After two minutes whoever is in front wins.
 - Below and above the screen there's a moment to catch up, since springs throw the leader up fast. At the sides there isn't.
 - Floor switches shut a gate behind you for a few seconds; the way over the top is always open.
-- Spikes, bananas, boxes, the goose and the bowling ball knock a runner down for a second. After that nothing can for a moment.
+- Spikes, bananas, crates, the missile and the wrecking ball knock a runner down for a second. After that nothing can for a moment.
 - A phone that drops out never stops the race: the CPU runs for it until it's back. Someone who joins during a match is in from the next round.
 
 ## Items
 
-One at a time, from the ? boxes. Runners at the back get the stronger ones.
+One at a time, from the ? briefcases. Runners at the back get the stronger ones.
 
 | Item | What it does |
 | --- | --- |
 | Banana Peel | Drops behind you |
-| Junk Boxes | Three boxes to drop, one press each |
-| Goose Missile | Follows the track to the next runner ahead; walls and quick turns can lose it |
-| Hot Sauce | A burst of speed |
-| Yoink | Grabs the next runner ahead and swaps places; a slide ducks it |
-| Big Boomer | Drop it, press again to set it off: pushes everyone near, you too |
-| Air Horn | Shoves everyone near you, and clears boxes, peels, geese and bowling balls |
-| Cold Snap | Freezes runners in front of you |
-| Bowling Ball | Rolls ahead and knocks everyone down |
-| Runaway Cart (rare) | Fast, and nothing can stop you |
+| Decoy Crates | Three crates to drop, one press each |
+| Homing Missile | Follows the track to the next runner ahead; walls and quick turns can lose it |
+| Turbo Serum | A burst of speed |
+| Swap Claw | Grabs the next runner ahead and swaps places; a slide ducks it |
+| Remote Bomb | Drop it, press again to set it off: pushes everyone near, you too |
+| Shockwave | Shoves everyone near you, and clears crates, peels, missiles and wrecking balls |
+| Freeze Ray | Freezes runners in front of you |
+| Wrecking Ball | Rolls ahead and knocks everyone down |
+| Getaway Car (rare) | Fast, and nothing can stop you |
 
 ## Tracks
 
-Big Backyard, Snack Factory and Moon Base Bonk, or **Surprise me** for a different one each round. To add one, copy one in `js/tracks.js`: tracks are dug out of solid ground on a grid, with a `route` the race is measured along. The tests run CPU runners round every track, so one that can't be finished fails.
+Gargoyle Heights (rooftops and an alley), Doomsday Lair and Midnight Museum, or **Surprise me** for a different one each round. To add one, copy one in `js/tracks.js`: tracks are dug out of solid ground on a grid, with a `route` the race is measured along. The tests run CPU runners round every track, so one that can't be finished fails.
 
 ## Files
 

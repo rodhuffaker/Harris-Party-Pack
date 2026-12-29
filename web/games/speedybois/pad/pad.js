@@ -5,9 +5,9 @@
   'use strict';
   const $ = (id) => document.getElementById(id);
   const enc = new TextEncoder(), dec = new TextDecoder();
-  const KEY = 'sb-look';
+  const KEY = 'sb-look2';
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const S = { ws: null, joined: false, rejected: false, lastMsg: 0, st: null, me: {}, look: saved(), tab: 'head', phase: '' };
+  const S = { ws: null, joined: false, rejected: false, lastMsg: 0, st: null, me: {}, look: saved(), tab: 'mask', phase: '' };
   function saved() { try { const v = JSON.parse(PHONE.store.get(KEY)); return v ? LOOK.clean(v) : null; } catch (e) { return null; } }
 
   // ---- connection ---------------------------------------------------------------------------------
@@ -71,10 +71,10 @@
 
   // ---- the closet --------------------------------------------------------------------------------------
   const TABS = {
-    head: ['Head', ['head', 'skin', 'build']], face: ['Face', ['eyes', 'mouth', 'face']], hair: ['Hair', ['hair', 'hairC']], hat: ['Hat', ['hat', 'hatC']],
-    top: ['Shirt', ['top', 'topC', 'topC2', 'num']], legs: ['Pants', ['pants', 'shoes']], back: ['Back', ['back', 'backC']], more: ['Moves', ['trail', 'dance']],
+    mask: ['Mask', ['mask', 'maskC', 'crest', 'eyes', 'eyeC']], face: ['Face', ['jaw', 'mouth', 'skin']], hair: ['Hair', ['hair', 'hairC']], hat: ['Hat', ['hat', 'hatC']],
+    suit: ['Suit', ['suit', 'suitC', 'suitC2', 'legs', 'gloves', 'build']], emblem: ['Emblem', ['emblem', 'num', 'emblemC', 'belt']], back: ['Cape', ['back', 'backC']], more: ['Moves', ['trail', 'dance']],
   };
-  const TITLES = { skin: 'Color', build: 'Build', eyes: 'Eyes', mouth: 'Mouth', face: 'Extras', hairC: 'Color', hatC: 'Color', topC: 'Color', topC2: 'Second color', num: 'Number', pants: 'Pants', shoes: 'Shoes', backC: 'Color', trail: 'Speed trail', dance: 'Victory dance', head: 'Head', hair: 'Hair', hat: 'Hat', top: 'Shirt', back: 'Back' };
+  const TITLES = { mask: 'Mask', maskC: 'Color', crest: 'Ears and horns', eyes: 'Eyes', eyeC: 'Eye color', jaw: 'Jaw', mouth: 'Mouth', skin: 'Skin', hair: 'Hair', hairC: 'Color', hat: 'Hat', hatC: 'Color', suit: 'Suit', suitC: 'Color', suitC2: 'Second color', legs: 'Legs', gloves: 'Gloves and boots', build: 'Build', emblem: 'Emblem', num: 'Number', emblemC: 'Emblem and belt color', belt: 'Belt', back: 'Cape and gear', backC: 'Color', trail: 'Speed trail', dance: 'Victory move' };
   function keep() { PHONE.store.set(KEY, JSON.stringify(S.look)); }
   let sayAt = 0;
   function changeLook(part, v) {
@@ -88,7 +88,7 @@
   function tabs() {
     const list = Object.entries(TABS).map(([k, v]) => [k, v[0]]);
     if (S.st.host && S.st.phase === 'lobby') list.push(['race', 'Race']);
-    if (!list.some((t) => t[0] === S.tab)) S.tab = 'head';
+    if (!list.some((t) => t[0] === S.tab)) S.tab = 'mask';
     const html = list.map(([k, n]) => `<button role="tab" data-tab="${k}" aria-selected="${k === S.tab}">${n}</button>`).join('');
     if (html !== tabs.was) { tabs.was = html; $('tabs').innerHTML = html; }
   }
@@ -97,7 +97,7 @@
     drawer.tab = S.tab;
     if (S.tab === 'race') { drawRace(); return; }
     const l = S.look;
-    $('drawer').innerHTML = TABS[S.tab][1].filter((k) => k !== 'num' || l.top === 'number').map((k) => {
+    $('drawer').innerHTML = TABS[S.tab][1].filter((k) => k !== 'num' || l.emblem === 'number').map((k) => {
       if (k === 'num') return `<section><h3>Number</h3><div class="num"><input id="num" inputmode="numeric" maxlength="2" value="${l.num}" aria-label="Number"></div></section>`;
       if (LOOK.TINTS[k] !== undefined) return `<section><h3>${TITLES[k]}</h3><div class="dots">${LOOK.COLORS.map((c, i) => `<button class="dot" data-part="${k}" data-v="${i}" style="--c:${c}" aria-pressed="${l[k] === i}" aria-label="Color ${i + 1}"></button>`).join('')}</div></section>`;
       return `<section><h3>${TITLES[k]}</h3><div class="picks">${LOOK.PARTS[k].map((v) => `<button class="pick" data-part="${k}" data-v="${v}" aria-pressed="${l[k] === v}" aria-label="${v}"><canvas width="136" height="136"></canvas></button>`).join('')}</div></section>`;
@@ -109,33 +109,37 @@
     const g = cv.getContext('2d'), l = { ...S.look, [part]: v };
     g.save();
     if (part === 'trail') { trailPic(g, v); g.restore(); return; }
-    if (['head', 'eyes', 'mouth', 'face', 'hair', 'hat'].includes(part)) {
-      // hats would hide the hair being picked
-      if (part === 'hair') l.hat = 'none';
-      const s = part === 'eyes' || part === 'mouth' ? 1.75 : part === 'hat' ? 1.25 : 1.4;
-      g.translate(64, part === 'hat' ? 94 : part === 'eyes' || part === 'mouth' ? 76 : 82); g.scale(s, s);
-      LOOK.head(g, l, { t: 0.1 });
+    if (['mask', 'eyes', 'mouth', 'jaw', 'crest', 'hair', 'hat'].includes(part)) {
+      if (part === 'hair' || part === 'crest') l.hat = 'none'; // a hat would hide what's being picked
+      if (part === 'mouth' && (l.mask === 'full' || l.mask === 'ninja')) l.mask = 'domino';
+      if (part === 'eyes' && (l.mask === 'visor' || l.mask === 'goggles')) l.mask = 'domino';
+      if (part === 'jaw') l.mask = l.mask === 'full' ? 'full' : 'domino';
+      const s = part === 'eyes' || part === 'mouth' ? 2 : part === 'hat' || part === 'crest' ? 1.35 : 1.6;
+      g.translate(66, part === 'hat' || part === 'crest' ? 88 : part === 'eyes' || part === 'mouth' ? 68 : 76); g.scale(s, s);
+      LOOK.head(g, l, { t: 0.1, rim: '#ffffff60' });
     } else {
-      const s = part === 'top' ? 1.9 : part === 'back' ? 1.15 : 1.12;
-      g.translate(part === 'back' ? 84 : 66, part === 'top' ? 172 : 128); g.scale(s, s);
-      LOOK.draw(g, l, part === 'dance' ? 'dance:' + v : 'stand', { t: part === 'dance' ? 0.33 : 0.2, v: part === 'back' ? 0.5 : 0 });
+      const top = part === 'suit' || part === 'emblem' || part === 'belt', s = part === 'emblem' ? 2.7 : top ? 1.9 : part === 'back' ? 1 : v === 'flip' ? 0.8 : 1.15;
+      g.translate(part === 'back' ? 86 : 64, part === 'emblem' ? 232 : top ? 172 : 128); g.scale(s, s);
+      if (top) { l.back = 'none'; }
+      LOOK.draw(g, l, part === 'dance' ? 'dance:' + v : top ? 'dance:fist' : part === 'back' ? 'run' : 'stand', { t: part === 'dance' ? 0.33 : top ? 0.66 : 0.2, run: 1.1, v: part === 'back' ? 0.8 : 0, rim: '#ffffff60' });
     }
     g.restore();
   }
   function trailPic(g, v) {
-    const c = { dust: '#c9bfa8', fire: '#ff8a2b', rainbow: null, hearts: '#ff5f8a', bubbles: '#4ab8e0', stars: '#ffc21f', music: '#a050e8', leaves: '#5cc04a' }[v];
-    if (v === 'rainbow') { ['#ff4b3e', '#ff9a2b', '#ffe14d', '#4fd15a', '#3b8bff', '#a050e8'].forEach((q, i) => { g.strokeStyle = q; g.lineWidth = 10; g.beginPath(); g.arc(68, 104, 78 - i * 10, Math.PI, 0); g.stroke(); }); return; }
-    if (v !== 'dust' && v !== 'bubbles') { g.font = '400 84px sans-serif'; }
-    for (const [x, y, r] of [[36, 88, 0.6], [70, 60, 1], [100, 92, 0.75]]) {
+    const c = { smoke: '#b9bccb', fire: '#ff8a2b', lightning: '#8fe9ff', shadow: '#12101f', stars: '#ffd84d', cash: '#6fbf76', cards: '#f8f3e6', feathers: '#1d1f30' }[v];
+    for (const [x, y, r] of [[36, 90, 0.6], [68, 56, 1], [100, 94, 0.75]]) {
       g.save(); g.translate(x, y); g.scale(r * 26, r * 26); g.fillStyle = c; g.strokeStyle = LOOK.INK; g.lineWidth = 0.14; g.lineJoin = 'round'; g.beginPath();
-      if (v === 'hearts') { g.moveTo(0, 1); g.bezierCurveTo(-1.9, -0.3, -0.7, -1.4, 0, -0.4); g.bezierCurveTo(0.7, -1.4, 1.9, -0.3, 0, 1); }
-      else if (v === 'stars') for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5 - Math.PI / 2, k = i % 2 ? 0.45 : 1; g.lineTo(Math.cos(a) * k, Math.sin(a) * k); }
-      else if (v === 'leaves') { g.ellipse(0, 0, 1.1, 0.5, -0.6, 0, 7); }
+      if (v === 'stars') for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5 - Math.PI / 2, k = i % 2 ? 0.45 : 1; g.lineTo(Math.cos(a) * k, Math.sin(a) * k); }
+      else if (v === 'feathers') g.ellipse(0, 0, 1.2, 0.35, -0.7, 0, 7);
+      else if (v === 'cash') g.roundRect(-1, -0.5, 2, 1, 0.1);
+      else if (v === 'cards') g.roundRect(-0.6, -0.85, 1.2, 1.7, 0.15);
       else if (v === 'fire') { g.moveTo(0, -1.2); g.bezierCurveTo(1.3, 0, 0.8, 1, 0, 1); g.bezierCurveTo(-0.9, 1, -1, 0.1, -0.4, -0.3); }
-      else if (v === 'music') { g.ellipse(-0.3, 0.65, 0.48, 0.36, -0.4, 0, 7); g.rect(0.02, -1, 0.18, 1.65); }
-      else g.arc(0, 0, 0.8, 0, 7);
-      g.closePath();
-      if (v === 'bubbles') { g.fillStyle = '#c9f3ff'; } g.fill(); g.stroke(); g.restore();
+      else if (v === 'lightning') for (const [a, b] of [[0.3, -1.1], [-0.6, 0.2], [0, 0.2], [-0.3, 1.1], [0.6, -0.25], [0, -0.25]]) g.lineTo(a, b);
+      else if (v === 'shadow') { g.restore(); g.save(); g.translate(x, y + r * 34); g.scale(r * 0.72, r * 0.72); LOOK.draw(g, S.look, 'run', { run: 1.1, v: 1, flat: c }); g.restore(); continue; }
+      else { g.arc(-0.35, 0.15, 0.55, 0, 7); g.arc(0.35, 0.05, 0.65, 0, 7); g.fill(); g.restore(); continue; }
+      g.closePath(); g.fill(); g.stroke();
+      if (v === 'cards') { g.fillStyle = '#cf2430'; g.beginPath(); g.moveTo(0, -0.4); g.lineTo(0.3, 0); g.lineTo(0, 0.4); g.lineTo(-0.3, 0); g.fill(); }
+      g.restore();
     }
   }
   function drawRace() {
@@ -162,7 +166,7 @@
     if (b.dataset.part) {
       const k = b.dataset.part, tint = LOOK.TINTS[k] !== undefined;
       changeLook(k, tint ? +b.dataset.v : b.dataset.v);
-      if (k === 'top') { drawer(); return; }
+      if (k === 'emblem') { drawer(); return; }
       for (const q of b.parentElement.children) q.setAttribute('aria-pressed', String(q === b));
       // a new color shows on every picture in the drawer
       for (const q of $('drawer').querySelectorAll('.pick')) { q.firstChild.width = 136; thumb(q.firstChild, q.dataset.part, q.dataset.v); }
@@ -181,7 +185,7 @@
     $('rename').blur(); $('rename-form').classList.add('hidden'); $('my-name').classList.remove('hidden');
   });
 
-  function headOn(cv, look, px) { cv.width = cv.height = px; const g = cv.getContext('2d'); g.translate(px * 0.48, px * 0.68); g.scale(px / 100, px / 100); LOOK.head(g, look, { t: 0 }); }
+  function headOn(cv, look, px) { cv.width = cv.height = px; const g = cv.getContext('2d'); g.translate(px * 0.48, px * 0.68); g.scale(px / 100, px / 100); LOOK.head(g, look, { t: 0, rim: '#ffffff50' }); }
 
   // your runner, big, trying it all on
   function animate(now) {
@@ -191,13 +195,13 @@
     if (!r.width || !r.height) return;
     const w = Math.round(r.width * dpr), h = Math.round(r.height * dpr);
     if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
-    const g = cv.getContext('2d'), t = now / 1000, s = Math.min(h / 150, w / 130);
+    const g = cv.getContext('2d'), t = now / 1000, s = Math.min(h / 135, w / 125);
     g.clearRect(0, 0, w, h);
     g.save(); g.translate(w / 2, h * 0.95);
-    g.fillStyle = '#1d153030'; g.beginPath(); g.ellipse(0, 0, s * 34, s * 5, 0, 0, 7); g.fill();
+    g.fillStyle = '#0b0c1660'; g.beginPath(); g.ellipse(0, 0, s * 34, s * 5, 0, 0, 7); g.fill();
     g.scale(s, s);
-    const dance = S.tab === 'more' || now - (S.show || -9e9) < 1800, run = S.tab === 'legs' || S.tab === 'back';
-    LOOK.draw(g, S.look, dance ? 'dance:' + S.look.dance : run ? 'run' : 'stand', { t, run: t * 11, v: run ? 0.8 : 0.1 });
+    const dance = S.tab === 'more' || now - (S.show || -9e9) < 1800, run = S.tab === 'back';
+    LOOK.draw(g, S.look, dance ? 'dance:' + S.look.dance : run ? 'run' : 'stand', { t, run: t * 11, v: run ? 0.8 : 0.1, rim: '#ffd98a' });
     g.restore();
   }
   requestAnimationFrame(animate);

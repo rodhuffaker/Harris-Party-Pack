@@ -5,7 +5,7 @@
   const $ = (id) => document.getElementById(id);
   const enc = new TextEncoder(), dec = new TextDecoder();
   const COLORS = ['#ff5a4e', '#4aa3ff', '#ffd23c', '#3fdc97', '#ff86c3', '#b98bff'];
-  const CPU_NAMES = ['Turbo Tina', 'Zoomer', 'Sir Trips', 'Beans', 'Gas Pedal', 'Wobbles', 'Dash Gordon', 'Lil Skid', 'Noodle', 'Captain Oops'];
+  const CPU_NAMES = ['Agent Biscuit', 'Night Newt', 'Velvet Viper', 'The Moth', 'Captain Dusk', 'Lady Static', 'Iron Heron', 'Mister Hush', 'Turbo Tina', 'Doctor Oops'];
   const store = {
     get(k, d) { try { const v = JSON.parse(localStorage.getItem(k)); return v === null ? d : v; } catch (e) { return d; } },
     set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* private mode */ } },
@@ -26,12 +26,12 @@
   const R = new SB.Renderer($('race'));
 
   // ---- everyone's runner is remembered here too, for a phone that forgets --------------------
-  const looks = store.get('sb-looks', {});
+  const looks = store.get('sb-looks2', {});
   function remember(p) {
     looks[p.id] = { look: p.look, at: Date.now() };
     const ids = Object.keys(looks);
     if (ids.length > 80) { ids.sort((a, b) => looks[a].at - looks[b].at); delete looks[ids[0]]; }
-    store.set('sb-looks', looks);
+    store.set('sb-looks2', looks);
   }
   const lookFor = (id) => (looks[id] ? LOOK.clean(looks[id].look) : LOOK.random());
 
@@ -174,7 +174,7 @@
   }
 
   // ---- controllers on the big screen ---------------------------------------------------------------
-  const EDIT = [['head', 'Head'], ['skin', 'Color'], ['build', 'Build'], ['eyes', 'Eyes'], ['mouth', 'Mouth'], ['face', 'Face'], ['hair', 'Hair'], ['hairC', 'Hair color'], ['hat', 'Hat'], ['hatC', 'Hat color'], ['top', 'Shirt'], ['topC', 'Shirt color'], ['topC2', 'Second color'], ['num', 'Number'], ['pants', 'Pants'], ['shoes', 'Shoes'], ['back', 'Back'], ['backC', 'Back color'], ['trail', 'Trail'], ['dance', 'Dance']];
+  const EDIT = [['mask', 'Mask'], ['maskC', 'Mask color'], ['crest', 'Ears and horns'], ['eyes', 'Eyes'], ['eyeC', 'Eye color'], ['jaw', 'Jaw'], ['mouth', 'Mouth'], ['skin', 'Skin'], ['hair', 'Hair'], ['hairC', 'Hair color'], ['hat', 'Hat'], ['hatC', 'Hat color'], ['suit', 'Suit'], ['suitC', 'Suit color'], ['suitC2', 'Second color'], ['legs', 'Legs'], ['gloves', 'Gloves and boots'], ['build', 'Build'], ['emblem', 'Emblem'], ['num', 'Number'], ['emblemC', 'Emblem color'], ['belt', 'Belt'], ['back', 'Cape and gear'], ['backC', 'Cape color'], ['trail', 'Trail'], ['dance', 'Victory move']];
   function localPads() {
     PADS.racing = S.phase === 'race';
     for (const d of PADS.poll().values()) {
@@ -256,7 +256,7 @@
     changed();
   }
 
-  const USE = { goose: 'goose', sauce: 'sauce', cart: 'cart', ball: 'ball', chill: 'chill', yoink: 'yoink', horn: '' }; // the horn's own sound comes with its blast
+  const USE = { missile: 'missile', serum: 'serum', car: 'car', ball: 'ball', chill: 'chill', claw: 'claw', shock: '' }; // the shockwave's own sound comes with its blast
   function heard(e) {
     R.event(e, who);
     const s = e.type === 'use' ? (USE[e.item] === undefined ? 'use' : USE[e.item]) : e.type;
@@ -324,23 +324,23 @@
       g.save(); g.translate(spotX(i, all.length) * k, floor); g.globalAlpha = p.cpu || p.online ? 1 : 0.4;
       g.scale(s, s);
       const hop = p.look !== p.shown ? (p.shown = p.look, p.hop = T) : p.hop;
-      LOOK.draw(g, p.look, T - (hop || -9) < 0.9 ? 'dance:' + p.look.dance : 'stand', { t: T + i * 0.7, v: 0.15 });
+      LOOK.draw(g, p.look, T - (hop || -9) < 0.9 ? 'dance:' + p.look.dance : 'stand', { t: T + i * 0.7, v: 0.15, rim: p.color });
       g.restore();
     });
   }
   function drawChamp() {
     const g = R.g, W = R.cv.width, H = R.cv.height, p = who(S.champ);
     g.setTransform(1, 0, 0, 1, 0, 0);
-    g.fillStyle = '#1d1530b8'; g.fillRect(0, 0, W, H);
+    g.fillStyle = '#0b0c16c4'; g.fillRect(0, 0, W, H);
     if (!p) return;
     g.save(); g.translate(W * 0.33, H * 0.9);
     g.rotate(T * 0.25);
-    for (let i = 0; i < 12; i++) { g.rotate(Math.PI / 6); g.fillStyle = i % 2 ? p.color + '40' : '#ffd84d30'; g.beginPath(); g.moveTo(0, 0); g.lineTo(-H * 0.2, -H * 1.3); g.lineTo(H * 0.2, -H * 1.3); g.fill(); }
+    for (let i = 0; i < 12; i++) { g.rotate(Math.PI / 6); g.fillStyle = i % 2 ? p.color + '40' : '#f2b63030'; g.beginPath(); g.moveTo(0, 0); g.lineTo(-H * 0.2, -H * 1.3); g.lineTo(H * 0.2, -H * 1.3); g.fill(); }
     g.restore();
     g.save(); g.translate(W * 0.33, H * 0.92);
     g.fillStyle = p.color; g.strokeStyle = LOOK.INK; g.lineWidth = H * 0.008; g.beginPath(); g.ellipse(0, 0, H * 0.27, H * 0.045, 0, 0, 7); g.fill(); g.stroke();
     g.scale(H * 0.0051, H * 0.0051);
-    LOOK.draw(g, p.look, 'dance:' + p.look.dance, { t: T, v: 0.5 });
+    LOOK.draw(g, p.look, 'dance:' + p.look.dance, { t: T, v: 0.35, rim: p.color });
     g.restore();
   }
 
@@ -372,7 +372,7 @@
     cv.width = cv.height = px;
     const g = cv.getContext('2d');
     g.translate(px * 0.48, px * 0.68); g.scale(px / 100, px / 100);
-    LOOK.head(g, look, { t: 0 });
+    LOOK.head(g, look, { t: 0, rim: '#ffffff50' });
   }
   function itemOn(cv, item, px = 72) {
     cv.width = cv.height = px;
@@ -400,11 +400,11 @@
     $('tracks').innerHTML = ['any', ...SB.TRACKS].map((id) => `<button class="track" role="radio" data-track="${id}"><canvas width="300" height="150"></canvas>${id === 'any' ? 'Surprise me' : esc(SB.TRACK_NAMES[id])}</button>`).join('');
     for (const b of $('tracks').children) {
       const g = b.firstChild.getContext('2d'), id = b.dataset.track;
-      if (id === 'any') { g.fillStyle = '#ff8a2b'; g.fillRect(0, 0, 300, 150); g.fillStyle = LOOK.INK; g.font = "400 130px 'Lilita One', sans-serif"; g.textAlign = 'center'; g.fillText('?', 150, 122); continue; }
+      if (id === 'any') { g.fillStyle = '#8e1a24'; g.fillRect(0, 0, 300, 150); g.fillStyle = '#f2b630'; g.font = '400 120px Limelight, serif'; g.textAlign = 'center'; g.fillText('?', 150, 122); continue; }
       const t = SB.track(id), th = SB.THEMES[t.theme], k = Math.min(300 / t.w, 150 / t.h);
-      const sky = g.createLinearGradient(0, 0, 0, 150); sky.addColorStop(0, th.sky[0]); sky.addColorStop(1, th.sky[1]); g.fillStyle = th.ground; g.fillRect(0, 0, 300, 150);
+      const sky = g.createLinearGradient(0, 0, 0, 150); sky.addColorStop(0, th.sky[1]); sky.addColorStop(1, th.sky[2]); g.fillStyle = th.ground; g.fillRect(0, 0, 300, 150);
       g.translate((300 - t.w * k) / 2, (150 - t.h * k) / 2); g.scale(k, k);
-      for (let y = 0; y < t.h; y++) for (let x = 0; x < t.w; x++) { const c = t.at(x, y); if (c !== SB.T.SOLID && c !== SB.T.HOOK) { g.fillStyle = y < t.h / 2 || t.theme === 'snack' ? sky : th.cave; g.fillRect(x, y, 1.1, 1.1); if (c === SB.T.LEDGE) { g.fillStyle = th.ledge; g.fillRect(x, y, 1.1, 1.1); } } if (c === SB.T.HOOK) { g.fillStyle = th.hook; g.fillRect(x, y, 1.1, 1.1); } }
+      for (let y = 0; y < t.h; y++) for (let x = 0; x < t.w; x++) { const c = t.at(x, y); if (c !== SB.T.SOLID && c !== SB.T.HOOK) { g.fillStyle = y < t.h / 2 || t.theme === 'lair' ? sky : th.cave; g.fillRect(x, y, 1.1, 1.1); if (c === SB.T.LEDGE) { g.fillStyle = th.ledge; g.fillRect(x, y, 1.1, 1.1); } } if (c === SB.T.HOOK) { g.fillStyle = th.hook; g.fillRect(x, y, 1.1, 1.1); } }
       g.fillStyle = th.top; for (let y = 1; y < t.h; y++) for (let x = 0; x < t.w; x++) if (t.at(x, y) === SB.T.SOLID && t.at(x, y - 1) === SB.T.AIR) g.fillRect(x, y, 1.1, 1);
     }
   }
@@ -462,7 +462,7 @@
   $('line').addEventListener('click', (e) => { const b = e.target.closest('[data-id]'); if (b) removePlayer(b.dataset.id); });
   addEventListener('resize', () => { lineKey = ''; render(); });
 
-  const ABOUT = { banana: 'Drops behind you. Slippery.', goose: 'Chases the next runner ahead of you.', sauce: 'A burst of speed.', yoink: 'Grabs the next runner ahead and swaps your places.', boxes: 'Three boxes to leave behind you, one at a time.', boom: 'Drop it, then press again to set it off. It can throw you forward too.', horn: 'Shoves everyone near you away, and clears what’s lying about.', chill: 'Freezes runners in front of you.', ball: 'Rolls ahead of you and knocks everyone down.', cart: 'Rare. Fast, and nothing can stop you.' };
+  const ABOUT = { banana: 'Drops behind you. Slippery.', missile: 'Chases the next runner ahead of you.', serum: 'A burst of speed.', claw: 'Grabs the next runner ahead and swaps your places.', boxes: 'Three crates to leave behind you, one at a time.', boom: 'Drop it, then press again to set it off. It can throw you forward too.', shock: 'Shoves everyone near you away, and clears what’s lying about.', chill: 'Freezes runners in front of you.', ball: 'Rolls ahead of you and knocks everyone down.', car: 'Rare. Fast, and nothing can stop you.' };
   for (const k in SB.ITEMS) { const d = document.createElement('div'), c = document.createElement('img'); const cv = document.createElement('canvas'); itemOn(cv, k, 104); c.src = cv.toDataURL(); c.width = c.height = 52; c.alt = ''; const s = document.createElement('span'); s.innerHTML = `<b>${SB.ITEMS[k].name}</b> ${ABOUT[k]}`; d.append(c, s); $('rules').content.querySelector('#item-list').append(d); }
 
   PACK.bar($('lobby'), { rules: $('rules'), music: true, sounds: { on: () => SFX.on, set(on) { SFX.set(on); if (on) SFX.play('got'); } } });
@@ -470,7 +470,7 @@
   PACK.gameBack({ where: () => (S.phase === 'lobby' ? 'lobby' : S.phase === 'over' ? 'end' : 'game'), end: toLobby });
 
   makeTracks();
-  if (document.fonts) document.fonts.load("20px 'Lilita One'").then(makeTracks).then(render);
+  if (document.fonts) Promise.all([document.fonts.load('20px Limelight'), document.fonts.load('700 20px Oswald')]).then(makeTracks).then(render);
   changed();
   MUSIC.play('lobby');
   connect();
