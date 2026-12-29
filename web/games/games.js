@@ -75,9 +75,9 @@ window.PACK_GAMES = [
     kind: 'Last-one-on-screen running race',
     players: [1, 6],
     minutes: '5–15',
-    tagline: 'Run, slide and swing. Fall off the screen and you’re out.',
-    about: 'Make a runner that’s all yours, then race laps around the track. The screen follows whoever’s in front, so keep up or get left behind. Trip each other with banana peels, goose missiles and runaway shopping carts, and swing over the gaps on your grapple. Last one on the screen wins the round. CPU runners can fill empty spots.',
+    tagline: 'Masked heroes on the run. Fall off the screen and you’re out.',
+    about: 'Design a masked hero that’s all yours, then race over the rooftops, through a villain’s lair and around a museum after dark. Trip each other with banana peels and homing missiles, and swing over the gaps on your grapple. The screen follows whoever’s in front, and the last one on it wins.',
     cover: 'games/speedybois/cover.svg',
-    box: { bg: '#ff4b3e', edge: '#a32a2a', ink: '#ffd84d', font: "'Lilita One', Bungee, Rubik, sans-serif" },
+    box: { bg: '#7a1420', edge: '#2b1036', ink: '#f2b630', font: "Limelight, Bungee, Rubik, sans-serif" },
   },
 ];

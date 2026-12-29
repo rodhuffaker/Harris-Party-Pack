@@ -71,8 +71,8 @@
       const others = w.runners.filter((q) => !q.out && q !== r), ahead = others.some((q) => q.prog > r.prog), close = others.some((q) => Math.hypot(q.x - r.x, q.y - r.y) < 6), late = w.t > this.useAt + 5;
       if (r.bomb) return close || late;
       if (r.item === 'banana' || r.item === 'boxes') return r.ground && others.some((q) => q.prog < r.prog && r.prog - q.prog < 14) || late;
-      if (r.item === 'horn') return close || late;
-      if (r.item === 'goose' || r.item === 'yoink' || r.item === 'chill' || r.item === 'ball') return ahead || late;
+      if (r.item === 'shock') return close || late;
+      if (r.item === 'missile' || r.item === 'claw' || r.item === 'chill' || r.item === 'ball') return ahead || late;
       return r.ground;
     }
   }

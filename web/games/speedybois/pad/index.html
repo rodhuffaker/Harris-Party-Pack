@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="theme-color" content="#1d1530">
+<meta name="theme-color" content="#0b0c16">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg">
@@ -27,7 +27,7 @@
     <div class="tag">
       <button id="my-name" class="my-name" aria-label="Change your name"></button>
       <form id="rename-form" class="hidden"><input id="rename" maxlength="14" aria-label="Your name"><button type="submit">OK</button></form>
-      <button id="dice" class="dice" aria-label="Surprise me"><svg viewBox="0 0 24 24" width="26" height="26"><rect x="3" y="3" width="18" height="18" rx="4.500" fill="#fff6e0" stroke="#1d1530" stroke-width="2"/><g fill="#1d1530"><circle cx="8" cy="8" r="1.700"/><circle cx="16" cy="8" r="1.700"/><circle cx="12" cy="12" r="1.700"/><circle cx="8" cy="16" r="1.700"/><circle cx="16" cy="16" r="1.700"/></g></svg></button>
+      <button id="dice" class="dice" aria-label="Surprise me"><svg viewBox="0 0 24 24" width="26" height="26"><rect x="3" y="3" width="18" height="18" rx="2.5" fill="#0b0c16"/><g fill="#f2b630"><circle cx="8" cy="8" r="1.7"/><circle cx="16" cy="8" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="8" cy="16" r="1.7"/><circle cx="16" cy="16" r="1.7"/></g></svg></button>
     </div>
     <button id="start" class="go hidden">Start</button>
     <p id="wait-text" class="wait-text"></p>
@@ -43,9 +43,9 @@
     <div id="stick-side"><div id="ring"><i id="knob"></i></div><div id="tab-me"><canvas id="pad-face"></canvas><b id="pad-name"></b></div></div>
     <div id="keys">
       <div class="key item" data-k="item"><canvas id="pad-item"></canvas><b>Item</b></div>
-      <div class="key hook" data-k="hook"><svg viewBox="0 0 64 64"><path d="M10 56 36 26" stroke="#1d1530" stroke-width="9"/><path d="M10 56 36 26" stroke="#fff6e0" stroke-width="4"/><path d="M27 17c10-9 25 0 21 13M36 26 47 13M44 40c10-2 12-12 7-18" fill="none" stroke="#1d1530" stroke-width="11"/><path d="M27 17c10-9 25 0 21 13M36 26 47 13M44 40c10-2 12-12 7-18" fill="none" stroke="#fff6e0" stroke-width="5"/></svg><b>Grapple</b></div>
-      <div class="key slide" data-k="slide"><svg viewBox="0 0 64 64"><path d="M32 8v32M16 28l16 17 16-17M12 56h40" fill="none" stroke="#1d1530" stroke-width="14"/><path d="M32 8v32M16 28l16 17 16-17M12 56h40" fill="none" stroke="#fff6e0" stroke-width="7"/></svg><b>Slide</b></div>
-      <div class="key jump" data-k="jump"><svg viewBox="0 0 64 64"><path d="M32 56V22M14 36l18-20 18 20" fill="none" stroke="#1d1530" stroke-width="16"/><path d="M32 56V22M14 36l18-20 18 20" fill="none" stroke="#fff6e0" stroke-width="8"/></svg><b>Jump</b></div>
+      <div class="key hook" data-k="hook"><svg viewBox="0 0 64 64"><path d="M10 56 36 26" stroke="#0b0c16" stroke-width="9"/><path d="M10 56 36 26" stroke="#f3ead6" stroke-width="4"/><path d="M27 17c10-9 25 0 21 13M36 26 47 13M44 40c10-2 12-12 7-18" fill="none" stroke="#0b0c16" stroke-width="11"/><path d="M27 17c10-9 25 0 21 13M36 26 47 13M44 40c10-2 12-12 7-18" fill="none" stroke="#f3ead6" stroke-width="5"/></svg><b>Grapple</b></div>
+      <div class="key slide" data-k="slide"><svg viewBox="0 0 64 64"><path d="M32 8v32M16 28l16 17 16-17M12 56h40" fill="none" stroke="#0b0c16" stroke-width="14"/><path d="M32 8v32M16 28l16 17 16-17M12 56h40" fill="none" stroke="#f3ead6" stroke-width="7"/></svg><b>Slide</b></div>
+      <div class="key jump" data-k="jump"><svg viewBox="0 0 64 64"><path d="M32 56V22M14 36l18-20 18 20" fill="none" stroke="#0b0c16" stroke-width="16"/><path d="M32 56V22M14 36l18-20 18 20" fill="none" stroke="#f3ead6" stroke-width="8"/></svg><b>Jump</b></div>
     </div>
     <div id="out" class="hidden"><b>Out!</b></div>
   </div>

@@ -14,7 +14,7 @@ const idle = () => ({ x: 0, jump: false, slide: false, hook: false, jumps: 0, it
 
 // a flat, empty track to try things on
 function flat() {
-  const t = new (SB.track('backyard').constructor)('flat', 'Flat', 'yard', 200, 40);
+  const t = new (SB.track('rooftops').constructor)('flat', 'Flat', 'city', 200, 40);
   t.dig(2, 5, 196, 25);
   return t.route(1, [60, 30], [190, 30], [190, 8], [10, 8], [10, 30]);
 }
@@ -131,22 +131,22 @@ test('items do what they say', () => {
   const on = (item, xs, secs = 1.5) => { const w = world(xs.map((_, i) => 'abcdef'[i])); spread(w, ...xs); const inp = use(w, 0, item); return { w, seen: run(w, secs, inp) }; };
   const knocked = (r) => r.seen.filter((e) => e.type === 'knock').map((e) => `${e.id} ${e.why}`);
 
-  assert.deepEqual(knocked(on('goose', [60, 68, 75])), ['b goose'], 'the goose gets the next one ahead');
+  assert.deepEqual(knocked(on('missile', [60, 68, 75])), ['b missile'], 'the missile gets the next one ahead');
   assert.deepEqual(knocked(on('ball', [60, 66, 72])), ['b ball', 'c ball'], 'the ball gets everyone');
   assert.deepEqual(knocked(on('banana', [60, 59.1])), ['b banana'], 'the peel lands behind');
 
-  let r = on('yoink', [60, 70], 0.5);
-  assert.ok(r.w.runners[0].x > 69 && r.w.runners[1].x < 61, 'yoink swaps places');
+  let r = on('claw', [60, 70], 0.5);
+  assert.ok(r.w.runners[0].x > 69 && r.w.runners[1].x < 61, 'claw swaps places');
   assert.equal(r.w.leader().id, 'a');
   { // but a slide ducks under it
-    const w = world(['a', 'b']); spread(w, 60, 70); const inp = use(w, 0, 'yoink'); inp.b = { ...idle(), slide: true };
+    const w = world(['a', 'b']); spread(w, 60, 70); const inp = use(w, 0, 'claw'); inp.b = { ...idle(), slide: true };
     const seen = run(w, 0.6, inp);
     assert.ok(seen.some((e) => e.type === 'dodge') && !seen.some((e) => e.type === 'swap'));
   }
   r = on('chill', [60, 66, 55], 0.3);
   assert.deepEqual(r.w.runners.map((q) => q.ice > 0), [false, true, false], 'only what’s in front freezes');
-  r = on('horn', [60, 62, 75], 0.2);
-  assert.ok(r.w.runners[1].vx > 5 && r.w.runners[2].vx === 0 && !knocked(r).length, 'the horn shoves, and only nearby');
+  r = on('shock', [60, 62, 75], 0.2);
+  assert.ok(r.w.runners[1].vx > 5 && r.w.runners[2].vx === 0 && !knocked(r).length, 'the shock shoves, and only nearby');
   { // three boxes, one press each
     const w = world(['a', 'b']); spread(w, 60, 70); const inp = use(w, 0, 'boxes');
     for (let n = 1; n <= 3; n++) { inp.a.items = n; run(w, 0.4, inp); assert.equal(w.things.filter((q) => q.kind === 'box').length, n); }
@@ -159,8 +159,8 @@ test('items do what they say', () => {
     assert.ok(run(w, 0.1, inp).some((e) => e.type === 'boom'));
     assert.ok(w.runners[1].vx > 5);
   }
-  { // nothing knocks over a cart
-    const w = world(['a', 'b']); spread(w, 60, 64); const inp = use(w, 0, 'ball'); w.runners[1].cart = 3;
+  { // nothing knocks over a car
+    const w = world(['a', 'b']); spread(w, 60, 64); const inp = use(w, 0, 'ball'); w.runners[1].car = 3;
     assert.ok(!run(w, 1, inp).some((e) => e.type === 'knock'));
   }
 });
@@ -169,15 +169,15 @@ test('the better items go to whoever is behind', () => {
   const w = world(['a', 'b']); spread(w, 90, 80);
   const got = (r) => { const n = {}; for (let i = 0; i < 2000; i++) { const k = w.deal(r); n[k] = (n[k] || 0) + 1; } return n; };
   const front = got(w.runners[0]), back = got(w.runners[1]);
-  assert.ok(!front.goose && !front.cart && !front.yoink);
-  assert.ok(back.goose > 200 && back.cart > 20);
+  assert.ok(!front.missile && !front.car && !front.claw);
+  assert.ok(back.missile > 200 && back.car > 20);
   assert.ok(front.banana > back.banana);
 });
 
 test('a look from a phone is checked part by part', () => {
   assert.deepEqual(LOOK.clean(null), LOOK.clean({}));
-  const l = LOOK.clean({ head: 'shark', hat: '<img>', skin: 999, topC: 3, num: -4, extra: 1 });
-  assert.equal(l.head, 'shark'); assert.equal(l.hat, 'none'); assert.equal(l.skin, LOOK.DEFAULT.skin); assert.equal(l.topC, 3); assert.equal(l.num, 7);
+  const l = LOOK.clean({ mask: 'ninja', hat: '<img>', skin: 999, suitC: 3, num: -4, extra: 1 });
+  assert.equal(l.mask, 'ninja'); assert.equal(l.hat, 'none'); assert.equal(l.skin, LOOK.DEFAULT.skin); assert.equal(l.suitC, 3); assert.equal(l.num, 7);
   assert.ok(!('extra' in l));
   for (let i = 0; i < 200; i++) { const r = LOOK.random(); assert.deepEqual(LOOK.clean(r), r); }
 });
