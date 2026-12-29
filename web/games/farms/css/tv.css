@@ -291,10 +291,9 @@ body.three .farm { background: #fffaf0e0; backdrop-filter: blur(4px); }
 .rolled .die { width: 64px; }
 .rolled b { font: 400 56px/1 'Abril Fatface', serif; color: var(--barn); }
 
-/* the pack's buttons: in the lobby, and in a game only on a tablet, as small icons */
-body.in-game .pack-bar { display: none; }
-body.tablet .pack-bar { top: 14px; right: 14px; gap: 8px; }
-body.in-game.tablet .pack-bar { display: flex; }
+/* the pack's buttons: small icons during a game and on a tablet, with the farms below them on a TV */
+body.in-game .pack-bar, body.tablet .pack-bar { top: 14px; right: 14px; gap: 8px; }
+body.in-game.three:not(.tablet) .farms { top: 72px; }
 body.in-game .pack-pill, body.tablet .pack-pill { padding: 10px; }
 body.in-game .pack-pill span, body.tablet .pack-pill span { display: none; }
 

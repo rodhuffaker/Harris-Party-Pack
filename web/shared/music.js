@@ -6,8 +6,10 @@
 //   MUSIC.sting('name')                 a one-shot jingle over the music
 //   MUSIC.hurry(true)                   the song's hurry-up layer (and a little faster)
 //   MUSIC.on / MUSIC.set(bool) / MUSIC.toggle()   remembered on this TV
+//   MUSIC.duck(seconds)                 softer for a moment, under something else
 //   MUSIC.onchange                      called when it's switched on or off
 //   MUSIC.setVolume(0..1)               Settings > Sound (remembered on this TV)
+//   MUSIC.onvolume                      called when it changes (a game with sound effects of its own)
 //
 // A song:
 //   { bpm, swing (0..0.3), bars, vol,
@@ -19,6 +21,9 @@
 //     drums: { k, s, c, h, o, sh }          kick, snare, clap, hat, open hat, shaker: 16 (or 32) steps
 //     lead:  ['A4 . C5 . E5 - - . ...', ...] one string per bar, loops on its own
 //     hurry: { drums: {...}, speed: 1.1 } }
+// A song can also be recordings instead of notes:
+//   { files: ['/games/x/music/a.mp3', ...], gap: seconds of quiet between them, vol }
+//   played one after another, round and round (it starts with a different one each time)
 // A sting: { bpm, notes: [[step, 'lead'|'pluck'|'keys'|'bass'|'kick'|'snare'|'crash', 'C5' or ['C4','E4'], steps]] }
 (function () {
   'use strict';
@@ -42,10 +47,18 @@
     play(name) { want = name || null; if (ready()) switchTo(want); },
     sting(name) { if (MUSIC.on && ready() && SONGS[name]) playSting(SONGS[name]); },
     hurry(on) { hurry = !!on; },
+    duck(seconds) {
+      if (!ready()) return;
+      const t = ctx.currentTime;
+      musicBus.gain.cancelScheduledValues(t);
+      musicBus.gain.setTargetAtTime(0.2, t, 0.08);
+      musicBus.gain.setTargetAtTime(1, t + seconds, 0.6);
+    },
     set(on) {
       MUSIC.on = !!on;
       store.set('hpp-music', MUSIC.on ? 'on' : 'off');
       if (ready()) out.gain.setTargetAtTime(level(), ctx.currentTime, 0.08);
+      if (cur && cur.tape) cur.tape.hold(!MUSIC.on);
       if (MUSIC.onchange) MUSIC.onchange(MUSIC.on);
     },
     // 0 to 1, from Settings > Sound
@@ -53,6 +66,7 @@
       MUSIC.volume = Math.max(0, Math.min(1, +v || 0));
       store.set('hpp-volume', String(MUSIC.volume));
       if (ready()) out.gain.setTargetAtTime(level(), ctx.currentTime, 0.05);
+      if (MUSIC.onvolume) MUSIC.onvolume(MUSIC.volume);
     },
     toggle() { MUSIC.set(!MUSIC.on); },
   };
@@ -252,8 +266,8 @@
     if (cur && cur.name === name) return;
     if (cur) {
       cur.gain.gain.setTargetAtTime(0.0001, now, 0.25);
-      const old = cur.gain;
-      setTimeout(() => old.disconnect(), 2500);
+      const old = cur.gain, tape = cur.tape;
+      setTimeout(() => { old.disconnect(); if (tape) tape.end(); }, 2500);
       cur = null;
     }
     const song = name && SONGS[name];
@@ -262,7 +276,36 @@
     g.gain.setValueAtTime(0.0001, now);
     g.gain.setTargetAtTime(song.vol == null ? 1 : song.vol, now + 0.05, 0.3);
     g.connect(musicBus);
+    if (song.files) { cur = { name, song, gain: g, tape: tape(song, g) }; return; }
     cur = { name, song, p: prep(song), gain: g, step: 0, at: now + 0.1 };
+  }
+
+  // recordings, one after another. They're streamed rather than unpacked, since a few
+  // minutes of unpacked sound is more than a tablet wants to hold on to.
+  function tape(song, to) {
+    const n = song.files.length;
+    const el = new Audio();
+    ctx.createMediaElementSource(el).connect(to);
+    let wait = 0, done = false, held = !MUSIC.on, due = false, misses = 0;
+    song._next = song._next === undefined ? Math.floor(Math.random() * n) : song._next;
+    const start = () => { due = false; if (!done) el.play().catch(() => {}); };
+    const next = () => {
+      if (done) return;
+      el.src = song.files[song._next];
+      song._next = (song._next + 1) % n;
+      if (held) due = true; else start();
+    };
+    el.addEventListener('playing', () => { misses = 0; });
+    el.addEventListener('ended', () => { clearTimeout(wait); wait = setTimeout(next, 1000 * (song.gap || 0)); });
+    // a recording that won't load is skipped; if none of them do, it stays quiet
+    el.addEventListener('error', () => { if (!done && ++misses < n) { clearTimeout(wait); wait = setTimeout(next, 500); } });
+    next();
+    return {
+      el,
+      // music off: it waits where it is, and carries on from there
+      hold(on) { held = on; if (on) el.pause(); else if (due || (el.src && !el.ended)) start(); },
+      end() { done = true; clearTimeout(wait); el.pause(); el.removeAttribute('src'); el.load(); },
+    };
   }
 
   function stepLen(song) {
@@ -271,7 +314,7 @@
   }
 
   function tick() {
-    if (!cur || !ready()) return;
+    if (!cur || cur.tape || !ready()) return;
     const ahead = ctx.currentTime + 0.15;
     while (cur.at < ahead) {
       const sl = stepLen(cur.song);

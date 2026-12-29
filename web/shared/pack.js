@@ -21,7 +21,9 @@
 //                       or `value` is a getter, read again whenever Settings opens).
 //                       A list of these makes several sections. A section may also
 //                       have a note under its title, columns: true for two columns of
-//                       switches, and all: a label for a switch that flips them all
+//                       switches, and all: a label for a switch that flips them all.
+//                       opts.sounds: { on(), set(on) } for a game with sound effects of its
+//                       own: a switch for them beside Music, and Sound first in Settings
 //   PACK.seats(list, o) a lobby's seat list, the same in every game: a crown on the
 //                       host, (reconnecting), open seats, and a Remove button per seat
 //   PACK.lobbyHint(o)   the line under Start, worded the same in every game
@@ -97,7 +99,7 @@
     b.lastChild.textContent = label;
     return b;
   }
-  let gameSettings = [], rulesTpl = null;
+  let gameSettings = [], gameSounds = null, rulesTpl = null;
   PACK.bar = (parent = document.body, opts = {}) => {
     const bar = document.createElement('div');
     bar.className = 'pack-bar';
@@ -124,6 +126,7 @@
       bar.appendChild(mus);
     }
     gameSettings = [].concat(opts.settings || []);
+    gameSounds = opts.sounds || null;
     const set = pill('pack-open-settings', 'settings', 'Settings');
     set.addEventListener('click', () => PACK.openSettings());
     bar.appendChild(set);
@@ -357,10 +360,11 @@
             <a href="https://github.com/trout1758-cpu/Harris-Party-Pack/releases" target="_blank" rel="noopener">Releases page</a>
             to update every game from this screen.</p>
         </section>
-        <section class="pack-shelf-only">
+        <section class="pack-shelf-only" id="pack-sound">
           <h3>Sound</h3>
           <p class="pack-small">For every game that has music.</p>
           <label class="pack-toggle"><input type="checkbox" id="pack-music-on"> Music</label>
+          <label class="pack-toggle${gameSounds ? '' : ' hidden'}"><input type="checkbox" id="pack-sounds-on"> Sound effects</label>
           <label class="pack-range">Volume <input type="range" id="pack-volume" min="0" max="100" step="5"><span id="pack-volume-num"></span></label>
         </section>
         <section>
@@ -380,6 +384,7 @@
         </div>
       </div>`;
     let last = $('h2', el);
+    if (gameSounds) { last.after($('#pack-sound', el)); last = $('#pack-sound', el); }
     for (const group of gameSettings) {
       const sec = document.createElement('section');
       const h = document.createElement('h3');
@@ -472,6 +477,7 @@
       else store.set('hpp-music', e.target.checked ? 'on' : 'off');
       syncSound();
     });
+    $('#pack-sounds-on').addEventListener('change', (e) => { if (gameSounds) gameSounds.set(e.target.checked); });
     $('#pack-volume').addEventListener('input', (e) => {
       const v = +e.target.value / 100;
       if (window.MUSIC && window.MUSIC.setVolume) window.MUSIC.setVolume(v);
@@ -485,6 +491,7 @@
     const on = $('#pack-music-on');
     if (!on) return;
     on.checked = store.get('hpp-music') !== 'off';
+    if (gameSounds) $('#pack-sounds-on').checked = gameSounds.on();
     const v = Math.round(100 * (store.get('hpp-volume') === null ? 0.8 : +store.get('hpp-volume')));
     $('#pack-volume').value = v;
     $('#pack-volume-num').textContent = `${v}%`;
