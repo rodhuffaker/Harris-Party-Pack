@@ -11,8 +11,8 @@
 .tt-half { min-height: 0; display: flex; flex-direction: column; }
 .tt-half + .tt-half { border-left: 2px solid var(--line); }
 .tt-half > small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 700; font-size: 13px; line-height: 1.2; padding: 0 6px; }
-.tt-pile { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-wrap: wrap; justify-content: center; align-content: safe center; gap: 5px; padding: 4px 18px 4px 10px; }
-.tt-half + .tt-half .tt-pile { padding: 4px 10px 4px 18px; }
+.tt-pile { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-wrap: wrap; justify-content: center; align-content: safe center; gap: 5px; padding: 2px 18px 2px 10px; }
+.tt-half + .tt-half .tt-pile { padding: 2px 10px 2px 18px; }
 .tt-card {
   flex: none; width: 56px; height: 62px; padding: 2px; border-radius: 11px; color: #fff; text-shadow: 0 1px 3px #000b; box-shadow: inset 0 0 0 3px #ffffff59, 0 3px 7px #0004;
   display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 12.5px; font-weight: 800; line-height: 1.1; touch-action: none; animation: tt-lay .18s ease-out;
@@ -53,8 +53,8 @@
 .tt-said { margin: 0; padding: 8px 14px; border-radius: 12px; background: var(--paper); color: var(--bad); font-weight: 700; text-align: center; }
 .trade.asking > .tt { flex-grow: 1; max-height: 300px; }
 /* a short middle: the words that only name a row go */
-@container (max-height: 400px) { .trade > .tt-label { display: none; } }
-@container (max-height: 330px) {
+@container (max-height: 480px) { .trade > .tt-label { display: none; } .trade > .tt { min-height: 114px; } }
+@container (max-height: 345px) {
   .trade > .tt { min-height: 94px; border-radius: 16px; padding: 4px 0; }
   .tt-card, .asking .tt-card { width: 52px; height: 46px; font-size: 11.5px; }
   .tt-card.named, .asking .tt-card.named { font-size: 9.5px; }
