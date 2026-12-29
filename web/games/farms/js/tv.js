@@ -444,7 +444,7 @@
         v.own[e.what] -= e.lot; v.cash += e.got;
         const what = e.what === 'cattle' ? `${e.lot} head of cattle` : e.what === 'tractor' || e.what === 'harvester' ? `the ${e.what}` : `10 acres of ${BF.CROPS[e.what].name.toLowerCase()}`;
         floatOn(e.seat, `Sold ${what} for ${money(e.got)}`, 'bad');
-        FARM_SOUNDS.play('register');
+        FARM_SOUNDS.play('coins');
         renderFarms();
         return D.sold;
       }
@@ -488,7 +488,7 @@
         for (const [k, n] of Object.entries(d.gets)) v.own[k] += n;
         v.hand.splice(v.hand.indexOf(e.card), 1);
         stage({ k: 'buy', seat: e.seat, card: e.card, down: e.down, borrowed: e.borrowed });
-        FARM_SOUNDS.play('register');
+        FARM_SOUNDS.play('buy');
         renderFarms();
         return D.buy;
       }
@@ -1079,7 +1079,7 @@
     const card = S.stage;
     $('stage').innerHTML = '';
     const w = V3.harvest(e.seat, e.crop, year3(e.seat), { amount: e.gross, rate: FAST, hear });
-    const pay = () => { if (S.stage !== card) return; stage(card); FARM_SOUNDS.play('register', 0.8); };
+    const pay = () => { if (S.stage !== card) return; stage(card); FARM_SOUNDS.play('coins'); };
     if (!w) { V3.plot(e.seat); pay(); return null; }
     doing(e.seat, e.label);
     engine(w);

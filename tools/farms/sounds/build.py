@@ -14,7 +14,8 @@ web/games/farms/sounds/CREDITS.md. The sources aren't kept in the repo. To run t
   #   54-casino-sound-effects-cards-dice-chips -> casino/   50-rpg-sound-effects -> rpg/
   #   wooden-dice-on-wodden-table-roll -> wuzzy/1..4.flac   farm-animals -> farm/
   #   20-rustles-dry-leaves -> rustle/   shovel-sound -> shovel.ogg
-  #   engine-loop-heavy-vehicletank -> heavy.wav
+  #   engine-loop-heavy-vehicletank -> heavy.wav   engines-startup-idle-rev -> moto/
+  #   some-sounds-0 -> gears/ (its gear*.wav)
   # the music, into music/ (the names are at the bottom)
   python3 build.py <src folder> [only these]
 """
@@ -149,8 +150,11 @@ def _(i): return room(mix(1.4, (0, unit(hi(casino(f'card-slide-{i + 2}'), 160)),
 def _(i): return room(mix(0.6, (0, unit(casino(f'chips-stack-{i + 1}')), -6), (0, unit(pitch(fm('money-coin-stack'), i - 1)), 0)), 0.07, 0.16)
 @sound('coins', -23, 2)        # a good handful
 def _(i): return room(mix(1.5, (0, unit(rpg('handleCoins' + ('2' if i else ''))), 0), (0.25, unit(pitch(fm('money-coins-pour'), -1 + 2 * i)), -4)), 0.08, 0.2)
-@sound('register', -23)        # sold, to you
-def _(i): return room(mix(1.4, (0, unit(fm('money-register')), 0)), 0.08, 0.2)
+@sound('buy', -23, 3)          # shaken on: the notes counted out, coins put down on the table, and the deed slid over
+def _(i):
+    deed = unit(hi(cut(casino(f'card-shove-{i + 1}'), 0.08, 0.5, 0.01, 0.15), 150))
+    return room(mix(1.7, (0, unit(rpg(f'bookFlip{i + 1}')), -7), (0.12, unit(pitch(fm('money-notes'), -2 - i)), -2),
+                    (0.8, unit(lo(BOARDS[i], 1800)), -5), (0.8, unit(pitch(casino(f'chips-stack-{i + 1}'), -4)), -9), (1.08, deed, -4)), 0.08, 0.18)
 @sound('pay', -25, 2)          # notes counted out
 def _(i): return room(mix(0.9, (0, unit(pitch(fm('money-notes'), -i)), 0)), 0.05, 0.14)
 
@@ -217,8 +221,35 @@ def motor(semis, chug, deep, low):
     t = np.arange(len(x)) / SR
     beat = (0.35 + 0.65 * np.exp(-((t * chug) % 1) * 4.5)) * (1 + 0.12 * np.sin(2 * np.pi * chug / 4 * t))   # one cylinder in four a bit stronger
     return lo(hi(x * ((1 - deep) + deep * beat)[:, None], 45), low)
-@sound('truck', -34)
-def _(i): return loop(motor(3, 24, 0.35, 1300), 8, 1.0)
+def strokes(f, a, b, low, keep):   # every stroke of a real engine ticking over, cut out one by one
+    x = cut(load(f'{SRC}/oga/moto/{f}.mp3'), a, b); e = signal.sosfiltfilt(signal.butter(2, 30, fs=SR, output='sos'), np.abs(x).mean(1))
+    at, _ = signal.find_peaks(e, distance=int(0.035 * SR), height=e.mean())
+    out = []
+    for p in at[2:-2]:
+        y = hi(x[p - int(0.012 * SR):p + int(keep * SR)], low); n = len(y)
+        w = np.ones(n); m = int(0.008 * SR); w[:m] = np.linspace(0, 1, m); w[-n // 2:] = np.cos(np.linspace(0, np.pi / 2, n // 2)) ** 2 if n % 2 == 0 else np.cos(np.linspace(0, np.pi / 2, n // 2 + 1)) ** 2
+        out.append(y * w[:, None] / (np.sqrt((y ** 2).mean()) + 1e-9) * 0.1)
+    return out
+@sound('truck', -31, 1, 96)    # an old farm truck: four slow, uneven cylinders, loose tappets and a bed that rattles
+def _(i):
+    pops, taps = strokes('090913-001', 4, 16, 40, 0.07), strokes('090912-004', 20, 32, 700, 0.03)
+    y = np.zeros((int(9.5 * SR), 2)); t, k = 0.02, 0
+    def put(at, x, db):
+        a = int(at * SR); n = min(len(x), len(y) - a)
+        if n > 0: y[a:a + n] += x[:n] * 10 ** (db / 20)
+    while t < 9.4:
+        c = k % 4                                              # each cylinder has its own weight, and one is a bit late
+        miss = rnd.random() < 0.025
+        put(t, pops[rnd.integers(len(pops))], (0, -3.5, -1.2, -6)[c] + rnd.normal(0, 0.8) - (14 if miss else 0))
+        put(t + 0.012, taps[rnd.integers(len(taps))], (-13, -17, -15, -13)[c] + rnd.normal(0, 1.5))
+        t += (1 + (0, 0.10, -0.03, -0.07)[c] + rnd.normal(0, 0.025)) / 17.5; k += 1
+    y = y + 0.5 * np.tanh(4 * y) / 4 + 0.35 * hi(np.tanh(9 * y) / 9, 250)     # a tired exhaust: rasp a small speaker can carry
+    tin = [unit(hi(trim(rpg(f'metalPot{j}')), 900)) for j in (1, 2, 3)]
+    for a in np.cumsum(rnd.uniform(0.18, 0.7, 24)):            # the tailgate and whatever is lying in the bed
+        for d in (0, rnd.uniform(0.05, 0.09)): put(a + d, fade(tin[rnd.integers(3)], 0.03), rnd.uniform(-31, -24))
+    return loop(lo(y, 5200), 8, 0.06)
+@sound('gear', -30, 2)         # the stick going across
+def _(i): return room(mix(0.6, (0, unit(lo(trim(load(f'{SRC}/oga/gears/gear{(9, 10)[i]:02}.wav')), 3500)), 0)), 0.05, 0.12)
 @sound('tractor', -30)
 def _(i): return loop(motor(-3, 11, 0.85, 2400), 8, 1.0)
 @sound('harvester', -29)       # a bigger machine, with the reel and the straw going through it
@@ -283,11 +314,41 @@ def back_porch():  # our own: easy rolls, with a little tune that comes and goes
                 for i in (2, 6): out += strum(bar + i * e, 'guitar', tones, 44, e * 1.4, 0.01)
         t += len(chords) * 8 * e
     return notes(t + 3.5, *out, *strum(t, 'banjo', (55, 62, 67, 71, 79), 72, 2, 0.05), (t, 2, 'bass', 43, 76), hall=0.14)
+def red_river_valley():  # traditional, on one banjo, as slow as it likes
+    q, out, t = 60 / 66, [], 0.5
+    # (note lengths in beats, notes; 0 is a rest): each line is four bars of four, with two notes before the bar
+    TUNE = [[(.5, 62), (.5, 67), (1.5, 71), (.5, 71), (1, 69), (1, 67), (1, 69), (.5, 67), (.5, 64), (2, 67), (1, 0), (4, 0)],
+            [(.5, 62), (.5, 67), (1, 71), (1, 67), (1, 71), (1, 74), (1.5, 72), (.5, 71), (2, 69), (3, 0), (1, 0)],
+            [(.5, 74), (.5, 72), (1.5, 71), (.5, 71), (1, 69), (1, 67), (1, 69), (1, 71), (2, 74), (3, 72), (1, 0)],
+            [(.5, 64), (.5, 64), (1, 62), (1, 66), (1, 67), (1, 69), (1.5, 71), (.5, 69), (2, 67), (4, 0), (4, 0)]]
+    BARS = [['G', 'G', 'G', 'G'], ['G', 'G', 'D', 'D'], ['G', 'G', 'C', 'C'], ['D', 'G', 'G', 'G']]
+    for verse in range(3):
+        for line, bars in zip(TUNE, BARS):
+            lead, at = {}, -1
+            for d, n in line:
+                if n: lead[round(at * 2)] = (n, d)
+                at += d
+            for b, c in enumerate(bars):
+                root, tones = CH[c]; bar = t + (1 + b * 4) * q
+                out += [(bar, q * 3.6, 'banjo', tones[0], 46), (bar + 2 * q, q * 1.9, 'banjo', tones[1], 38)]    # just the thumb underneath
+                if verse: out += [(bar, q * 3.6, 'bass', root, 50)]
+                held = not any(b * 8 <= i < b * 8 + 8 for i in lead)
+                if held: out += [(bar + (1 + k) * q, q * 2, 'banjo', n, 40 - 3 * k) for k, n in enumerate(tones[1:])]     # and a slow roll where the singer breathes
+                elif verse == 2: out += strum(bar + 2 * q, 'guitar', tones, 30, q * 1.8, 0.03)
+            out += [(t + (1 + i / 2) * q, d * q * 1.5, 'banjo', n, 66) for i, (n, d) in lead.items()]
+            t += 16 * q
+    return notes(t + 5, *out, *strum(t + q, 'banjo', (55, 62, 67, 71), 48, 3, 0.09), (t + q, 3, 'bass', 43, 46), hall=0.2)
 MUSIC = {  # name: (file in music/, fade out in seconds)
     'gone-fishin': ('gone_fishin_by_memoraphile_CC0_0.mp3', 2.5),
     'fishy-menu': ('beary_fishy_menu_screen_by_memoraphile_CC0.mp3', 2.5),
     'home-on-the-range': (home_on_the_range, 0.5),
     'back-porch': (back_porch, 0.5),
+    # slow and simple: one guitar, or one banjo
+    'visit-to-virginia': ('02 - A Visit to Virginia.ogg', 1),
+    'fall-cleaning': ('07 - Fall Cleaning.ogg', 1),
+    'not-quite-there': ('09 - Not Quite There.ogg', 1),
+    'november-lullaby': ('10 - November Lullaby.ogg', 1),
+    'red-river-valley': (red_river_valley, 0.5),
 }
 def music():
     out = os.path.join(GAME, 'music'); os.makedirs(out, exist_ok=True)

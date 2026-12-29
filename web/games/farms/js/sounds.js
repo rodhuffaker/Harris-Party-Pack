@@ -16,10 +16,10 @@
     // on the table
     dice: 3, settle: 2, square: 3, card: 3, paper: 2, deal: 2, trade: 2,
     // money
-    coin: 3, coins: 2, register: 1, pay: 2,
+    coin: 3, coins: 2, buy: 3, pay: 2,
     // on the farm
     chop: 4, crash: 2, plant: 3, reap: 3, bale: 2, pick: 3, moo: 3,
-    rain: 1, hail: 1, bugs: 1, pop: 3,
+    rain: 1, hail: 1, bugs: 1, pop: 3, gear: 2,
     // a few notes on the banjo
     turn: 2, start: 1, newyear: 1, win: 1,
     // these go on and on
@@ -107,28 +107,37 @@
 
   // one machine at a time: it pulls away, runs, and dies down when nobody asks for more
   const FADE = 0.35;
+  const SHIFT = 1.1;          // the truck labours away in low gear for this long, then the driver changes up
   function engine(secs, kind = 'tractor') {
     const clip = kind === 'truck' || kind === 'tractor' || kind === 'harvester' ? clips[kind] : null;
     if (!clip || !S.on || !live() || !(secs > 0)) return;
-    const t = ctx.currentTime, end = t + secs;
+    const t = ctx.currentTime, end = t + secs, truck = kind === 'truck';
     if (motor && (motor.kind !== kind || t > motor.end)) stop();
     if (!motor) {
       const g = ctx.createGain(), src = loop(clip, g);
       g.connect(master);
       g.gain.setValueAtTime(0, t);
-      src.playbackRate.setValueAtTime(0.8, t);
-      motor = { kind, g, src, end };
+      src.playbackRate.setValueAtTime(truck ? 0.6 : 0.8, t);
+      motor = { kind, g, src, end, start: t };
       src.onended = () => g.disconnect();
-      g.gain.setTargetAtTime(1, t, 0.12);
-      src.playbackRate.setTargetAtTime(1, t, 0.4);
-    } else {
-      motor.end = Math.max(motor.end, end);
-      for (const p of [motor.g.gain, motor.src.playbackRate]) { p.cancelScheduledValues(t); p.setTargetAtTime(1, t, 0.2); }
+      if (truck) { const m = motor; setTimeout(() => { if (motor === m && m.end > m.start + SHIFT + 0.5) play('gear', 0.8); }, SHIFT * 1000 - 60); }
+    }
+    const m = motor, vol = m.g.gain, speed = m.src.playbackRate, shift = m.start + SHIFT;
+    m.end = Math.max(m.end, end);
+    vol.cancelScheduledValues(t); speed.cancelScheduledValues(t);
+    vol.setTargetAtTime(1, t, 0.12);
+    if (!truck) speed.setTargetAtTime(1, t, 0.4);
+    else {
+      if (t < shift) speed.setTargetAtTime(1.2, t, 0.5);
+      if (m.end > shift + 0.5) {
+        if (t < shift) { vol.setTargetAtTime(0.55, shift - 0.05, 0.04); vol.setTargetAtTime(1, shift + 0.15, 0.1); }   // off the gas, and on again
+        if (t < shift + 0.15) speed.setTargetAtTime(0.78, Math.max(t, shift - 0.05), 0.07);
+        speed.setTargetAtTime(1.05, Math.max(t, shift + 0.15), 0.9);
+      }
     }
     relevel();
-    const m = motor;
-    m.g.gain.setTargetAtTime(0, m.end, FADE);
-    m.src.playbackRate.setTargetAtTime(0.72, m.end, FADE);
+    vol.setTargetAtTime(0, m.end, FADE);
+    speed.setTargetAtTime(truck ? 0.5 : 0.72, m.end, FADE);
     m.src.stop(m.end + FADE * 6);
   }
   function stop() {
