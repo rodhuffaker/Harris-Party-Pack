@@ -497,7 +497,7 @@
         BF.handOver(v, w, e.give);
         BF.handOver(w, v, e.get);
         stage({ k: 'trade', seat: e.seat, offer: { from: e.seat, to: e.with, give: e.give, get: e.get } });
-        FARM_SOUNDS.play('register');
+        FARM_SOUNDS.play('trade');
         renderFarms();
         return D.trade;
       }
