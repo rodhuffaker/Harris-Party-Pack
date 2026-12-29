@@ -587,7 +587,7 @@ function setTv(on, again) {
 }
 setTv(tv, false);
 
-PACK.bar(document.body, { music: true, rules: $('rules'), settings: [{ title: 'Westbound', toggles: [{
+PACK.bar(document.body, { music: 'settings', rules: $('rules'), settings: [{ title: 'Westbound', toggles: [{
   label: 'Playing on',
   choices: ['Tablet', 'TV'],
   value: tv ? 'TV' : 'Tablet',
