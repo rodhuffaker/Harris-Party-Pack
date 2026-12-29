@@ -60,7 +60,12 @@
 
   <div class="act" id="act">
     <div id="reap" class="reap hidden"></div>
-    <div id="tray" class="tray hidden"><div class="dice" id="die" role="button" tabindex="0" aria-label="Roll the die"><div class="die"></div></div></div>
+    <div id="tray" class="tray hidden" aria-label="The die: drag it, shake it, and flick it up off the top">
+      <div class="tray-hint">Shake the die, then flick it up</div>
+      <div class="dice" id="die"><div class="die"></div></div>
+      <div class="tray-foot"><button id="tray-back" class="seg">Buy, trade or bank</button><button id="tray-roll" class="seg">Or tap to roll</button></div>
+    </div>
+    <button id="to-die" class="big hidden">Back to the die</button>
     <button id="end" class="big hidden">End turn</button>
     <button id="look" class="seg look-btn hidden">👀 Look around</button>
     <p id="status" class="status"></p>

@@ -97,7 +97,8 @@
       $('coach').classList.toggle('hidden', !step);
       fill($('coach'), step ? `<div class="coach-in" role="status"><b>${step.title}</b><p>${step.text}</p><div><button data-coach="ok">Got it</button><button class="plain" data-coach="more">Read more</button></div></div>` : '');
       if (step && step.key !== shown) { shown = step.key; $('game').scrollTop = 0; }
-      const css = step && step.point ? `#game :is(${step.point}) { animation: point 1.5s ease-in-out infinite; }` : '';
+      // (with the die up, whatever is under it is reached through its button)
+      const css = step && step.point ? `#game :is(${step.point})${/tray|payouts/.test(step.point) ? '' : ', #game.rolling #tray-back'} { animation: point 1.5s ease-in-out infinite; }` : '';
       if (glow.textContent !== css) glow.textContent = css;
     }
     $('coach').addEventListener('click', (e) => {

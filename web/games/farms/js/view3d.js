@@ -288,7 +288,7 @@ export function createFarm3D(canvas) {
   function setPos(seat, pos) { if (trucks[seat]) { trucks[seat].pos = pos; trucks[seat].drive = null; placeTrucks(true); } }
 
   // ---- dice ---------------------------------------------------------------------------------
-  const DIE = 1.5;          // big enough to read from the bird's eye view
+  const DIE = 0.8;          // about as big against the board as Settlers' dice are (the roll shows in a corner too)
   function dieFace(n) {
     const c = document.createElement('canvas');
     c.width = c.height = 128;
