@@ -12,7 +12,7 @@
   // how long each kind of moment stays on screen (ms)
   const D = {
     roll: 1300, step: 260, land: 420, newyear: 2600, harvest: 2900, card: 1900, cash: 700, sold: 1400, loan: 500,
-    herd: 600, mod: 300, deal: 1500, skipnext: 500, skipped: 1900, turn: 500, buy: 2400, repay: 400, none: 700, square: 2300, trade: 4200,
+    reap: 1500, herd: 600, mod: 300, deal: 1500, skipnext: 500, skipped: 1900, turn: 500, buy: 2400, repay: 400, none: 700, square: 2300, trade: 4200,
   };
   const STEP = 230;           // a truck cruising one square, in 3D (pulling away or up takes twice that)
   const CPU_ANSWER = 2200;    // a CPU looks an offer over before it answers
@@ -267,7 +267,7 @@
       case 'end': stopLooking(); ev = g.end(seat); break;
       case 'look':
         // Look Around: the phone steers the camera (only between moves on your own turn)
-        if (!V3 || tablet) return false;
+        if (!V3 || tablet || g.phase === 'harvest') return false;
         S.looking = !!m.on;
         V3.lookAround(S.looking);
         if (!S.looking) V3.birdsEye();
@@ -277,7 +277,7 @@
       case 'lk':
         if (V3 && S.looking) V3.lookMove(+m.dx || 0, +m.dy || 0, +m.z || 0);
         return true;
-      case 'buy': ev = g.buy(seat, m.card); break;
+      case 'buy': ev = g.buy(seat, m.card, m.cash === undefined ? undefined : +m.cash); break;
       case 'pass': ev = g.pass(seat, m.card); break;
       case 'borrow': ev = g.borrow(seat, +m.n || 0); break;
       case 'repay': ev = g.repay(seat, +m.n || 0); break;
@@ -364,6 +364,10 @@
         stage({ k: 'roll', seat: e.seat, dice: e.dice });
         MUSIC.sting('dice');
         return D.roll;
+      case 'reap':
+        // a harvest, waiting for its farmer to roll for what it pays
+        stage(Object.assign({}, e, { k: 'reap' }));
+        return D.reap;
       case 'drive':
         return 0;
       case 'jump':
@@ -514,7 +518,7 @@
     if (!g || S.busy || g.turn !== seat || g.phase === 'over') return;
     const m = full ? BF_CPU.nextMove(g, seat) : null;
     if (m && act(seat, m)) return;
-    act(seat, g.phase === 'office' ? { t: 'roll', power: 0.4 + Math.random() * 0.6, angle: Math.random() * 1.2 - 0.6 } : { t: 'end' });
+    act(seat, g.phase === 'after' ? { t: 'end' } : { t: 'roll', power: 0.4 + Math.random() * 0.6, angle: Math.random() * 1.2 - 0.6 });
   }
 
   function finish() {
@@ -524,7 +528,7 @@
     const w = S.players[g.winner];
     face(g.winner);
     $('win-name').textContent = `${w.name} wins!`;
-    $('win-sub').textContent = `Their farm is worth ${money(BF.netWorth(g.players[g.winner]))}, past the ${kmoney(g.target)} goal, in year ${g.players[g.winner].year}.`;
+    $('win-sub').textContent = `Their farm is worth ${money(BF.netWorth(g.players[g.winner]))}, past the ${kmoney(g.target)} goal, with no loan left to pay, in year ${g.players[g.winner].year}.`;
     const order = g.players.slice().sort((a, b) => BF.netWorth(b) - BF.netWorth(a));
     $('standings').innerHTML = order.map((q, i) => `<div class="stand ${q.seat === g.winner ? 'win' : ''}"><b>${i + 1}</b><span class="dot" style="background:${S.players[q.seat].color}"></span>` +
       `<span class="nm">${esc(S.players[q.seat].name)}</span><span class="nw">${money(BF.netWorth(q))}</span>${holdings(q.own, true)}</div>`).join('');
@@ -563,7 +567,8 @@
     st.turn = g.turn;
     st.looking = !!S.looking;
     st.can3d = !!V3 && !tablet;   // (a tablet's board is moved by hand)
-    st.step = g.phase;           // office | after | over
+    st.step = g.phase;           // office | harvest | after | over
+    st.reap = !S.busy && g.reap ? { seat: g.reap.seat, crop: g.reap.crop, label: g.reap.label, units: g.reap.units, mod: g.reap.mod, pays: g.reap.pays } : null;
     st.farms = S.players.map((q, i) => farmFor(i));
     st.limit = BF.LIMIT;
     st.ridges = ridgeRenters();
@@ -574,7 +579,7 @@
       // your deals, as far as the TV has shown them
       st.hand = S.view[seat].hand.map((c) => {
         const d = BF.DEALS[c];
-        return { card: c, title: d.title, text: d.text, price: d.price, down: BF.downPayment(d.price), gets: d.gets, why: S.busy ? null : BF.cantBuy(me, d) };
+        return { card: c, title: d.title, text: d.text, price: d.price, down: BF.downPayment(d.price), least: BF.leastCash(me, d), gets: d.gets, why: S.busy ? null : BF.cantBuy(me, d) };
       });
     } else {
       // "Are you one of these?": farms whose phone is gone, and CPU farms
@@ -733,6 +738,7 @@
       if (p.cpu) tags.push('CPU');
       else if (!p.online) tags.push('phone away');
       if (v.skip) tags.push('misses a turn');
+      if (w >= g.target && v.loan > 0 && g.phase !== 'over') tags.push('loan to pay off');
       row.querySelector('.tag').textContent = tags.join(' · ');
       row.querySelector('.nw').textContent = money(w);
       const bar = row.querySelector('.bar i');
@@ -896,13 +902,17 @@
         html = `<div class="card newyear">${who}<p class="big-line">Happy New Year!</p><p class="sub">Year ${s.year} on the farm</p>` +
           `<div class="lines"><div><span>Winter job</span><b class="good">+${money(s.wages)}</b></div><div><span>10% interest on the loan</span><b class="bad">${s.interest ? '−' + money(s.interest) : '$0'}</b></div></div></div>`;
         break;
+      case 'reap':
+        html = `<div class="card harvest reap">${who}<div class="hv-head">${ICONS[s.crop]}<div><p class="big-line">${esc(s.label)}</p><p class="sub">${s.crop === 'cattle' ? `${s.units} head` : `${s.units * 10} acres`}${s.mod !== 1 ? ` <span class="mod ${s.mod > 1 ? 'up' : 'down'}">${times(s.mod)}</span>` : ''}</p></div></div>` +
+          `<div class="pays">${s.pays.map((n, i) => `<div>${dieFace(i + 1)}<b>${money(n)}</b></div>`).join('')}</div></div>`;
+        break;
       case 'harvest': {
         const e = s.e;
         const unit = e.crop === 'cattle' ? `${e.units} head` : `${e.units * 10} acres`;
         const modTxt = e.mod !== 1 ? ` <span class="mod ${e.mod > 1 ? 'up' : 'down'}">${times(e.mod)}</span>` : '';
         html = `<div class="card harvest">${who}<div class="hv-head">${ICONS[e.crop]}<div><p class="big-line">${esc(e.label)}</p><p class="sub">${unit}</p></div>${dieFace(e.die)}</div>` +
           `<div class="lines"><div><span>${money(e.per)} ${e.crop === 'cattle' ? 'a head' : 'a field'} × ${e.units}${modTxt}</span><b class="good">+${money(e.gross)}</b></div>` +
-          (e.hire ? `<div><span>${e.crop === 'hay' ? 'Hired a tractor' : 'Hired a harvest crew'}</span><b class="bad">−${money(e.hire)}</b></div>` : '') + '</div></div>';
+          (e.hire ? `<div><span>Hired ${e.hireTo >= 0 ? `${esc(S.players[e.hireTo].name)}’s` : 'a'} ${BF.HIRE[e.crop].need}</span><b class="bad">−${money(e.hire)}</b></div>` : '') + '</div></div>';
         break;
       }
       case 'card': {
@@ -916,7 +926,7 @@
         const d = BF.DEALS[s.card];
         const pics = Object.keys(d.gets).map((k) => ICONS[k]).join('');
         html = `<div class="card buy">${who}<p class="sub">bought</p><div class="buy-pics">${pics}</div><p class="big-line">${esc(d.title)}</p>` +
-          `<div class="lines"><div><span>Price</span><b>${money(d.price)}</b></div><div><span>Down payment</span><b class="bad">−${money(s.down)}</b></div><div><span>Added to the loan</span><b>${money(s.borrowed)}</b></div></div></div>`;
+          `<div class="lines"><div><span>Price</span><b>${money(d.price)}</b></div><div><span>${s.borrowed ? 'Cash down' : 'Paid in cash'}</span><b class="bad">−${money(s.down)}</b></div>${s.borrowed ? `<div><span>Added to the loan</span><b>${money(s.borrowed)}</b></div>` : ''}</div></div>`;
         break;
       }
       case 'offer':
@@ -999,14 +1009,14 @@
     const p = S.players[seat];
     const b = $('banner');
     if (seat === null || !p) { b.classList.add('hidden'); return; }
-    b.innerHTML = `<span class="dot" style="background:${p.color}"></span><b>${esc(p.name)}</b> ${p.cpu ? '<span>is thinking…</span>' : S.g.phase === 'office' ? '<span>Flick the die on your phone</span>' : '<span>Finishing up</span>'}`;
+    b.innerHTML = `<span class="dot" style="background:${p.color}"></span><b>${esc(p.name)}</b> ${p.cpu ? '<span>is thinking…</span>' : S.g.phase === 'harvest' ? '<span>Roll for the harvest</span>' : S.g.phase === 'office' ? '<span>Flick the die on your phone</span>' : '<span>Finishing up</span>'}`;
     b.classList.remove('hidden');
   }
 
   // between moves: the whole board from above, with nothing over it but whose turn it is
   function overhead() {
     if (!V3) return;
-    if (!S.g.offer) $('stage').innerHTML = '';   // (an offer stays up until it's answered)
+    if (!S.g.offer && !S.g.reap) $('stage').innerHTML = '';   // (an offer stays up until it's answered, and a harvest until it's rolled for)
     V3.hideDie();
     V3.birdsEye();
     banner(S.g.turn);
@@ -1021,6 +1031,7 @@
 
   const after = (ms, fn) => setTimeout(fn, ms / FAST);
   function three(e) {
+    if (e.k !== 'roll') V3.hideDie();   // (it never lies about in the next shot)
     $('year3').innerHTML = $('year').innerHTML;
     switch (e.k) {
       case 'roll': {
@@ -1033,6 +1044,9 @@
         after(DICEPATH.DUR * 1000, () => { $('stage').innerHTML = `<div class="rolled">${e.dice.map(dieFace).join('')}<b>${e.n}</b></div>`; MUSIC.sting('land'); });
         return DICEPATH.DUR * 1000 + 1300;
       }
+      case 'reap':
+        V3.birdsEye(true);   // (rolled over the whole board, like every other roll)
+        return null;
       case 'drive':
         S.rolling = false;
         return 0;

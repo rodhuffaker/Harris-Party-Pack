@@ -38,7 +38,7 @@
 
     // things may have changed since the last message: keep the draft to what's really there
     function tidy() {
-      const mine = st.turn === st.you;
+      const mine = st.turn === st.you && st.step !== 'harvest';
       const o = incoming(st);
       if (draft && draft.reply && (!o || o.id !== draft.reply)) draft = null;
       if (draft && !draft.reply && !mine) draft = null;
@@ -110,6 +110,7 @@
         return `<h3 class="tr-title">Your offer to ${esc(farm(o.to).name)}</h3>${sheet(o, true)}<p class="dim empty">Waiting for ${esc(farm(o.to).name)}…</p><button type="button" class="seg" data-do="withdraw">Take it back</button>`;
       }
       if (draft) return editor();
+      if (st.turn === st.you && st.step === 'harvest') return '<p class="dim empty">Roll for your harvest first.</p>';
       if (st.turn === st.you) return '<p class="dim empty">Nobody is around to trade with.</p>';
       return '<p class="dim empty">You can offer a trade on your turn.</p>';
     }
