@@ -119,6 +119,7 @@
     $('game').classList.remove('watch');
     const me = st.farms[st.you];
     $('me-dot').style.background = me.color;
+    $('act').style.setProperty('--dots', me.color);   // your die has your color's dots
     $('me-name').textContent = me.name;
     const sq = BF.SQUARES[me.pos];
     $('me-when').textContent = `· ${sq.kind === 'newyear' ? 'New Year' : sq.name}, year ${me.year}`;
