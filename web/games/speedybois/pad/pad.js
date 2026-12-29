@@ -118,8 +118,8 @@
       g.translate(66, part === 'hat' || part === 'crest' ? 88 : part === 'eyes' || part === 'mouth' ? 68 : 76); g.scale(s, s);
       LOOK.head(g, l, { t: 0.1, rim: '#ffffff60' });
     } else {
-      const top = part === 'suit' || part === 'emblem' || part === 'belt', s = part === 'emblem' ? 2.7 : top ? 1.9 : part === 'back' ? 1 : v === 'flip' ? 0.8 : 1.15;
-      g.translate(part === 'back' ? 86 : 64, part === 'emblem' ? 232 : top ? 172 : 128); g.scale(s, s);
+      const top = part === 'suit' || part === 'emblem' || part === 'belt', s = part === 'emblem' ? 3 : top ? 2 : part === 'back' ? 0.95 : v === 'flip' ? 0.8 : v === 'fist' ? 0.92 : 1.05;
+      g.translate(part === 'back' ? 92 : 64, part === 'emblem' ? 284 : top ? 206 : 128); g.scale(s, s);
       if (top) { l.back = 'none'; }
       LOOK.draw(g, l, part === 'dance' ? 'dance:' + v : top ? 'dance:fist' : part === 'back' ? 'run' : 'stand', { t: part === 'dance' ? 0.33 : top ? 0.66 : 0.2, run: 1.1, v: part === 'back' ? 0.8 : 0, rim: '#ffffff60' });
     }
@@ -195,7 +195,7 @@
     if (!r.width || !r.height) return;
     const w = Math.round(r.width * dpr), h = Math.round(r.height * dpr);
     if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
-    const g = cv.getContext('2d'), t = now / 1000, s = Math.min(h / 135, w / 125);
+    const g = cv.getContext('2d'), t = now / 1000, s = Math.min(h / 138, w / 120);
     g.clearRect(0, 0, w, h);
     g.save(); g.translate(w / 2, h * 0.95);
     g.fillStyle = '#0b0c1660'; g.beginPath(); g.ellipse(0, 0, s * 34, s * 5, 0, 0, 7); g.fill();
