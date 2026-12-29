@@ -3,14 +3,17 @@
 // as they buy, the trucks driving round, the dice, and the camera that flies between them for
 // each moment of a turn. tv.js drives it through window.FARM3D_CREATE.
 import * as THREE from './vendor/three.module.min.js';
+import { T, N, HALF, IN, PARCELS, PARCEL_ORDER, RIDGE_SPOTS, at as mapAt, height } from './view/land.js';
+import { breeze, single } from './view/models.js';
+import { flag, wood } from './view/paint.js';
+import { buildValley } from './view/valley.js';
+import { buildCountry } from './view/country.js';
+import { createHerd } from './view/herd.js';
+import { createFarmyard } from './view/farmyard.js';
 
 const SQ = window.BF.SQUARES;
 const { ICONS, MARKS, SEASON } = window.BF_ART;
 const DP = window.DICEPATH;
-const T = 1.4;            // a board square, in world units
-const N = 14;             // squares along a side (14 x 4 - 4 = 52)
-const HALF = (N * T) / 2;
-const IN = (N - 2) * T;   // the valley inside the ring
 const TILE_Y = 0.32;      // the top of a square
 const SEASON_COL = { winter: '#e4edf3', spring: '#d4e8ad', summer: '#f4df92', fall: '#f1bf84' };
 const CROP_COL = { hay: '#e2b44a', orchard: '#d8342a', wheat: '#d9a73a', cattle: '#8a5a3a', corn: '#e0b81e' };
@@ -36,7 +39,7 @@ function outward(i) {
   return v.normalize();
 }
 // the valley, in map units: u across (0 west, 1 east), v down (0 north, 1 south)
-const uv = (u, v, y = 0) => new THREE.Vector3(-IN / 2 + u * IN, y, -IN / 2 + v * IN);
+const uv = (u, v, y = 0) => { const [x, z] = mapAt(u, v); return new THREE.Vector3(x, y, z); };
 
 // ---- textures drawn on a canvas -----------------------------------------------------------
 const svgImages = {};
@@ -97,311 +100,17 @@ function tileTexture(i) {
   return tex;
 }
 
-// ---- small models ------------------------------------------------------------------------
+// ---- what the effects are made of ------------------------------------------------------------
 const mat = (color, o = {}) => new THREE.MeshStandardMaterial(Object.assign({ color, roughness: 0.85 }, o));
 const M = {
-  pine: mat('#2e6b35'), sage: mat('#8aa070'),
-  wood: mat('#7a4a2a'), dirt: mat('#8a6a3e'), grass: mat('#6f9a43'), white: mat('#f7f4ee'), black: mat('#2e2622'),
-  hay: mat('#e2b44a'), wheat: mat('#e8c25a'), stalk: mat('#5f9a3c'), cob: mat('#f4cd3d'), leaf: mat('#4f8a34'), trunk: mat('#6b4423'),
-  apple: mat('#d8342a', { roughness: 0.5 }), barn: mat('#a8322a'), roof: mat('#5b5f66'), trim: mat('#f7eed6'), glass: mat('#bfe3ff', { roughness: 0.2 }),
-  tire: mat('#222222'), hub: mat('#cccccc'), pink: mat('#f2a9a0'), green: mat('#3f9a3c'), red: mat('#d8342a'), gold: mat('#f2c23b', { metalness: 0.6, roughness: 0.3 }),
+  white: mat('#f7f4ee'), black: mat('#2e2622'), hay: mat('#e2b44a'), wheat: mat('#e8c25a'), stalk: mat('#5f9a3c'), cob: mat('#f4cd3d'), leaf: mat('#4f8a34'),
+  apple: mat('#d8342a', { roughness: 0.5 }), gold: mat('#f2c23b', { metalness: 0.6, roughness: 0.3 }),
 };
-const box = (w, h, d, m) => { const g = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); g.castShadow = true; g.receiveShadow = true; return g; };
-const cyl = (r, h, m, seg = 12) => { const g = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, seg), m); g.castShadow = true; return g; };
-const ball = (r, m, seg = 10) => { const g = new THREE.Mesh(new THREE.SphereGeometry(r, seg, Math.max(6, seg - 2)), m); g.castShadow = true; return g; };
-const at = (o, x, y, z) => { o.position.set(x, y, z); return o; };
-
+// a pickup in the farmer's color, looking along +x
 function truck(color) {
   const g = new THREE.Group();
-  const paint = mat(color, { roughness: 0.45, metalness: 0.15 });
-  g.add(at(box(0.9, 0.26, 0.5, paint), 0, 0.27, 0));         // bed and body
-  g.add(at(box(0.42, 0.26, 0.46, paint), 0.12, 0.52, 0));    // cab
-  g.add(at(box(0.05, 0.18, 0.4, M.glass), 0.34, 0.54, 0));    // windscreen
-  g.add(at(box(0.3, 0.16, 0.47, M.glass), 0.1, 0.54, 0));     // side windows
-  for (const [x, z] of [[0.28, 0.26], [0.28, -0.26], [-0.28, 0.26], [-0.28, -0.26]]) {
-    const w = cyl(0.13, 0.1, M.tire);
-    w.rotation.x = Math.PI / 2;
-    g.add(at(w, x, 0.14, z));
-  }
-  // a hay bale in the back
-  const bale = cyl(0.12, 0.3, M.hay);
-  bale.rotation.x = Math.PI / 2;
-  g.add(at(bale, -0.26, 0.5, 0));
-  g.scale.setScalar(0.95);
-  return g;
-}
-
-function cow() {
-  const g = new THREE.Group();
-  g.add(at(box(0.44, 0.22, 0.22, M.white), 0, 0.26, 0));
-  g.add(at(box(0.16, 0.1, 0.23, M.black), -0.06, 0.34, 0));
-  g.add(at(box(0.16, 0.16, 0.16, M.white), 0.27, 0.32, 0));
-  g.add(at(box(0.06, 0.08, 0.14, M.pink), 0.36, 0.28, 0));
-  for (const [x, z] of [[0.15, 0.07], [0.15, -0.07], [-0.15, 0.07], [-0.15, -0.07]]) g.add(at(box(0.05, 0.16, 0.05, M.black), x, 0.08, z));
-  return g;
-}
-function tree() {
-  const g = new THREE.Group();
-  g.add(at(cyl(0.05, 0.32, M.trunk, 6), 0, 0.16, 0));
-  g.add(at(ball(0.22, M.leaf), 0, 0.44, 0));
-  for (let k = 0; k < 5; k++) { const a = k * 1.3; g.add(at(ball(0.04, M.apple, 6), Math.cos(a) * 0.18, 0.4 + (k % 2) * 0.12, Math.sin(a) * 0.18)); }
-  return g;
-}
-function tractor() {
-  const g = new THREE.Group();
-  g.add(at(box(0.5, 0.18, 0.28, M.green), 0.05, 0.22, 0));
-  g.add(at(box(0.2, 0.26, 0.26, M.green), -0.08, 0.42, 0));
-  g.add(at(box(0.18, 0.16, 0.27, M.glass), -0.08, 0.46, 0));
-  for (const [x, z, r] of [[-0.14, 0.17, 0.16], [-0.14, -0.17, 0.16], [0.22, 0.15, 0.09], [0.22, -0.15, 0.09]]) { const w = cyl(r, 0.08, M.tire); w.rotation.x = Math.PI / 2; g.add(at(w, x, r, z)); }
-  return g;
-}
-function harvester() {
-  const g = new THREE.Group();
-  g.add(at(box(0.56, 0.3, 0.34, M.red), 0, 0.3, 0));
-  g.add(at(box(0.18, 0.18, 0.26, M.glass), 0.14, 0.54, 0));
-  g.add(at(box(0.12, 0.1, 0.62, M.gold), 0.38, 0.14, 0));
-  for (const [x, z, r] of [[0.08, 0.2, 0.14], [0.08, -0.2, 0.14], [-0.2, 0.18, 0.09], [-0.2, -0.18, 0.09]]) { const w = cyl(r, 0.08, M.tire); w.rotation.x = Math.PI / 2; g.add(at(w, x, r, z)); }
-  return g;
-}
-
-// one 10-acre field on a farm: a patch of ground with its crop on it
-function patch(kind, size) {
-  const g = new THREE.Group();
-  const s = size * 0.92;
-  const ground = { hay: '#c9a64a', wheat: '#d9b25a', corn: '#6a5a3a', orchard: '#7aa24c' }[kind];
-  g.add(at(box(s, 0.06, s, mat(ground)), 0, 0.03, 0));
-  const rows = 3;
-  for (let a = 0; a < rows; a++) {
-    for (let b = 0; b < rows; b++) {
-      const x = (a - 1) * s * 0.3, z = (b - 1) * s * 0.3;
-      if (kind === 'hay') {
-        if ((a + b) % 2) continue;
-        const bale = cyl(0.11, 0.18, M.hay);
-        bale.rotation.z = Math.PI / 2;
-        g.add(at(bale, x, 0.17, z));
-      } else if (kind === 'wheat') {
-        // a standing sheaf: a cone of stalks with a band round its middle
-        const sheaf = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.34, 7), M.wheat);
-        sheaf.castShadow = true;
-        g.add(at(sheaf, x, 0.23, z));
-        g.add(at(cyl(0.06, 0.03, M.trunk, 7), x, 0.2, z));
-      } else if (kind === 'corn') {
-        const st = box(0.06, 0.46, 0.06, M.stalk);
-        g.add(at(st, x, 0.26, z));
-        g.add(at(box(0.07, 0.12, 0.07, M.cob), x + 0.05, 0.3, z));
-      } else if (kind === 'orchard') {
-        if ((a + b) % 2) continue;
-        g.add(at(tree(), x, 0.06, z));
-      }
-    }
-  }
-  return g;
-}
-
-// ---- the valley in the middle of the board --------------------------------------------------
-// Laid out like a classic farm board: six farm parcels between a winding river and two dirt
-// roads, timber down the west side, grazing ridges along the north and south, and the game's
-// sign in the south-east corner. Map units: u across, v down, both 0 to 1.
-const PARCELS = [
-  { name: 'west', poly: [[0.17, 0.13], [0.41, 0.13], [0.41, 0.555], [0.17, 0.555]], yard: { u: 0.29, v: 0.345, w: 0.22, d: 0.39 } },
-  { name: 'southwest', poly: [[0.17, 0.595], [0.53, 0.595], [0.6, 0.86], [0.17, 0.86]], yard: { u: 0.365, v: 0.73, w: 0.33, d: 0.24 } },
-  { name: 'southeast', poly: [[0.63, 0.595], [0.97, 0.595], [0.97, 0.74], [0.85, 0.86], [0.66, 0.86]], yard: { u: 0.79, v: 0.69, w: 0.28, d: 0.16 } },
-  { name: 'east', poly: [[0.6, 0.13], [0.66, 0.13], [0.79, 0.305], [0.97, 0.305], [0.97, 0.555], [0.75, 0.555]], yard: { u: 0.845, v: 0.43, w: 0.21, d: 0.2 } },
-  { name: 'northeast', poly: [[0.7, 0.13], [0.97, 0.13], [0.97, 0.265], [0.8, 0.265]], yard: { u: 0.865, v: 0.197, w: 0.18, d: 0.12 } },
-  { name: 'middle', poly: [[0.44, 0.13], [0.5, 0.13], [0.7, 0.555], [0.44, 0.555]], yard: { u: 0.535, v: 0.41, w: 0.15, d: 0.24 } },
-];
-const PARCEL_ORDER = [0, 1, 2, 3, 5, 4];   // seat -> parcel: the roomiest first
-const RIVER = [[0.5, -0.02], [0.53, 0.1], [0.58, 0.22], [0.66, 0.36], [0.73, 0.5], [0.8, 0.575], [0.9, 0.57], [1.02, 0.55]];
-const CANAL = [[0.73, 0.52], [0.62, 0.6], [0.6, 0.72], [0.63, 0.86], [0.66, 1.02]];
-const ROADS = [
-  [[0.14, 0.575], [1.0, 0.575]],     // across the valley
-  [[0.425, 0.12], [0.425, 0.575]],   // north from the crossroads
-  [[0.77, 0.285], [1.0, 0.285]],     // out to the east road
-];
-
-// words lying on the ground (or on a sign)
-function textPlane(text, w, h, o = {}) {
-  const c = document.createElement('canvas');
-  c.width = 512; c.height = Math.round(512 * h / w);
-  const x = c.getContext('2d');
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  const draw = () => {
-    x.clearRect(0, 0, c.width, c.height);
-    if (o.bg) { x.fillStyle = o.bg; x.fillRect(0, 0, c.width, c.height); }
-    x.textAlign = 'center';
-    x.textBaseline = 'middle';
-    x.fillStyle = o.color || '#3c2d20';
-    const lines = String(text).split('\n');
-    const fs = o.size || Math.min(c.height / lines.length * 0.7, 90);
-    x.font = `${o.weight || 800} ${fs}px ${o.font || 'Rubik, sans-serif'}`;
-    lines.forEach((l, k) => x.fillText(l, 256, (c.height / lines.length) * (k + 0.5), 490));
-    tex.needsUpdate = true;
-  };
-  draw();
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(draw);
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: tex, transparent: !o.bg, roughness: 0.9 }));
-  if (!o.upright) m.rotation.x = -Math.PI / 2;
-  return m;
-}
-
-// a flat shape on the ground from a map polygon
-function ground(poly, color, y) {
-  const sh = new THREE.Shape(poly.map(([u, v]) => { const p = uv(u, v); return new THREE.Vector2(p.x, -p.z); }));
-  const m = new THREE.Mesh(new THREE.ShapeGeometry(sh), mat(color));
-  m.rotation.x = -Math.PI / 2;
-  m.position.y = y;
-  m.receiveShadow = true;
-  return m;
-}
-
-// a ribbon along a smooth line through map points (the river, the canal, the roads)
-function ribbon(points, width, color, y, smooth = true) {
-  const pts = points.map(([u, v]) => uv(u, v, y));
-  const curve = smooth ? new THREE.CatmullRomCurve3(pts) : null;
-  const along = smooth ? curve.getSpacedPoints(90) : pts;
-  const pos = [];
-  for (let k = 0; k < along.length; k++) {
-    const a = along[Math.max(0, k - 1)], b = along[Math.min(along.length - 1, k + 1)];
-    const dir = b.clone().sub(a).setY(0).normalize();
-    const side = new THREE.Vector3(-dir.z, 0, dir.x).multiplyScalar(width / 2);
-    const p = along[k];
-    pos.push(p.x + side.x, y, p.z + side.z, p.x - side.x, y, p.z - side.z);
-  }
-  const idx = [];
-  for (let k = 0; k < along.length - 1; k++) { const q = k * 2; idx.push(q, q + 2, q + 1, q + 1, q + 2, q + 3); }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setIndex(idx);
-  g.computeVertexNormals();
-  const m = new THREE.Mesh(g, mat(color, { roughness: 0.5, side: THREE.DoubleSide }));
-  m.receiveShadow = true;
-  return m;
-}
-
-function pine(s = 1) {
-  const g = new THREE.Group();
-  g.add(at(cyl(0.05 * s, 0.2 * s, M.trunk, 5), 0, 0.1 * s, 0));
-  const c1 = new THREE.Mesh(new THREE.ConeGeometry(0.3 * s, 0.55 * s, 7), M.pine);
-  const c2 = new THREE.Mesh(new THREE.ConeGeometry(0.22 * s, 0.45 * s, 7), M.pine);
-  c1.castShadow = c2.castShadow = true;
-  g.add(at(c1, 0, 0.42 * s, 0), at(c2, 0, 0.72 * s, 0));
-  return g;
-}
-function hill(w, h, d, color) {
-  const m = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), mat(color));
-  m.scale.set(w, h, d);
-  m.castShadow = m.receiveShadow = true;
-  return m;
-}
-
-// where each ridge's renter puts up a flag and grazes cattle: [u, v] spots, the first for the flag
-const RIDGE_SPOTS = [
-  [[0.2, 0.03], [0.06, 0.04], [0.1, 0.02], [0.17, 0.07], [0.04, 0.08]],
-  [[0.36, 0.03], [0.45, 0.04], [0.55, 0.025], [0.72, 0.035], [0.83, 0.03], [0.92, 0.04], [0.5, 0.085], [0.77, 0.085]],
-  [[0.03, 0.3], [0.03, 0.42], [0.12, 0.6], [0.04, 0.7], [0.11, 0.78], [0.03, 0.85], [0.12, 0.36], [0.05, 0.57]],
-  [[0.2, 0.965], [0.26, 0.97], [0.34, 0.905], [0.4, 0.975], [0.55, 0.9], [0.6, 0.97], [0.68, 0.91], [0.72, 0.97], [0.3, 0.92], [0.5, 0.97]],
-];
-
-function buildValley(scene) {
-  const group = new THREE.Group();
-  scene.add(group);
-  let seed = 11;
-  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  // dry grass under everything, then the parcels
-  const base = box(IN - 0.06, 0.26, IN - 0.06, mat('#d9c46e'));
-  base.position.y = 0.13;
-  base.receiveShadow = true;
-  group.add(base);
-  for (const p of PARCELS) {
-    group.add(ground(p.poly, '#3f7a2e', 0.262));
-    const inset = shrink(p.poly, 0.006);
-    group.add(ground(inset, '#9cc95a', 0.266));
-  }
-  // the river, the canal and the roads
-  group.add(ribbon(RIVER, 0.62, '#2f6e3a', 0.268), ribbon(RIVER, 0.42, '#3d8fd0', 0.272));
-  group.add(ribbon(CANAL, 0.4, '#2f6e3a', 0.268), ribbon(CANAL, 0.24, '#3d8fd0', 0.272));
-  for (const r of ROADS) group.add(ribbon(r, 0.2, '#b5533c', 0.27, false));
-  // bridges where the roads cross the water
-  for (const [u, v, rot] of [[0.775, 0.575, 0], [0.6, 0.575, 0], [0.743, 0.285, 0]]) {
-    const b = at(box(0.6, 0.06, 0.34, M.wood), uv(u, v).x, 0.3, uv(u, v).z);
-    b.rotation.y = rot;
-    group.add(b);
-  }
-  // timber all down the west side, with a knob of pines in the north-west corner
-  group.add(ground([[0, 0], [0.22, 0], [0.22, 0.1], [0.15, 0.12], [0.15, 0.92], [0, 0.92]], '#2f6b2a', 0.264));
-  for (let k = 0; k < 70; k++) {
-    const u = 0.02 + rnd() * 0.11, v = 0.03 + rnd() * 0.86;
-    const pnt = uv(u, v);
-    group.add(at(pine(0.9 + rnd() * 0.6), pnt.x, 0.26, pnt.z));
-  }
-  for (let k = 0; k < 10; k++) { const pnt = uv(0.13 + rnd() * 0.08, 0.02 + rnd() * 0.07); group.add(at(pine(0.8 + rnd() * 0.4), pnt.x, 0.26, pnt.z)); }
-  // the grazing ridges: low hills and sagebrush along the north and the south
-  for (const [u0, u1, v0, v1, n] of [[0.26, 0.98, 0.015, 0.1, 9], [0.17, 0.78, 0.89, 0.985, 8]]) {
-    for (let k = 0; k < n; k++) {
-      const u = u0 + ((k + 0.5) / n) * (u1 - u0), v = (v0 + v1) / 2 + (rnd() - 0.5) * 0.02;
-      const h = hill(0.9 + rnd() * 0.5, 0.35 + rnd() * 0.3, 0.55 + rnd() * 0.2, k % 2 ? '#c9b064' : '#bba257');
-      const pnt = uv(u, v);
-      h.position.set(pnt.x, 0.26, pnt.z);
-      group.add(h);
-    }
-    for (let k = 0; k < 26; k++) {
-      const pnt = uv(u0 + rnd() * (u1 - u0), v0 + rnd() * (v1 - v0));
-      group.add(at(ball(0.08 + rnd() * 0.05, M.sage, 6), pnt.x, 0.3, pnt.z));
-    }
-  }
-  // each label reads the right way up from its own edge of the board
-  const label = (text, u, v, w, color, rot = 0, y = 0.95) => { const t = textPlane(text, w, w / 6, { color, weight: 800 }); const pnt = uv(u, v); t.position.set(pnt.x, y, pnt.z); t.rotation.z = rot; group.add(t); };
-  // the four ridges you can rent for grazing (rules.js RIDGES, in the same order)
-  label('North Ridge · 30 head', 0.62, 0.06, 4.6, '#6a4f1c', Math.PI);
-  label('South Ridge · 50 head', 0.46, 0.935, 4.6, '#6a4f1c');
-  label('Timberline · 40 head', 0.07, 0.5, 4.6, '#eaf3d2', -Math.PI / 2);
-  label('Pine Knob · 20 head', 0.11, 0.105, 2.6, '#eaf3d2', Math.PI, 1.7);
-  // the game's sign in the south-east corner
-  const sign = new THREE.Group();
-  sign.add(at(box(0.08, 1.2, 0.08, M.wood), -0.9, 0.6, 0), at(box(0.08, 1.2, 0.08, M.wood), 0.9, 0.6, 0));
-  sign.add(at(box(2.3, 1.0, 0.08, M.barn), 0, 1.15, 0));
-  const words = textPlane('Game of\nFarms', 2.1, 0.86, { upright: true, color: '#fff3d6', font: '"Abril Fatface", Georgia, serif', weight: 400 });
-  words.position.set(0, 1.15, 0.05);
-  sign.add(words);
-  const sp = uv(0.89, 0.93);
-  sign.position.set(sp.x, 0.26, sp.z);
-  sign.rotation.y = -0.35;
-  group.add(sign);
-  return { group };
-}
-
-// a polygon pulled in toward its middle (for the parcels' dark green edges)
-function shrink(poly, by) {
-  const cu = poly.reduce((a, p) => a + p[0], 0) / poly.length, cv = poly.reduce((a, p) => a + p[1], 0) / poly.length;
-  return poly.map(([u, v]) => { const du = u - cu, dv = v - cv, l = Math.hypot(du, dv) || 1; return [u - (du / l) * by * 1.4, v - (dv / l) * by * 1.4]; });
-}
-
-// a fence of posts and rails round a parcel, in the farmer's color
-function fenceAround(poly, paint) {
-  const g = new THREE.Group();
-  const pts = shrink(poly, 0.01).map(([u, v]) => uv(u, v, 0.27));
-  for (let k = 0; k < pts.length; k++) {
-    const a = pts[k], b = pts[(k + 1) % pts.length];
-    const len = a.distanceTo(b);
-    const rail = box(len, 0.06, 0.05, paint);
-    rail.position.copy(a.clone().lerp(b, 0.5)).setY(0.45);
-    rail.rotation.y = Math.atan2(-(b.z - a.z), b.x - a.x);
-    g.add(rail);
-    const posts = Math.max(1, Math.round(len / 0.9));
-    for (let q = 0; q < posts; q++) g.add(at(box(0.08, 0.32, 0.08, M.wood), a.x + (b.x - a.x) * q / posts, 0.42, a.z + (b.z - a.z) * q / posts));
-  }
-  return g;
-}
-
-// the farmer's name on a little sign by the house
-function nameSign(name, color) {
-  const g = new THREE.Group();
-  g.add(at(box(0.05, 0.5, 0.05, M.wood), -0.45, 0.25, 0), at(box(0.05, 0.5, 0.05, M.wood), 0.45, 0.25, 0));
-  g.add(at(box(1.1, 0.34, 0.05, mat(color)), 0, 0.5, 0));
-  const t = textPlane(name, 1.04, 0.3, { upright: true, color: '#fff', bg: color });
-  t.position.set(0, 0.5, 0.03);
-  g.add(t);
+  g.add(single('pickup', color), single('pickupTrim'));
+  g.scale.setScalar(1.05);
   return g;
 }
 
@@ -429,56 +138,22 @@ export function createFarm3D(canvas) {
   sun.shadow.normalBias = 0.02;
   scene.add(sun);
 
-  // the countryside around the board: rolling grass and a patchwork of far fields
-  const land = new THREE.Mesh(new THREE.PlaneGeometry(160, 160), mat('#78a648'));
-  land.rotation.x = -Math.PI / 2;
-  land.receiveShadow = true;
-  scene.add(land);
-  const patchCols = ['#8fb85a', '#c9b25a', '#6a9440', '#a8c070', '#d8c27a'];
-  for (let k = 0; k < 60; k++) {
-    const a = (k / 60) * Math.PI * 2 + (k % 3) * 0.2, d = 18 + (k % 5) * 6;
-    const p = new THREE.Mesh(new THREE.PlaneGeometry(5 + (k % 4), 4 + (k % 3)), mat(patchCols[k % patchCols.length]));
-    p.rotation.x = -Math.PI / 2;
-    p.rotation.z = a;
-    p.position.set(Math.cos(a) * d, 0.01 + k * 0.0004, Math.sin(a) * d);
-    p.receiveShadow = true;
-    scene.add(p);
-  }
-  // trees and a windmill out past the board
-  for (let k = 0; k < 26; k++) {
-    const a = (k / 26) * Math.PI * 2 + 0.13, d = 15 + (k % 4) * 1.4;
-    const t = tree();
-    t.scale.setScalar(2.2 + (k % 3) * 0.5);
-    t.position.set(Math.cos(a) * d, 0, Math.sin(a) * d);
-    scene.add(t);
-  }
-  const mill = new THREE.Group();
-  mill.add(at(cyl(0.12, 4, M.wood, 6), 0, 2, 0));
-  const blades = new THREE.Group();
-  for (let k = 0; k < 8; k++) { const b = box(0.12, 1.2, 0.02, M.trim); b.position.y = 0.6; const arm = new THREE.Group(); arm.add(b); arm.rotation.z = (k / 8) * Math.PI * 2; blades.add(arm); }
-  blades.position.set(0, 4, 0.12);
-  mill.add(blades);
-  mill.position.set(-14, 0, -13);
-  scene.add(mill);
-  const barnBig = new THREE.Group();
-  barnBig.add(at(box(2.4, 1.6, 1.8, M.barn), 0, 0.8, 0));
-  const roofG = new THREE.CylinderGeometry(1.3, 1.3, 2.6, 3, 1);
-  const roof = new THREE.Mesh(roofG, M.roof);
-  roof.rotation.z = Math.PI / 2;
-  roof.rotation.x = Math.PI / 6;
-  roof.position.y = 1.9;
-  roof.castShadow = true;
-  barnBig.add(roof);
-  barnBig.add(at(box(0.8, 1, 0.05, M.trim), 0, 0.5, 0.92));
-  barnBig.add(at(cyl(0.5, 3.2, mat('#cfd6d9'), 14), 1.8, 1.6, 0));
-  barnBig.position.set(14, 0, -13);
-  barnBig.rotation.y = -0.6;
-  scene.add(barnBig);
+  const country = buildCountry(scene);
 
   // the board: a wooden frame with the 52 weeks on it
-  const rim = box(N * T + 0.6, 0.2, N * T + 0.6, mat('#6a3f22'));
-  rim.position.y = 0.1;
-  scene.add(rim);
+  const RIM = N * T + 0.6, frameMat = new THREE.MeshStandardMaterial({ map: wood, color: '#8a5632', roughness: 0.6 });
+  for (let k = 0; k < 4; k++) {
+    // four boards, mitred at the corners, their top edges rounded off
+    const s = new THREE.Shape(), a = RIM / 2, b = IN / 2;
+    s.moveTo(-a, -a); s.lineTo(a, -a); s.lineTo(b, -b); s.lineTo(-b, -b); s.closePath();
+    const geo = new THREE.ExtrudeGeometry(s, { depth: 0.16, bevelEnabled: true, bevelThickness: 0.04, bevelSize: 0.03, bevelOffset: -0.03, bevelSegments: 2 });
+    const uvs = geo.attributes.uv;
+    for (let i = 0; i < uvs.count; i++) uvs.setXY(i, uvs.getX(i) * 0.16, uvs.getY(i) * 0.55);
+    const m = new THREE.Mesh(geo, frameMat);
+    m.rotation.set(-Math.PI / 2, 0, (k * Math.PI) / 2);
+    m.castShadow = m.receiveShadow = true;
+    scene.add(m);
+  }
   const tiles = [];
   for (let i = 0; i < 52; i++) {
     const top = new THREE.MeshStandardMaterial({ map: tileTexture(i), roughness: 0.8 });
@@ -495,44 +170,18 @@ export function createFarm3D(canvas) {
   }
   const valley = buildValley(scene);
 
-  // ---- the farms in the middle -----------------------------------------------------------
-  const farms = [];   // per seat: { group, plot: {x, z, w, d}, own, items }
+  // ---- the farms in the middle (view/farmyard.js) ------------------------------------------
+  const herd = createHerd(scene);
+  const farms = [];   // per seat: { group, plot: {x, z, w, d}, set, tick }
   function setPlayers(list) {
-    for (const f of farms) { scene.remove(f.group); if (f.fence) valley.group.remove(f.fence); }
+    for (const f of farms) { scene.remove(f.group); f.dispose(); }
     farms.length = 0;
     for (const t of trucks) scene.remove(t.obj);
     trucks.length = 0;
     list.forEach((p, i) => {
-      const parcel = PARCELS[PARCEL_ORDER[i]];
-      const y = parcel.yard;
-      const c = uv(y.u, y.v);
-      const plot = { x: c.x, z: c.z, w: y.w * IN, d: y.d * IN };
-      const group = new THREE.Group();
-      group.position.set(plot.x, 0.3, plot.z);
-      group.rotation.y = y.rot || 0;
-      const paint = mat(p.color);
-      const fx = plot.w / 2, fz = plot.d / 2;
-      // the farmer's fence goes all the way round the parcel, in their color
-      const fence = fenceAround(parcel.poly, paint);
-      valley.group.add(fence);
-      // the farmhouse, a flag and a sign with the farmer's name
-      const house = new THREE.Group();
-      house.add(at(box(0.7, 0.5, 0.55, M.trim), 0, 0.25, 0));
-      const hr = new THREE.Mesh(new THREE.ConeGeometry(0.55, 0.36, 4), paint);
-      hr.rotation.y = Math.PI / 4;
-      hr.position.y = 0.68;
-      hr.castShadow = true;
-      house.add(hr);
-      house.position.set(-fx + 0.55, 0, -fz + 0.5);
-      group.add(house);
-      group.add(at(cyl(0.025, 0.9, M.wood, 6), fx - 0.25, 0.45, -fz + 0.25));
-      group.add(at(box(0.36, 0.22, 0.02, paint), fx - 0.07, 0.78, -fz + 0.25));
-      const sign = nameSign(p.name, p.color);
-      sign.position.set(-fx + 1.5, 0, -fz + 0.35);
-      group.add(sign);
-      scene.add(group);
-      farms.push({ group, plot, own: null, items: new THREE.Group(), color: p.color, fence });
-      group.add(farms[i].items);
+      const f = createFarmyard({ parcel: PARCELS[PARCEL_ORDER[i]], name: p.name, color: p.color, seat: i, herd, drop: pop, now });
+      scene.add(f.group);
+      farms.push(f);
       const tk = truck(p.color);
       scene.add(tk);
       trucks.push({ obj: tk, pos: 0, drive: null });
@@ -542,43 +191,8 @@ export function createFarm3D(canvas) {
 
   // what a farm owns, drawn: one patch per field, cattle in the pasture, machines by the house
   function setFarm(seat, own, grow) {
-    const f = farms[seat];
-    if (!f) return;
-    const prev = f.own;
-    f.own = Object.assign({}, own);
-    f.group.remove(f.items);
-    f.items = new THREE.Group();
-    f.group.add(f.items);
-    const { w, d } = f.plot;
-    const list = [];
-    for (const k of ['hay', 'wheat', 'corn', 'orchard']) for (let n = 0; n < own[k]; n++) list.push({ k, n, fresh: prev && n >= prev[k] });
-    // fields fill a grid to the right of the house; cattle get the bottom strip
-    const cows = Math.min(own.cattle, 14);
-    const pasture = cows ? Math.min(1.1, d * 0.3) : 0;
-    const areaW = w - 0.3, areaD = Math.max(0.7, d - 1.1 - pasture);
-    const n = Math.max(1, list.length);
-    let cols = Math.ceil(Math.sqrt(n * areaW / Math.max(0.5, areaD)));
-    cols = Math.max(1, Math.min(n, cols));
-    const rows = Math.ceil(n / cols);
-    const size = Math.min(areaW / cols, areaD / rows, 1.3);
-    list.forEach((it, i) => {
-      const p = patch(it.k, size);
-      const cx = -areaW / 2 + size * ((i % cols) + 0.5) + (areaW - cols * size) / 2;
-      const cz = -d / 2 + 1.05 + size * (Math.floor(i / cols) + 0.5);
-      p.position.set(cx, 0, cz);
-      if (it.fresh && grow) pop(p);
-      f.items.add(p);
-    });
-    for (let k = 0; k < cows; k++) {
-      const c = cow();
-      c.position.set(-w / 2 + 0.35 + ((k * 0.61) % (w - 0.7)), 0, d / 2 - pasture / 2 - 0.1 + ((k % 3) - 1) * pasture * 0.25);
-      c.rotation.y = (k * 2.1) % (Math.PI * 2);
-      c.userData.wander = k * 0.7;
-      if (prev && k >= Math.min(prev.cattle, 14) && grow) pop(c);
-      f.items.add(c);
-    }
-    if (own.tractor) { const t = tractor(); t.position.set(-w / 2 + 1.4, 0, -d / 2 + 0.45); if (prev && !prev.tractor && grow) pop(t); f.items.add(t); }
-    if (own.harvester) { const h = harvester(); h.position.set(-w / 2 + 2.1, 0, -d / 2 + 0.45); if (prev && !prev.harvester && grow) pop(h); f.items.add(h); }
+    if (!farms[seat]) return;
+    farms[seat].set(own, grow);
     renderer.shadowMap.needsUpdate = true;
   }
 
@@ -589,13 +203,6 @@ export function createFarm3D(canvas) {
   // ---- the ridges: a flag and grazing cattle for whoever rents each one -------------------------
   const ridgeGroups = RIDGE_SPOTS.map(() => { const g = new THREE.Group(); scene.add(g); return g; });
   const ridgeKey = [];
-  // the height of the ground (hills included) at a spot in the valley
-  const ray = new THREE.Raycaster();
-  function groundAt(p) {
-    ray.set(new THREE.Vector3(p.x, 20, p.z), new THREE.Vector3(0, -1, 0));
-    const hit = ray.intersectObjects(valley.group.children, true).find((h) => !(h.object.geometry instanceof THREE.ConeGeometry));
-    return hit ? hit.point.y : 0.27;
-  }
   function setRidges(list, grow) {
     list.forEach((who, r) => {
       const key = who ? who.color : '';
@@ -603,25 +210,14 @@ export function createFarm3D(canvas) {
       ridgeKey[r] = key;
       const g = ridgeGroups[r];
       while (g.children.length) g.remove(g.children[0]);
-      if (!who) return;
-      const spots = RIDGE_SPOTS[r];
-      const [fu, fv] = spots[0];
-      const fp = uv(fu, fv);
-      const flag = new THREE.Group();
-      flag.add(at(cyl(0.03, 1.3, M.wood, 6), 0, 0.65, 0));
-      flag.add(at(box(0.5, 0.3, 0.02, mat(who.color)), 0.26, 1.12, 0));
-      flag.position.set(fp.x, groundAt(fp) - 0.05, fp.z);
-      g.add(flag);
-      if (grow) pop(flag);
-      spots.slice(1).forEach(([u, v], k) => {
-        const c = cow();
-        const p = uv(u, v);
-        c.position.set(p.x, groundAt(p) - 0.04, p.z);
-        c.rotation.y = (k * 2.3) % (Math.PI * 2);
-        c.userData.wander = k * 0.9;
-        g.add(c);
-        if (grow) pop(c);
-      });
+      if (!who) { herd.set('ridge' + r, []); return; }
+      const [[fu, fv], ...spots] = RIDGE_SPOTS[r];
+      const fp = uv(fu, fv), f = flag(who.color, 1.4, 0.62);
+      f.position.set(fp.x, height(fp.x, fp.z) - 0.05, fp.z);
+      g.add(f);
+      if (grow) pop(f);
+      const t = now();
+      herd.set('ridge' + r, spots.map(([u, v], k) => { const [x, z] = mapAt(u, v); return { x, z, y: height, turn: (k * 2.3) % 6.28, reach: 0.14, red: k % 3 !== 1, born: grow ? t + k * 0.05 : undefined }; }));
     });
     renderer.shadowMap.needsUpdate = true;
   }
@@ -858,16 +454,35 @@ export function createFarm3D(canvas) {
   renderer.shadowMap.autoUpdate = false;
   renderer.shadowMap.needsUpdate = true;
 
+  // A screen that can't keep up gets a little less to draw, one step at a time: first a softer
+  // picture, then no trees and barns in the distance, then no shadows. (?fine keeps it all.)
+  const STEPS = [
+    () => { renderer.setPixelRatio(1); resize(); },
+    () => { country.away.visible = false; renderer.setPixelRatio(0.8); resize(); },
+    () => { sun.castShadow = false; },
+  ];
+  let slow = 0, seen = 0, was = false;
+  function ease(took, counts) {
+    if (!STEPS.length || !counts || took > 0.5 || /[?&]fine\b/.test(location.search)) return;
+    slow += took;
+    if (++seen < 90) return;
+    if (slow / seen > 1 / 27) STEPS.shift()();
+    slow = seen = 0;
+  }
+
   function frame() {
     requestAnimationFrame(frame);
     const t = now();
     const awake = t < awakeUntil;
     tick++;
     if (!awake && tick % 2) return; // idle: half rate keeps a TV box or tablet cool
-    const dt = Math.min(0.1, t - last);
+    const raw = t - last, dt = Math.min(0.1, raw);
     last = t;
 
-    blades.rotation.z += dt * 0.8;
+    // the breeze, the sails, the river's ducks, and cattle grazing about
+    breeze.value = t;
+    valley.tick(t); country.tick(t); herd.tick(t);
+    for (const f of farms) f.tick(t);
     // trucks driving round the road
     for (const tk of trucks) {
       const d = tk.drive;
@@ -893,9 +508,6 @@ export function createFarm3D(canvas) {
       if (u >= 1 && Math.abs(dy) < 0.01) { tk.drive = null; tk.obj.rotation.x = 0; tk.obj.rotation.y = d.yaw; }
       else if (u >= 1) wake(0.2);
     }
-    // cows graze about
-    for (const f of farms) for (const o of f.items.children) if (o.userData.wander !== undefined) o.rotation.y += Math.sin(t * 0.5 + o.userData.wander) * dt * 0.3;
-    for (const g of ridgeGroups) for (const o of g.children) if (o.userData.wander !== undefined) o.rotation.y += Math.sin(t * 0.5 + o.userData.wander) * dt * 0.3;
     // pops
     for (let i = pops.length - 1; i >= 0; i--) {
       const p = pops[i];
@@ -947,7 +559,10 @@ export function createFarm3D(canvas) {
     if (cam.pos.distanceToSquared(cam.tPos) > 0.0004) wake(0.3);
     camera.position.copy(cam.pos);
     camera.lookAt(cam.look);
-    if (awake || tick % 8 === 0) renderer.shadowMap.needsUpdate = true;
+    ease(raw, awake && was);
+    was = awake;
+    // (shadows keep up at half the rate)
+    if (tick % (awake ? 2 : 8) === 0) renderer.shadowMap.needsUpdate = true;
     renderer.render(scene, camera);
   }
   requestAnimationFrame(frame);
