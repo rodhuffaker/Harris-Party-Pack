@@ -8,7 +8,8 @@
 //     tabs: { deals: 'page-id' },                // the page about one of the phone's tabs
 //     steps: [{ id, page, title, text, when, did, tabs, point, urgent, last }] }]
 //
-// A page's c: { target: what a farm must be worth (null before a game), icon(what): a picture }.
+// A page's c: { target: what a farm must be worth (null before a game), icon(what): a picture,
+// chart(): where the payout chart goes (pad/payouts.js) }.
 //
 // A step's title and text are words, or functions of c (see TUTOR.context for what c holds).
 //   when(c)      the moment it is about
@@ -73,8 +74,7 @@
           <li>You collect the money, then draw a <b>Bill</b> to pay.</li></ol>
           <p>Each season pays you once a year, even if you stop in it twice.</p>` },
         { id: 'chart', title: 'What each harvest pays', html: (c) => `
-          <p>For each 10 acres, or each cow. Multiply by how many you have.</p>${c.chart()}
-          <p>Hay is cut ${SEASONS.filter((s) => s.crop === 'hay').length} times a year, and an orchard is picked ${SEASONS.filter((s) => s.crop === 'orchard').length === 2 ? 'twice' : 'once'}: cherries, then apples. Everything else comes in once.</p>` },
+          <p>Tap a crop to see it for more acres. <b>Payouts</b> on your phone shows this too.</p>${c.chart()}` },
         { id: 'calendar', title: 'When each harvest comes in', html: (c) => `
           <table class="bk-table"><tr><th>Harvest</th><th>Weeks</th></tr>
           ${SEASONS.map((s) => `<tr><td>${c.icon(s.crop)} ${s.label}</td><td>${weeks(s)}</td></tr>`).join('')}</table>` },
@@ -99,10 +99,10 @@
     steps: [
       { id: 'welcome', page: 'goal', title: 'Welcome to your farm', urgent: true, when: () => true,
         text: (c) => `Grow it until it is worth ${usd(c.st.target)}, and pay off your whole loan. The first farmer to do both wins.` },
-      { id: 'roll', page: 'turn', title: 'Your turn: roll the die', urgent: true, when: (c) => c.office, did: (was, c) => was.office && !c.office, point: '#dice',
+      { id: 'roll', page: 'turn', title: 'Your turn: roll the die', urgent: true, when: (c) => c.office, did: (was, c) => was.office && !c.office, point: '#tray',
         text: 'Shake the die, then flick it up, or just tap it. Your truck drives that many weeks, and each lap of the board is a year.' },
-      { id: 'reap', page: 'chart', title: 'Harvest time: roll again', urgent: true, when: (c) => c.reaping, did: (was, c) => was.reaping && !c.reaping, point: '#dice, #payouts',
-        text: 'This roll decides how much your harvest pays. Payouts shows what each number is worth.' },
+      { id: 'reap', page: 'chart', title: 'Harvest time: roll again', urgent: true, when: (c) => c.reaping, did: (was, c) => was.reaping && !c.reaping, point: '#tray',
+        text: 'This roll decides how much your harvest pays. The list below shows what you get for each number.' },
       { id: 'after-harvest', page: 'harvest', title: 'You reached a harvest season', when: (c) => c.after && inSeason(c),
         text: 'Each season pays you once a year, and a Bill comes after it. Every 10 acres you add makes the next one bigger.' },
       { id: 'missed', page: 'harvest', title: 'A harvest you don’t grow', when: (c) => c.after && c.square.season !== undefined && !has(c, c.square.crop),
@@ -130,12 +130,12 @@
           <p>Land, cattle and machines come from Deal cards. You get one on each Deal square, at the Harvest Moon, and from some Almanac cards.</p>
           <p>A card stays secret on your phone until you use it. Buy on your own turn, before or after you roll, or throw a card away whenever you like.</p>` },
         { id: 'planting', title: 'When you can plant', html: () => `
-          <p>New <b>land</b> (hay, wheat, corn and orchards) can only be bought in winter: from <b>New Year</b> until your truck leaves the <b>Spring Planting</b> corner.</p>
+          <p>New <b>land</b> (hay, wheat, corn and orchards) can only be bought in winter: from <b>New Year</b> until your truck leaves the <b>${SQUARES[BF.PLANT_BY].name}</b> corner.</p>
           <p>After that the crops are in the ground, so keep the card for next year.</p>
           <p>Cattle, tractors and harvesters can be bought at any time of year.</p>` },
         { id: 'paying', title: 'Cash or a loan', html: () => `
-          <p>If you have the cash, you can pay the whole price and owe nothing.</p>
-          <p>If not, put down at least <b>${BF.DOWN}%</b> in cash, and the bank lends you the rest. It can lend you up to ${usd(BF.LIMIT)} in all.</p>` },
+          <p>If you have the cash, you can pay the whole price and borrow nothing.</p>
+          <p>If not, put down at least <b>${BF.DOWN}%</b> in cash, and the bank lends you the rest. It lends up to ${usd(BF.LIMIT)} in all, so near that limit you have to put down more.</p>` },
         { id: 'values', title: 'What everything is worth', html: (c) => `
           <table class="bk-table"><tr><th>What</th><th>Counts as</th></tr>
           ${Object.entries(CROPS).map(([k, x]) => `<tr><td>${c.icon(k)} ${k === 'cattle' ? 'One cow' : `10 acres of ${x.name.toLowerCase()}`}</td><td>${usd(x.value)}</td></tr>`).join('')}
@@ -179,7 +179,7 @@
           <p>Hay needs a <b>tractor</b>. Wheat and corn need a <b>harvester</b>. Without your own, you pay to use one:</p>
           <ul><li>Hay: <b>${usd(HIRE.hay.each)}</b> for each 10 acres, at every cutting.</li>
           <li>Wheat or corn: <b>${usd(HIRE.wheat.each)}</b> for each 10 acres.</li></ul>
-          <p>You pay the <b>closest farmer</b> who has that machine. If nobody has one, the money goes to the bank.</p>
+          <p>You pay the farmer with that machine whose truck is <b>closest</b> to yours. If nobody has one, the money goes to the bank.</p>
           <p>So your own machine saves you money, and it can earn some from the others too. You can have one of each.</p>` },
       ] },
       { id: 'cattle', title: 'Cattle', pages: [

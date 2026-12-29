@@ -3,10 +3,10 @@
 (function (root) {
   'use strict';
   const $ = (id) => document.getElementById(id);
-  const { PLAYBOOK, TUTOR, BF_ART } = root;
+  const { PLAYBOOK, TUTOR, BF_ART, FARM_PAYOUTS } = root;
   const KEPT = 'hpp-farms-tutor';
 
-  // io: { message(): the last state message, tab(), chart(): the payout chart as HTML }
+  // io: { message(): the last state message, tab(), own(): what this farmer has, or null }
   function create(io) {
     const tutor = TUTOR.create({
       get: () => { try { return localStorage.getItem(KEPT); } catch (e) { return null; } },
@@ -19,10 +19,10 @@
     const glow = document.head.appendChild(document.createElement('style'));
 
     // redrawn only when it changes, so a finger on a button isn't interrupted
-    const fill = (el, html) => { if (el.kept !== html) { el.innerHTML = html; el.kept = html; } };
+    const fill = (el, html) => { if (el.kept === html) return false; el.innerHTML = html; el.kept = html; return true; };
     const inGame = (st) => !!st && st.phase !== 'lobby' && st.you >= 0 && !!st.farms;
     const now = () => { const st = io.message(); return inGame(st) ? TUTOR.context(st, io.tab()) : null; };
-    const about = () => { const st = io.message(); return { target: st ? st.target : null, icon: (k) => BF_ART.ICONS[k] || '', chart: io.chart }; };
+    const about = () => { const st = io.message(); return { target: st ? st.target : null, icon: (k) => BF_ART.ICONS[k] || '', chart: () => '<div class="pay-chart"></div>' }; };
 
     // ---- the playbook ---------------------------------------------------------------------
     const nav = (title) => `<div class="bk-nav"><button class="bk-back" data-go="home" aria-label="Back">‹</button><h2>${title}</h2></div>`;
@@ -54,7 +54,9 @@
       $('book').classList.toggle('hidden', !at);
       if (!at) return;
       const ch = PLAYBOOK.chapters().find((x) => x.id === at);
-      fill($('book-page'), at === 'tutor' ? tutorPage() : ch ? chapterPage(ch) : homePage());
+      const fresh = fill($('book-page'), at === 'tutor' ? tutorPage() : ch ? chapterPage(ch) : homePage());
+      const chart = fresh && $('book-page').querySelector('.pay-chart');
+      if (chart) FARM_PAYOUTS.wire(chart, io.own());
       // the game doesn't wait for a reader: say when it needs them
       const c = now();
       const call = !c || c.over || c.busy ? '' : c.offer ? 'Answer the trade offer' : c.reaping ? 'Roll for your harvest' : c.mine ? 'Back to your turn' : '';

@@ -24,7 +24,7 @@ function state(g, you = 0) {
 const look = (g, you, tab) => TUTOR.context(state(g, you), tab);
 function move(g) {
   const seat = g.turn;
-  if (g.phase === 'harvest') return g.reapRoll(seat);
+  if (g.phase === 'harvest') return g.roll(seat);
   const m = CPU.nextMove(g, seat);
   if (m && g[m.t]) {
     const arg = m.card !== undefined ? m.card : m.ridge !== undefined ? m.ridge : m.n;

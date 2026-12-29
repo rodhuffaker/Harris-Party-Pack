@@ -21,8 +21,13 @@
   // the next thing the CPU in seat does, or null when it's ready to roll (office) or end (after)
   function nextMove(g, seat) {
     const p = g.players[seat];
-    if (g.phase === 'over' || g.turn !== seat) return null;
+    if (g.phase === 'over' || g.phase === 'harvest' || g.turn !== seat) return null;
     const cushion = 3000 + 1000 * (g.players.length > 4 ? 1 : 0);
+    // past the goal, the loan is all that's in the way: put everything into it
+    if (p.loan > 0 && BF.netWorth(p) >= g.target) {
+      const n = p.cash >= p.loan ? p.loan : Math.floor((p.cash - cushion) / 1000) * 1000;
+      return n > 0 ? { t: 'repay', n } : null;
+    }
     // pay the loan down when there's plenty of cash
     if (p.loan > 0 && p.cash > 15000) return { t: 'repay', n: Math.min(p.loan, p.cash - 8000) };
     // cattle need grazing: rent the smallest free ridge that feeds the herd, give back one it doesn't need
@@ -36,10 +41,13 @@
     // the best deal it can afford while keeping a cushion
     const options = p.hand
       .map((c) => ({ c, d: BF.DEALS[c] }))
-      .filter(({ d }) => !BF.cantBuy(p, d) && p.cash - BF.downPayment(d.price) >= cushion)
+      .filter(({ d }) => !BF.cantBuy(p, d) && p.cash - BF.leastCash(p, d) >= cushion)
       .filter(({ d }) => !(d.gets.cattle && (p.own.cattle + d.gets.cattle) > BF.feeds(p) + (d.gets.hay || 0) * BF.HAY_FEEDS + (g.players.some((q) => q.ridges.length) && !p.ridges.length ? 0 : 30)))
       .sort((a, b) => yearly(b.d) - yearly(a.d));
-    if (options.length) return { t: 'buy', card: options[0].c };
+    if (options.length) {
+      const { c, d } = options[0];   // in cash, as far as its cushion goes
+      return { t: 'buy', card: c, cash: Math.min(d.price, Math.max(BF.leastCash(p, d), Math.floor((p.cash - cushion) / 100) * 100)) };
+    }
     // too many cards: let go of the worst one
     if (p.hand.length > 5) {
       const worst = p.hand.slice().sort((a, b) => yearly(BF.DEALS[a]) - yearly(BF.DEALS[b]))[0];
@@ -89,7 +97,8 @@
     const ok = (gives, gets) => {
       const mine = BF.netWorth(me) + BF.sideWorth(gets) - BF.sideWorth(gives);
       const theirs = BF.netWorth(them) + BF.sideWorth(gives) - BF.sideWorth(gets);
-      if (theirs >= g.target && theirs >= mine) return false;   // never hand somebody the win
+      const clear = them.cash + gives.cash - gets.cash >= them.loan;   // they could pay the bank off with it
+      if (theirs >= g.target && theirs >= mine && clear) return false;   // never hand somebody the win
       return gives.cash <= gets.cash || me.cash - gives.cash + gets.cash >= KEEP;
     };
     const short = worthTo(g, seat, o.get, true) - worthTo(g, seat, o.give, false);

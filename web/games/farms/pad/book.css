@@ -2,6 +2,7 @@
 .help { position: fixed; z-index: 46; top: max(6px, env(safe-area-inset-top)); right: max(10px, calc(50vw - 350px)); width: 44px; height: 44px; padding: 0; background: none; display: grid; place-items: center; }
 .help span { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: var(--barn); color: #fff; box-shadow: 0 2px 0 var(--barn-dark); font: 400 21px/1 'Abril Fatface', Georgia, serif; }
 .help span::before { content: '?'; }
+.logo { margin-top: 44px; }
 .help.open span { font: 800 17px/1 Rubik, sans-serif; }
 .help.open span::before { content: '✕'; }
 

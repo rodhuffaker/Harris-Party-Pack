@@ -17,8 +17,12 @@
   };
   const FIELDS = ['hay', 'wheat', 'corn', 'orchard'];
   const GEAR = { tractor: { name: 'Tractor', value: 10000 }, harvester: { name: 'Harvester', value: 10000 } };
-  // without your own machine, you hire one for each field you bring in
+  // without your own machine, you hire one for each field you bring in: from the closest farmer
+  // who has one (see lender), or from the bank if nobody does
   const HIRE = { hay: { need: 'tractor', each: 300 }, wheat: { need: 'harvester', each: 600 }, corn: { need: 'harvester', each: 600 } };
+  // Land is planted in winter: a deal with fields in it can be bought from New Year up to and
+  // including this square (the Spring Planting corner). Machines and cattle can be bought all year.
+  const PLANT_BY = SQUARES.findIndex((s) => s.name === 'Spring Planting');
   const HAY_FEEDS = 20;            // head of cattle per field of hay
   // The ridges round the valley: grazing you can rent, one farmer each. Each feeds this many
   // head; the rent is paid when you take it and again every New Year.
@@ -32,6 +36,8 @@
   const WAGES = 5000, INTEREST = 10, DOWN = 20, LIMIT = 50000;
   const TARGETS = { quick: 75000, standard: 150000, long: 250000 };
   const round100 = (n) => Math.round(n / 100) * 100;
+  // what a harvest pays for a die roll: units are fields (10 acres), or head of cattle
+  const payout = (crop, units, die, mod = 1) => round100(CROPS[crop].pay[die - 1] * units * mod);
 
   function shuffle(a, rng) {
     for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
@@ -70,12 +76,19 @@
   }
   const downPayment = (price) => Math.ceil((price * DOWN) / 100 / 100) * 100;
 
+  const usd = (n) => `$${n.toLocaleString('en-US')}`;
+  // the least cash p can put into a deal: the down payment, or more if the bank won't lend all the rest
+  const leastCash = (p, d) => Math.min(d.price, Math.max(downPayment(d.price), d.price - Math.max(0, LIMIT - p.loan)));
+  const hasLand = (d) => FIELDS.some((k) => d.gets[k]);
+  const canPlant = (p) => p.pos <= PLANT_BY;
+
   // can p buy this deal now? null if yes, or why not
   function cantBuy(p, d) {
+    if (hasLand(d) && !canPlant(p)) return 'Land can only be planted from New Year to Spring Planting.';
     for (const k of Object.keys(GEAR)) if (d.gets[k] && p.own[k]) return `You already have a ${GEAR[k].name.toLowerCase()}.`;
-    const down = downPayment(d.price);
-    if (p.cash < down) return `You need $${down.toLocaleString('en-US')} cash for the down payment.`;
-    if (p.loan + d.price - down > LIMIT) return `The bank won’t lend you that much. Pay some of your loan back first.`;
+    const down = downPayment(d.price), least = leastCash(p, d);
+    if (p.cash < down) return `You need ${usd(down)} cash for the down payment.`;
+    if (p.cash < least) return `The bank won’t lend you that much. You need ${usd(least)} cash, or a smaller loan first.`;
     return null;
   }
 
@@ -134,7 +147,8 @@
       this.decks = { bills: new Deck(BILLS.length, this.rng), almanac: new Deck(ALMANAC.length, this.rng), deals: new Deck(DEALS.length, this.rng) };
       this.turn = 0;
       this.turns = 0;       // turns taken, all players
-      this.phase = 'office'; // office (before rolling) | after (rolled; End turn) | over
+      this.phase = 'office'; // office (before rolling) | harvest (roll again for what it pays) | after (rolled; End turn) | over
+      this.reap = null;     // the harvest waiting for its roll: { k: 'reap', seat, crop, label, units, mod, pays, jumped }
       this.winner = null;
       this.cleared = RIDGES.map(() => false); // ridges are forest until somebody first rents them
       this.offer = null;    // the trade on the table: { id, from, to, give, get, round } (give: what `from` hands over)
@@ -224,16 +238,32 @@
       p.pos = to;
       ev.push({ k: 'jump', seat: p.seat, from, pos: to });
       if (to < from) this.newYear(p, ev);
-      this.enter(p, ev);
+      this.enter(p, ev, true);
     }
 
     // stopping on a square: the first time each year you land in a harvest season, you harvest.
-    // Driving over one without stopping gets you nothing.
-    enter(p, ev) {
+    // Driving over one without stopping gets you nothing. The turn waits there for the farmer to
+    // roll for what it pays.
+    enter(p, ev, jumped) {
       const sq = SQUARES[p.pos];
       if (sq.season === undefined || p.done[sq.season]) return;
       p.done[sq.season] = true;
-      this.harvest(p, SEASONS[sq.season], ev);
+      const { crop, label } = SEASONS[sq.season];
+      const units = p.own[crop];
+      if (!units) return;
+      const mod = p.mods[crop] || 1;
+      const e = { k: 'reap', seat: p.seat, crop, label, units, mod, pays: [1, 2, 3, 4, 5, 6].map((d) => payout(crop, units, d, mod)) };
+      this.reap = Object.assign({ jumped: !!jumped }, e);
+      this.phase = 'harvest';
+      ev.push(e);
+    }
+
+    // what the square the truck stopped on does
+    land(p, ev) {
+      const sq = SQUARES[p.pos];
+      ev.push({ k: 'land', seat: p.seat, pos: p.pos });
+      if (sq.kind === 'almanac') this.draw('almanac', p, ev);
+      else if (sq.kind !== 'newyear') this.apply(p, sq, ev, 'square');
     }
 
     takeDeal(p, ev) {
@@ -252,19 +282,31 @@
       this.apply(p, list[i], ev, deck);
     }
 
-    harvest(p, sq, ev) {
-      const crop = sq.crop;
-      const units = p.own[crop];
-      if (!units) return;
-      const die = this.die();
-      const mod = p.mods[crop] || 1;
+    // the closest farmer with this machine (their truck's distance round the board, either way;
+    // a tie goes to whoever plays next), or -1 if nobody else has one
+    lender(seat, machine) {
+      const n = this.players.length, at = this.players[seat].pos;
+      let best = -1, near = Infinity;
+      for (let i = 1; i < n; i++) {
+        const q = this.players[(seat + i) % n];
+        const d = Math.abs(q.pos - at), far = Math.min(d, SQUARES.length - d);
+        if (q.own[machine] && far < near) { near = far; best = q.seat; }
+      }
+      return best;
+    }
+
+    harvest(p, { crop, label, units, mod }, die, ev) {
       delete p.mods[crop];
-      const per = CROPS[crop].pay[die - 1];
-      const gross = round100(per * units * mod);
-      const hire = HIRE[crop] && !p.own[HIRE[crop].need] ? HIRE[crop].each * units : 0;
-      ev.push({ k: 'harvest', seat: p.seat, crop, label: sq.label, die, per, units, mod, gross, hire });
+      const gross = payout(crop, units, die, mod);
+      const need = HIRE[crop] && !p.own[HIRE[crop].need] ? HIRE[crop].need : null;
+      const hire = need ? HIRE[crop].each * units : 0;
+      const hireTo = need ? this.lender(p.seat, need) : -1;
+      ev.push({ k: 'harvest', seat: p.seat, crop, label, die, per: CROPS[crop].pay[die - 1], units, mod, gross, hire, hireTo });
       this.gain(p, gross, ev, 'harvest');
-      if (hire) this.pay(p, hire, ev, 'hire');
+      if (hire) {
+        this.pay(p, hire, ev, 'hire');
+        if (hireTo >= 0) this.gain(this.players[hireTo], hire, ev, 'lent');
+      }
       this.draw('bills', p, ev);
     }
 
@@ -279,11 +321,12 @@
     }
 
     // ---- turns ----------------------------------------------------------------------------
-    mine(seat) { return this.phase !== 'over' && seat === this.turn; }
+    // (while a harvest waits for its roll, rolling is all there is to do)
+    mine(seat) { return (this.phase === 'office' || this.phase === 'after') && seat === this.turn; }
 
-    // dice: [a, b] (the TV may pick them first so the throw can land on them)
     // dice: the die the TV picked first (so the throw can land on it), or a list of dice (tests)
     roll(seat, dice) {
+      if (this.phase === 'harvest') return this.rollHarvest(seat, dice);
       if (!this.mine(seat) || this.phase !== 'office') return null;
       const p = this.active;
       const ev = [];
@@ -301,23 +344,38 @@
       // once the truck has stopped: New Year if it passed it, then a harvest only where it landed
       if (ny) this.newYear(p, ev);
       this.enter(p, ev);
-      const sq = SQUARES[p.pos];
-      ev.push({ k: 'land', seat, pos: p.pos });
-      if (sq.kind === 'almanac') this.draw('almanac', p, ev);
-      else if (sq.kind !== 'newyear') this.apply(p, sq, ev, 'square');
-      this.phase = 'after';
+      if (this.phase !== 'harvest') { this.phase = 'after'; this.land(p, ev); }
       this.checkWin(ev);
       return ev;
     }
 
-    buy(seat, card) {
+    // the second roll, for what the harvest pays. Then the bill, and what the square itself does.
+    rollHarvest(seat, dice) {
+      const reap = this.reap;
+      if (!reap || seat !== reap.seat) return null;
+      const p = this.players[seat];
+      const die = (Array.isArray(dice) ? dice[0] : dice) || this.die();
+      const ev = [{ k: 'roll', seat, dice: [die], n: die, harvest: reap.crop }];
+      this.reap = null;
+      this.phase = 'after';
+      this.harvest(p, reap, die, ev);
+      if (!reap.jumped) this.land(p, ev);
+      this.checkWin(ev);
+      return ev;
+    }
+
+    // cash: how much to pay now, from the down payment up to the whole price (left out: as little as
+    // the bank allows). The rest goes on the loan.
+    buy(seat, card, cash) {
       if (!this.mine(seat)) return null;
       const p = this.active;
       const at = p.hand.indexOf(card);
       if (at < 0) return null;
       const d = DEALS[card];
       if (cantBuy(p, d)) return null;
-      const down = downPayment(d.price);
+      const least = leastCash(p, d);
+      const down = cash === undefined ? least : +cash;
+      if (!(down >= least && down <= d.price && down <= p.cash)) return null;
       p.cash -= down;
       p.loan += d.price - down;
       for (const [k, n] of Object.entries(d.gets)) p.own[k] += n;
@@ -376,7 +434,9 @@
       if (n <= 0) return null;
       p.loan -= n;
       p.cash -= n;
-      return [{ k: 'repay', seat, n }];
+      const ev = [{ k: 'repay', seat, n }];
+      this.checkWin(ev);   // (paying off the last of it can win)
+      return ev;
     }
 
     // ---- trading: one offer at a time, made on your own turn to one other farmer -------------
@@ -448,21 +508,23 @@
       ev.push({ k: 'turn', seat: this.turn });
     }
 
+    // the goal, free and clear: nobody wins while they owe the bank
     checkWin(ev) {
       if (this.phase === 'over') return;
-      const best = this.players.filter((p) => netWorth(p) >= this.target).sort((a, b) => netWorth(b) - netWorth(a))[0];
+      const best = this.players.filter((p) => p.loan <= 0 && netWorth(p) >= this.target).sort((a, b) => netWorth(b) - netWorth(a))[0];
       if (!best) return;
       this.phase = 'over';
       this.winner = best.seat;
+      this.reap = null;
       this.offer = null;
       ev.push({ k: 'win', seat: best.seat, worth: netWorth(best) });
     }
   }
 
   const BF = {
-    CROPS, FIELDS, GEAR, HIRE, HAY_FEEDS, RIDGES, START, WAGES, INTEREST, DOWN, LIMIT, TARGETS,
+    CROPS, FIELDS, GEAR, HIRE, PLANT_BY, HAY_FEEDS, RIDGES, START, WAGES, INTEREST, DOWN, LIMIT, TARGETS,
     SQUARES, SEASONS, BILLS, ALMANAC, DEALS,
-    Game, assets, netWorth, feeds, count, downPayment, cantBuy, shuffle,
+    Game, assets, netWorth, feeds, count, downPayment, leastCash, hasLand, canPlant, cantBuy, payout, shuffle,
     GOODS, side, isEmpty, sideWorth, holds, cantTrade, handOver,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = BF;

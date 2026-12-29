@@ -18,7 +18,8 @@ The TV shows the board in 3D: the 52 weeks around the edge (12 a side, with a co
 
 Your phone is the remote: your money, your farm, your Deal cards and the bank. Nothing on the phone shows the board.
 
-- **Roll** opens the dice tray. Shake the die, then **flick it up off the top of your phone**: it flies onto the TV and tumbles to a stop (how hard and which way you flick decides its flight; the number is decided fairly first). **Or tap to roll** does it for you.
+- **The die** is there on your turn. Shake it, then **flick it up off the top of your phone**: it flies onto the TV and tumbles to a stop (how hard and which way you flick decides its flight; the number is decided fairly first). A tap on it rolls too.
+- **Payouts** (next to your net worth, any time) opens the payout chart: what each crop pays for every number on the die, side by side or for 10 to 60 acres, with your own acres marked.
 - **👀 Look around** (on your turn, between moves) turns your phone into a touchpad for the TV's camera: drag left and right to turn the board, up and down to tilt it (within limits), pinch (or a mouse wheel) to zoom. **Done**, rolling or ending your turn hands the camera back.
 
 A screen that can't draw 3D (or the TV page opened with `?flat`) gets a flat board instead, with the same game.
@@ -40,7 +41,7 @@ How it works: `js/tabletop.js` has the math (who sits where, which way the board
 
 1. **Before you roll** you can buy a Deal, borrow or pay back (on your phone).
 2. **Roll** on your phone. Your truck drives along the road that many squares on the TV (one die, so 1 to 6). Each square is one week; a lap is 52 weeks.
-3. **Harvests pay when you land on them.** A harvest season is a run of weeks with a colored band. The first time each year you land on any of its weeks, it pays you, if you grow that crop (once per season, however many of its weeks you stop on). Drive over it without stopping and you miss it. When it pays: a die decides how good the harvest is, times every field (or head of cattle) you own, times any bonus from an Almanac card. Then you draw a **Bill**.
+3. **Harvests pay when you land on them.** A harvest season is a run of weeks with a colored band. The first time each year you land on any of its weeks, it pays you, if you grow that crop (once per season, however many of its weeks you stop on). Drive over it without stopping and you miss it. **You roll again** for how good the harvest is: the number, times every field (or head of cattle) you own, times any bonus from an Almanac card. The board and your phone show what each number would pay before you roll. Then you draw a **Bill**. Until you've rolled there's nothing else to do (no buying or trading in between).
 4. **Where you land:** an **Almanac** square draws a luck card, a **Deal** square gives you a Deal card, and the other squares say what they do.
 5. **End turn** on your phone (you can still buy a Deal first).
 
@@ -75,10 +76,11 @@ They work as in [Settlers](settlers.md#the-tutorial-and-the-playbook), with Farm
 ## Money
 
 - **Start:** 10 acres of hay, 10 acres of wheat, $5,000 cash and a $5,000 loan (worth $25,000).
-- **Deals** stay on your phone until you buy them (on your turn) or throw them away (any time). Buying costs **20% down** in cash; the rest goes on your loan. The bank lends up to **$50,000**.
-- **Net worth** = cash + land, cattle and machines at their value − loan. The richest farm past the goal wins as soon as it gets there.
+- **Deals** stay on your phone until you buy them (on your turn) or throw them away (any time). Pay the whole price in **cash**, or as little as **20% down** with the rest on your loan. The bank lends up to **$50,000**; if that doesn't cover the rest, you put in more cash.
+- **Planting time:** a deal with land in it (hay, wheat, corn, orchard) can only be bought while your truck is between New Year and the **Spring Planting** corner (standing on the corner counts). Machines and cattle can be bought all year. Trading land that's already planted isn't limited.
+- **Net worth** = cash + land, cattle and machines at their value − loan. The richest farm past the goal **with no loan** wins as soon as it gets there. Nobody can win while they owe the bank.
 - **Can't pay a bill?** The bank lends what it can, then you sell to the bank at **half price** (cattle first, then hay, machines, wheat, corn, orchard). If there's nothing left, the bank carries the debt.
-- **Machines:** without a tractor you hire one for each hay cutting ($300 a field); without a harvester a crew brings in wheat and corn ($600 a field).
+- **Machines:** without a tractor you hire one for each hay cutting ($300 a field); without a harvester you hire one for wheat and corn ($600 a field). The money goes to the closest farmer who owns that machine (their truck's distance round the board, either way; a tie goes to whoever plays next), or to the bank if nobody does.
 - **Cattle** need grazing: each 10 acres of hay feeds 20 head, and each ridge you rent feeds more. When you get snowed in (January) or hit a heat wave (July), every head you can't feed costs $100.
 - **Ridges** (rent them on the phone's Bank tab, on your turn): The Burrows 20 head for $2,000 a year, Rickety Ridge 30 for $3,000, Knobby Downs 40 for $4,000, South Slope 50 for $5,000. One farmer per ridge; you pay when you take it and again every New Year; give it back any time on your turn. Rented, not owned, so it doesn't count in net worth. All four start the game as forest. The first time anybody rents one, the trees come down one after another and grass comes up; then your flag goes up and your cattle graze there. It stays pasture for the rest of the game, whoever has it.
 
@@ -94,7 +96,7 @@ They work as in [Settlers](settlers.md#the-tutorial-and-the-playbook), with Farm
 
 - `web/games/farms/js/cards.js` has the board squares and all three decks (Bills, Almanac, Deals), with the card text. Each card's effect is a few fields (see the top of the file).
 - `web/games/farms/js/view/grazing.js` fells a ridge's forest and grows its grass (the timing is at the top); `land.js` there has each ridge's outline and hills. The axe and the crash are Settlers' clips, played by `js/sounds.js`.
-- `web/games/farms/js/rules.js` has the prices, harvest tables, wages, interest, loan limit and goals.
+- `web/games/farms/js/rules.js` has the prices, harvest tables, planting time (`PLANT_BY`), hire fees, wages, interest, loan limit and goals.
 - `web/games/farms/js/cpu.js` has what a CPU thinks things are worth in a trade (`worthTo`).
 - `test/farms/` checks the rules and plays hundreds of CPU games to make sure every goal ends in a sensible number of years. Run `node --test test/*/*.test.js` after changing numbers.
 
@@ -124,6 +126,7 @@ web/games/farms/
   js/shots.js      where the camera goes for the bird's eye view (tested)
   js/dicepath.js   the die's flight (shared idea with Settlers)
   js/vendor/       three.js
-  pad/             the phone page (dice tray, Look around touchpad); trade.js is the Trade tab;
-                   book.js and book.css are the ? button, the playbook and the tutorial box
+  pad/             the phone page (dice tray, Look around touchpad); trade.js is the Trade tab,
+                   payouts.js the payout chart; book.js and book.css are the ? button, the
+                   playbook and the tutorial box
 ```

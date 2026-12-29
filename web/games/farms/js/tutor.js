@@ -13,17 +13,18 @@
   // what a step may ask about. st: a 'state' message; tab: the phone's open tab
   function context(st, tab) {
     const me = st.farms[st.you], mine = st.turn === st.you, playing = st.phase === 'play';
-    const free = playing && mine && !st.busy;
+    const mayRoll = playing && mine && !st.busy;
+    const free = mayRoll && st.step !== 'harvest';   // may buy, trade and bank
     const offer = st.offer && st.offer.to === st.you ? st.offer : null;
     return {
       st, me, tab: tab || 'farm', mine, free, offer, busy: !!st.busy, over: !playing,
       own: me.own, hand: st.hand || [],
       office: free && st.step === 'office',       // your turn, not rolled yet
-      reaping: free && st.step === 'harvest',     // a harvest is waiting for its own roll
+      reaping: mayRoll && st.step === 'harvest',     // a harvest is waiting for its own roll
       after: free && st.step === 'after',         // rolled, and everything has been shown
-      settled: playing && !st.busy && !offer,     // nothing moving, nothing to answer: a good time to read
+      settled: playing && !st.busy && !offer && !(mayRoll && !free),     // nothing moving, nothing to answer: a good time to read
       square: BF.SQUARES[me.pos],
-      planting: BF.canPlant ? BF.canPlant(me) : true,
+      planting: BF.canPlant(me),                  // land can be bought now
       grain: count(me.own, ['wheat', 'corn']),
       hungry: me.own.cattle - me.feeds,           // more cattle than your grazing feeds
       others: st.farms.filter((f, i) => i !== st.you),

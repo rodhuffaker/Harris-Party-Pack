@@ -15,8 +15,8 @@
     <p class="tag">Roll your way through the farm year. Bring in the harvests, pay the bills, buy more land, and be the first to grow your farm to the goal.</p>
     <ol class="how">
       <li><b>One lap is one year.</b> Roll on your phone and your truck drives through the months.</li>
-      <li><b>Harvests pay.</b> Land in a harvest season (four hay cuttings, cherries, wheat, cattle, apples, corn) and it pays you for each field or head you own. Then the bill comes.</li>
-      <li><b>Grow the farm.</b> Deal cards let you buy land, cattle and machines with 20% down. The bank lends the rest, and wants 10% a year.</li>
+      <li><b>Harvests pay.</b> Land in a harvest season (four hay cuttings, cherries, wheat, cattle, apples, corn) then roll again to see what it pays for each field or head you own. Then the bill comes.</li>
+      <li><b>Grow the farm.</b> Deal cards let you buy land, cattle and machines, in cash or with 20% down and a loan. Land is planted in winter, before Spring Planting is behind you.</li>
     </ol>
   </div>
   <div class="lobby-right">
@@ -86,21 +86,22 @@
 </section>
 
 <template id="rules">
-  <p>Everyone starts with a small farm: 10 acres of hay, 10 acres of wheat, $5,000 cash and a $5,000 loan. The first farmer whose farm is worth the goal wins.</p>
+  <p>Everyone starts with a small farm: 10 acres of hay, 10 acres of wheat, $5,000 cash and a $5,000 loan. The first farmer whose farm is worth the goal, with no loan left to pay, wins.</p>
   <h3>Your turn</h3>
   <ol>
-    <li><b>Roll</b> the die on your phone. Your truck drives that many squares. Each square is a week: 52 of them make one lap, one year.</li>
-    <li><b>Harvests:</b> a harvest season is a run of colored weeks. The first time each year you <b>land</b> in one, it pays you, if you grow that crop. Drive over it without stopping and you miss it. A die decides how good the harvest is, times every field (or head of cattle) you have. Then you draw a <b>Bill</b>. Hay is cut four times a year, and an orchard gives cherries and then apples.</li>
+    <li><b>Roll</b> the die on your phone: flick it up, or tap it. Your truck drives that many squares. Each square is a week: 52 of them make one lap, one year.</li>
+    <li><b>Harvests:</b> a harvest season is a run of colored weeks. The first time each year you <b>land</b> in one, you bring that crop in, if you grow it. Drive over it without stopping and you miss it. <b>Roll again</b> to see how good the harvest is: the number sets what every field (or head of cattle) pays. <b>Payouts</b> on your phone has the whole chart. Then you draw a <b>Bill</b>. Hay is cut four times a year, and an orchard gives cherries and then apples.</li>
     <li><b>Where you land:</b> an <b>Almanac</b> square draws a luck card (good or bad), a <b>Deal</b> square gives you a Deal card, and the rest say what happens on them.</li>
     <li>Press <b>End turn</b> when you're done.</li>
   </ol>
   <h3>Money</h3>
   <ul>
-    <li><b>Deals</b> stay on your phone until you use them. Buy one on your turn, before or after you roll: <b>20% down</b> in cash, and the bank lends the rest.</li>
+    <li><b>Deals</b> stay on your phone until you use them. Buy one on your turn, before or after you roll. Pay for all of it in <b>cash</b>, or put at least <b>20% down</b> and the bank lends the rest.</li>
+    <li><b>Land is planted in winter.</b> A deal with land in it can only be bought from New Year through the Spring Planting corner. Machines and cattle can be bought all year.</li>
     <li>The bank lends up to <b>$50,000</b>. Borrow or pay back on your phone, on your turn.</li>
     <li><b>New Year</b> pays $5,000 from your winter job, then you pay <b>10% interest</b> on your loan.</li>
     <li>If a bill is bigger than your cash, the bank lends what it can, and then you have to sell things at <b>half price</b>.</li>
-    <li>No tractor? You hire one for every hay cutting ($300 a field). No harvester? A crew brings in your wheat and corn ($600 a field).</li>
+    <li>No tractor? You hire one for every hay cutting ($300 a field). No harvester? You hire one for your wheat and corn ($600 a field). The money goes to the <b>closest farmer</b> on the board who owns one, or to the bank if nobody does.</li>
     <li>Each 10 acres of hay feeds 20 head of cattle. For a bigger herd, <b>rent a ridge</b> from the Bank on your phone: The Burrows (20 head, $2,000 a year), Rickety Ridge (30, $3,000), Knobby Downs (40, $4,000) or South Slope (50, $5,000). One farmer per ridge; the rent is due again every New Year.</li>
   </ul>
   <h3>Trading</h3>
@@ -111,7 +112,7 @@
   </ul>
   <h3>Winning</h3>
   <ul>
-    <li>Your <b>net worth</b> is your cash, plus what your land, cattle and machines are worth, minus your loan. The first to reach the goal wins.</li>
+    <li>Your <b>net worth</b> is your cash, plus what your land, cattle and machines are worth, minus your loan. The first to reach the goal wins, but <b>not while you owe the bank</b>: pay off the whole loan first.</li>
     <li>2 to 6 farmers. CPU farmers can fill in, and a phone that drops out can come back to its own farm.</li>
   </ul>
 </template>

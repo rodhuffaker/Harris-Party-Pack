@@ -107,6 +107,7 @@ test('rolling or ending your turn takes the offer back', () => {
 
 test('a trade that takes a farm past the goal wins', () => {
   const g = game(2, { target: 30000 });
+  g.players[0].loan = 0;
   g.propose(0, 1, { cash: 100 }, { hay: 1 });
   const ev = g.accept(1, g.offer.id);
   assert.ok(ev.some((e) => e.k === 'win' && e.seat === 0));
