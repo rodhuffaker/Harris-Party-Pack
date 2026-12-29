@@ -24,6 +24,8 @@
 //                       switches, and all: a label for a switch that flips them all.
 //                       opts.sounds: { on(), set(on) } for a game with sound effects of its
 //                       own: a switch for them beside Music, and Sound first in Settings
+//                       opts.music: 'settings' keeps the music switch in Settings, off the bar.
+//                       opts.tunes: { list: [{ id, name }], value, set(id) } to pick the tune there
 //   PACK.seats(list, o) a lobby's seat list, the same in every game: a crown on the
 //                       host, (reconnecting), open seats, and a Remove button per seat
 //   PACK.lobbyHint(o)   the line under Start, worded the same in every game
@@ -99,7 +101,7 @@
     b.lastChild.textContent = label;
     return b;
   }
-  let gameSettings = [], gameSounds = null, rulesTpl = null;
+  let gameSettings = [], gameSounds = null, gameTunes = null, soundFirst = false, rulesTpl = null;
   PACK.bar = (parent = document.body, opts = {}) => {
     const bar = document.createElement('div');
     bar.className = 'pack-bar';
@@ -115,15 +117,15 @@
       bar.appendChild(how);
     }
     const M = window.MUSIC;
+    gameTunes = opts.tunes || null;
+    soundFirst = !!opts.sounds || opts.music === 'settings';
     if (opts.music && M) {
-      const mus = pill('pack-music', 'music', '');
-      const show = () => { mus.lastChild.textContent = M.on ? 'Music on' : 'Music off'; mus.setAttribute('aria-pressed', M.on ? 'true' : 'false'); mus.classList.toggle('off', !M.on); };
+      const mus = opts.music === 'settings' ? null : pill('pack-music', 'music', '');
+      const show = () => { if (!mus) return; mus.lastChild.textContent = M.on ? 'Music on' : 'Music off'; mus.setAttribute('aria-pressed', M.on ? 'true' : 'false'); mus.classList.toggle('off', !M.on); };
       const prev = M.onchange;
       M.onchange = (on) => { show(); syncSound(); PACK.toast(on ? 'Music on' : 'Music off', 1500); if (prev) prev(on); };
-      mus.addEventListener('click', () => M.toggle());
       document.addEventListener('keydown', (e) => { if ((e.key === 'm' || e.key === 'M') && !/^(INPUT|TEXTAREA)$/.test(e.target.tagName)) M.toggle(); });
-      show();
-      bar.appendChild(mus);
+      if (mus) { mus.addEventListener('click', () => M.toggle()); show(); bar.appendChild(mus); }
     }
     gameSettings = [].concat(opts.settings || []);
     gameSounds = opts.sounds || null;
@@ -384,7 +386,19 @@
         </div>
       </div>`;
     let last = $('h2', el);
-    if (gameSounds) { last.after($('#pack-sound', el)); last = $('#pack-sound', el); }
+    if (gameTunes) {
+      const row = Object.assign(document.createElement('div'), { className: 'pack-tunes', id: 'pack-tunes' });
+      row.setAttribute('role', 'group');
+      row.setAttribute('aria-label', 'Tune');
+      for (const t of gameTunes.list) {
+        const b = Object.assign(document.createElement('button'), { type: 'button', textContent: t.name });
+        b.dataset.tune = t.id;
+        b.addEventListener('click', () => { gameTunes.set(t.id); if (window.MUSIC && !window.MUSIC.on) window.MUSIC.set(true); syncSound(); });
+        row.append(b);
+      }
+      $('#pack-music-on', el).closest('label').after(row);
+    }
+    if (soundFirst) { last.after($('#pack-sound', el)); last = $('#pack-sound', el); }
     for (const group of gameSettings) {
       const sec = document.createElement('section');
       const h = document.createElement('h3');
@@ -492,6 +506,7 @@
     if (!on) return;
     on.checked = store.get('hpp-music') !== 'off';
     if (gameSounds) $('#pack-sounds-on').checked = gameSounds.on();
+    if (gameTunes) for (const b of document.querySelectorAll('#pack-tunes button')) b.setAttribute('aria-pressed', String(b.dataset.tune === gameTunes.value));
     const v = Math.round(100 * (store.get('hpp-volume') === null ? 0.8 : +store.get('hpp-volume')));
     $('#pack-volume').value = v;
     $('#pack-volume-num').textContent = `${v}%`;

@@ -41,8 +41,8 @@ How it works: `js/tabletop.js` has the math (who sits where, which way the board
 ## Sound and settings
 
 - **Sound effects** for the die, the truck driving, cards, money, cattle, weather, crops coming in and the end of the game, with quiet birdsong behind them. They're recordings, and the short tunes are played on a banjo and a small string band.
-- **Music:** banjo tunes and slow solo guitar, quietly, one after another with a rest between them. They get softer under a jingle.
-- The buttons sit in the top-right corner during a game too, as small icons: All games, How to play, Music and **Settings**. Settings has **Music**, **Sound effects** and the **volume** first, then **Leave this game** and **All games** (each asks for a second press), then TV or tablet. Each is remembered on that screen. With no mouse or touch at the TV, the first phone's remote opens Settings.
+- **Music:** one tune plays quietly over and over, and gets softer under a jingle. Pick it in Settings from nine: slow guitar and banjo pieces first, then the livelier banjo tunes.
+- The buttons sit in the top-right corner during a game too, as small icons: All games, How to play and **Settings**. Settings has **Music**, the tune, **Sound effects** and the **volume** first, then **Leave this game** and **All games** (each asks for a second press), then TV or tablet. Each is remembered on that screen. With no mouse or touch at the TV, the first phone's remote opens Settings.
 
 ## A turn
 
