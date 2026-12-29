@@ -33,13 +33,13 @@
   PLAYBOOK.add({
     id: 'endlessDeck',
     name: 'Unlimited Dev Cards',
-    chapters: [{ id: 'endlessDeck', title: 'Unlimited Dev Cards', without: ['cities', 'explorers'], pages: [
+    chapters: [{ id: 'endlessDeck', title: 'Unlimited Dev Cards', without: ['noDevs'], pages: [
       { id: 'endlessDeck', title: 'What changes', html: () => `
         <p>The development cards never run out. When the last one is drawn, a fresh deck is shuffled and put in its place.</p>
         <p>You may still play only 1 card per turn, and not on the turn you bought it.</p>` },
     ] }],
     steps: [
-      { id: 'endlessDeck', page: 'endlessDeck', title: 'The deck never runs out', when: (c) => c.idle && !c.ex.cities && !c.ex.explorers,
+      { id: 'endlessDeck', page: 'endlessDeck', title: 'The deck never runs out', when: (c) => c.idle && !c.ex.noDevs,
         text: 'You can always buy another development card in this game.' },
     ],
   });

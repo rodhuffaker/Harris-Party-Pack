@@ -2,6 +2,7 @@
 // The lobby opens with the options picked last time.
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const PARTS = require('../../web/games/settlers/js/parts.js');
 const TABLE = require('../../web/games/settlers/js/table.js');
 
 // a tablet whose storage outlives its tables, as localStorage outlives the page
@@ -13,7 +14,7 @@ function tablet(stored = null) {
   };
   return { store, deps, open: () => TABLE.create(deps) };
 }
-const on = (T) => Object.keys(T.opts.expansions).filter((k) => T.opts.expansions[k]);
+const on = (T) => PARTS.EXPANSIONS.filter((x) => PARTS.state(T.opts.expansions, x) === 'all').map((x) => x.id);
 const sit = (T, n) => { for (let i = 1; i <= n; i++) T.join({ pad: i, phone: `p${i}`, name: `N${i}` }); };
 
 test('expansions, house rules, points, board and timer come back in a new lobby', () => {

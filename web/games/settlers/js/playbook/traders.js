@@ -14,18 +14,18 @@
     chapters: [{ id: 'fishermen', title: 'Fishermen', pages: [
       { id: 'fish-catch', title: 'Catching fish', html: (c) => `
         <p><b>Fishing grounds</b> lie along the coast between the harbors, each with a number. When it is rolled, every building on one of its three corners catches fish.</p>
-        <p>A <b>lake</b> takes the desert’s place. Buildings beside it catch fish on a <b>2, 3, 11 or 12</b>${c.ex.explorers ? '' : ', unless the robber is on it'}.</p>
-        <p>Each catch is 1 to 3 fish. A settlement catches once and a city twice.</p>
+        <p>A <b>lake</b> takes the desert’s place. Buildings beside it catch fish on a <b>2, 3, 11 or 12</b>${c.ex.pirates ? '' : ', unless the robber is on it'}.</p>
+        <p>Each catch is 1 to 3 fish. A settlement${c.ex.explorers ? ' or a port' : ''} catches once${c.ex.noCities ? '' : ' and a city twice'}.</p>
         <p>Fish are not cards. They cannot be stolen, and they do not count when a 7 is rolled.</p>` },
       { id: 'fish-spend', title: 'Spending fish', html: (c) => `
         <p>After rolling on your turn, press <b>Fish</b>. Spend as often as you like.</p>
         <table class="bk-table"><tr><th>Fish</th><th>What you get</th></tr>
-        <tr><td>${FISH_COST.robber}</td><td>${c.ex.explorers ? 'Send every pirate but your own off the board.' : 'Send the robber home, to the desert or the lake. You do not steal a card.'}</td></tr>
+        <tr><td>${FISH_COST.robber}</td><td>${c.ex.pirates ? 'Send every pirate but your own off the board.' : 'Send the robber home, to the desert or the lake. You do not steal a card.'}</td></tr>
         <tr><td>${FISH_COST.steal}</td><td>Take a random card from a player you pick.</td></tr>
         <tr><td>${FISH_COST.bank}</td><td>Take any 1 resource from the bank.</td></tr>
         <tr><td>${FISH_COST.road}</td><td>Build a free road${c.ex.seafarers ? ' or ship' : ''}.</td></tr>
-        ${c.ex.explorers && !c.ex.cities ? '' : `<tr><td>${FISH_COST.dev}</td><td>Take a ${c.ex.cities ? 'progress card from the deck you pick' : 'development card'}.</td></tr>`}</table>` },
-      { id: 'boot', title: 'The old boot', html: () => `
+        ${c.ex.noDevs && !c.ex.progress ? '' : `<tr><td>${FISH_COST.dev}</td><td>Take a ${c.ex.progress ? 'progress card from the deck you pick' : 'development card'}.</td></tr>`}</table>` },
+      { id: 'boot', on: ['boot'], title: 'The old boot', html: () => `
         <p>Sooner or later one catch is the old boot. Whoever holds it needs <b>1 more point to win</b>.</p>
         <p>After rolling on your turn you can give it to any player who has <b>at least as many points as you</b>. Press <b>Fish</b> to do it.</p>` },
     ] }],
@@ -33,8 +33,8 @@
       { id: 'fish-intro', page: 'fish-catch', title: 'There are fish here', urgent: true, when: (c) => c.setup,
         text: 'Corners along a fishing ground catch fish when its number is rolled. The lake does too, on 2, 3, 11 and 12.' },
       { id: 'fish-spend', page: 'fish-spend', title: 'You can spend your fish', when: (c) => c.free && c.v.options.fish.length > 0, did: (was, c) => was.v.fish > c.v.fish, sheets: ['home', 'fish'], point: '[data-open="fish"]',
-        text: (c) => `From 2 fish upward they buy favors: sending the ${c.ex.explorers ? 'pirates away' : 'robber home'}, a card, a free road and more. Or save them for something bigger.` },
-      { id: 'boot', page: 'boot', title: 'You have the old boot', when: (c) => c.idle && c.v.boot,
+        text: (c) => `From 2 fish upward they buy favors: sending the ${c.ex.pirates ? 'pirates away' : 'robber home'}, a card, a free road and more. Or save them for something bigger.` },
+      { id: 'boot', on: ['boot'], page: 'boot', title: 'You have the old boot', when: (c) => c.idle && c.v.boot,
         text: 'You need 1 more point to win. On your turn, give it to anyone who has at least as many points as you.' },
     ],
   });
@@ -51,17 +51,17 @@
         <ul><li>${COINS.build} coin for a road or settlement on a river tile</li><li>${COINS.bridge} coins for a bridge</li></ul>
         <p>On the Trade screen, <b>${COINS.price} coins buy any 1 resource</b>, up to ${COINS.trades} times a turn.</p>
         <p>Coins are not cards. They cannot be stolen, and they do not count when a 7 is rolled.</p>` },
-      { id: 'richest', title: 'The richest player', html: () => `
+      { id: 'richest', on: ['richest'], title: 'The richest player', html: () => `
         <p>The player with the most coins, and at least ${COINS.baron}, has <b>1 point</b>. If it is a tie, the holder keeps it.</p>
         <p>Spending coins can cost you the point, so weigh one against the other.</p>` },
     ] }],
     steps: [
       { id: 'river-intro', page: 'coins', title: 'Build along the rivers', when: (c) => c.idle,
-        text: `Roads and settlements on a river tile earn ${COINS.build} coin and a bridge earns ${COINS.bridge}. The richest player has 1 point.` },
+        text: (c) => `Roads and settlements on a river tile earn ${COINS.build} coin and a bridge earns ${COINS.bridge}.${c.ex.richest ? ' The richest player has 1 point.' : ` ${COINS.price} coins buy any card.`}` },
       { id: 'build-bridge', page: 'bridges', title: 'You can build a bridge', when: (c) => c.free && c.v.options.buildable.bridge, did: (was, c) => c.v.pieces.bridge < was.v.pieces.bridge, sheets: ['home', 'build'], point: '[data-open="build"], [data-build="bridge"]',
         text: `It is the only way across a river. It counts as a road and earns you ${COINS.bridge} coins.` },
       { id: 'spend-coins', page: 'coins', title: 'Your coins can buy a card', when: (c) => c.free && c.v.options.coinTrades > 0, sheets: ['home', 'trade'], point: '[data-open="trade"]',
-        text: `On the Trade screen, ${COINS.price} coins buy any resource, up to ${COINS.trades} times a turn. Keeping them may earn you the richest player’s point.` },
+        text: (c) => `On the Trade screen, ${COINS.price} coins buy any resource, up to ${COINS.trades} times a turn.${c.ex.richest ? ' Keeping them may earn you the richest player’s point.' : ''}` },
     ],
   });
 
@@ -111,7 +111,7 @@
     name: 'Harbormaster',
     chapters: [{ id: 'harbormaster', title: 'Harbormaster', pages: [
       { id: 'harbormaster', title: 'What changes', html: (c) => `
-        <p>Buildings on harbors earn harbor points: <b>1 for a settlement, 2 for a ${c.ex.explorers ? 'port or a city' : 'city'}</b>.</p>
+        <p>Buildings on harbors earn harbor points: <b>1 for a settlement, 2 for a ${c.ex.noCities ? 'port' : c.ex.explorers ? 'port or a city' : 'city'}</b>.</p>
         <p>The first player to reach ${HARBOR.min} harbor points becomes the harbormaster, worth <b>${HARBOR.points} victory points</b>. Someone with more harbor points takes it from them. If it is a tie, the holder keeps it.</p>
         <p>It takes 1 more point to win than usual.</p>` },
     ] }],

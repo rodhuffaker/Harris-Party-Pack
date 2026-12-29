@@ -66,7 +66,7 @@ test('a third and fourth knight can be hired', () => {
 });
 
 test('CPUs finish games with it, alone and with everything else', () => {
-  const all = RULES.EXPANSIONS.map((x) => x.id);
+  const all = ['fiveSix', 'seafarers', 'fishermen', 'rivers', 'caravans', 'raids', 'harbormaster', 'cities', 'explorers', 'friendly', 'unlimited', 'endlessBank', 'endlessDeck'];
   for (const [ids, seats, win] of [[[], 2, 24], [['seafarers', 'rivers'], 4], [['cities', 'raids'], 3], [['explorers'], 3], [all, 6]]) {
     const s = RULES.newGame(Object.assign({ seats, seed: 7, layout: 'random', tokens: 'random', win }, on(...ids)));
     for (let n = 0; s.phase !== 'over' && n < 9000; n++) {
@@ -79,7 +79,7 @@ test('CPUs finish games with it, alone and with everything else', () => {
 });
 
 test('the playbook names no limits', () => {
-  const ex = Object.fromEntries(RULES.EXPANSIONS.map((x) => [x.id, true]));
+  const ex = RULES.PARTS.full(Object.fromEntries(RULES.EXPANSIONS.map((x) => [x.id, true])));
   const c = { ex, win: 10, art: () => '', cost: () => '', devCards: () => '', progressCards: () => '' };
   const text = PLAYBOOK.chapters(ex).here.flatMap((ch) => ch.pages.map((p) => p.html(c))).join('\n');
   assert.doesNotMatch(text, /You have \d+ (roads|settlements|cities|knights)|\d+ each<|\d+ each, 1|how many you have left/);

@@ -25,12 +25,13 @@
     }
     function screen(v) {
       const x = v.explorers, tile = (id, art, label, cost, a, b) => `<button class="tile piece${x.why[id] ? ' off' : ''}" data-sea="${id}"${x.why[id] ? ' aria-disabled="true"' : ''}>${io.art(art)}<b>${label}</b><span class="cost">${io.chips(cost, v.hand)}</span><span class="facts"><span>${a}</span><span>${b}</span></span></button>`;
-      const got = [['fish', '🐟', x.catches, 'fish home', x.catches * WORTH.haul], ['spice', '🌶️', x.spices, 'spice home', x.spices * WORTH.spice], ['lairs', '☠️', null, 'Pirate lairs', x.raids]];
+      const ex = v.expansions, part = { fish: ex.shoals, spice: ex.spice, lairs: ex.lairs };
+      const got = [['fish', '🐟', x.catches, 'fish home', x.catches * WORTH.haul], ['spice', '🌶️', x.spices, 'spice home', x.spices * WORTH.spice], ['lairs', '☠️', null, 'Pirate lairs', x.raids]].filter(([m]) => part[m]);
       return `${io.nav('Voyage')}${x.ships.length ? `<ul class="ships">${x.ships.map(ship).join('')}</ul>` : '<p class="wait-line">You have no caravels. Build one beside a port.</p>'}` +
         `<div class="grid">${tile('sail', 'sail', 'Sail', null, `${x.speed} tiles a turn`, '')}${tile('wind', 'wind', 'Full sail', { wool: 1 }, `+${WIND} tiles each`, 'This turn')}` +
-        `${tile('found', 'settler', 'Settle', null, '1 point', '')}${tile('ashore', 'crew', 'Go ashore', null, 'Lair, village or pirate', '')}</div>` +
-        `<ul class="gains">${got.map(([m, icon, n, label, pts]) => `<li><span>${icon}</span><b>${n === null ? '' : `${n} `}${label}${mission(x, m)}</b><small>${points(pts + (x.leads.includes(m) ? LEAD : 0))}</small></li>`).join('')}` +
-        `<li><span>🤝</span><b>${x.friends} spice village${x.friends === 1 ? '' : 's'} befriended</b><small>+${x.speed - SPEED - (x.wind ? WIND : 0)} speed</small></li></ul>`;
+        `${tile('found', 'settler', 'Settle', null, '1 point', '')}${ex.crews ? tile('ashore', 'crew', 'Go ashore', null, [ex.lairs && 'Lair', ex.spice && 'village', ex.pirates && 'pirate'].filter(Boolean).join(', ').replace(/^./, (c) => c.toUpperCase()).replace(/, (?=[^,]*$)/, ' or '), '') : ''}</div>` +
+        `<ul class="gains">${got.map(([m, icon, n, label, pts]) => `<li><span>${icon}</span><b>${n === null ? '' : `${n} `}${label}${ex.missions ? mission(x, m) : ''}</b><small>${points(pts + (x.leads.includes(m) ? LEAD : 0))}</small></li>`).join('')}` +
+        `${ex.spice ? `<li><span>🤝</span><b>${x.friends} spice village${x.friends === 1 ? '' : 's'} befriended</b><small>+${x.speed - SPEED - (x.wind ? WIND : 0)} speed</small></li>` : ''}</ul>`;
     }
     return { screen, PLACE };
   }

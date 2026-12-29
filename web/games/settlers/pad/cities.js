@@ -40,19 +40,20 @@
     // ---- city improvements: three tracks, each a button for its next level ----------------------
     function gains(v, t) {
       const n = t.level + 1, seat = v.seat;
-      if (n === 3) return TRACKS[t.track].power;
+      if (n === 3) return CITIES.power(t.track, v.expansions);
+      if (!v.expansions.metropolis) return '';
       if (n === 4) return t.metro === null || t.metro === seat ? 'Metropolis: 2 points' : `${io.esc(io.nameOf(t.metro))} holds the metropolis`;
       if (n === 5) return t.metro === seat ? 'Secures your metropolis' : 'Metropolis: 2 points';
       return '';
     }
     function upgrades(v) {
       return `<div class="tracks">${v.cities.tracks.map((t) => {
-        const T = TRACKS[t.track], n = t.level + 1, full = t.level >= 5, more = full ? '' : gains(v, t);
+        const T = TRACKS[t.track], n = t.level + 1, full = t.level >= v.cities.top, more = full ? '' : gains(v, t);
         return `<button class="track track-${t.track}${t.on ? '' : ' off'}" data-improve="${t.track}"${t.on ? '' : ' aria-disabled="true"'}>` +
           `<span class="track-head"><b>${T.name}</b><span class="cost">${full ? '<span class="free">Complete</span>' : io.chips({ [T.com]: t.cost }, v.hand)}</span></span>` +
-          `<span class="levels">${T.levels.map((_, i) => `<i class="${i < t.level ? 'on' : i === t.level ? 'next' : ''}"></i>`).join('')}</span>` +
-          `<span class="track-next">${full ? T.levels[4] : T.levels[t.level]}${t.metro === v.seat ? '<em>Metropolis</em>' : ''}</span>` +
-          `<span class="track-gain">${full ? '' : `Draw cards on red 1–${n + 1}${more ? `<br>${more}` : ''}`}</span></button>`;
+          `<span class="levels">${T.levels.slice(0, v.cities.top).map((_, i) => `<i class="${i < t.level ? 'on' : i === t.level ? 'next' : ''}"></i>`).join('')}</span>` +
+          `<span class="track-next">${full ? T.levels[t.level - 1] : T.levels[t.level]}${t.metro === v.seat ? '<em>Metropolis</em>' : ''}</span>` +
+          `<span class="track-gain">${full ? '' : [v.expansions.progress && `Draw cards on red 1–${n + 1}`, more].filter(Boolean).join('<br>')}</span></button>`;
       }).join('')}</div>`;
     }
     const upgradesScreen = (v) => `${io.nav('Upgrades')}${upgrades(v)}`;
@@ -76,7 +77,7 @@
     function cardsScreen(v) {
       const cards = list(v);
       return `${io.nav('Progress Cards')}${cards.length ? `<div class="grid cards">${cards.map((c) =>
-        `<button class="dev" data-card="${c.card}" aria-label="${CARDS.CARDS[c.card].name}: read it">${CARDS.html(c.card, { n: c.n, seafarers: v.seafarers })}</button>`).join('')}</div>`
+        `<button class="dev" data-card="${c.card}" aria-label="${CARDS.CARDS[c.card].name}: read it">${CARDS.html(c.card, { n: c.n, ex: v.expansions })}</button>`).join('')}</div>`
         : `<div class="empty"><div class="backs">${CITIES.TRACK_IDS.map(CARDS.back).join('')}</div><p>You have no progress cards.</p></div>`}`;
     }
 
@@ -139,7 +140,7 @@
         const box = el('box', mine ? `<h3>Return 1 progress card</h3><p>You may hold ${CITIES.HOLD}.</p>` : `<h3>Take 1 of ${io.esc(io.nameOf(t.from))}’s cards</h3>`);
         const row = el('choose');
         for (const c of CARDS.stacks(cards)) {
-          const b = button(`dev${choice === c.card ? ' on' : ''}`, CARDS.html(c.card, { n: c.n, seafarers: v.seafarers }), () => { choice = c.card; io.redraw(); });
+          const b = button(`dev${choice === c.card ? ' on' : ''}`, CARDS.html(c.card, { n: c.n, ex: v.expansions }), () => { choice = c.card; io.redraw(); });
           b.setAttribute('aria-pressed', choice === c.card);
           row.appendChild(b);
         }

@@ -15,9 +15,10 @@ import { createCutscenes } from './view/cutscene.js';
 import { createRecap } from './view/recap.js';
 import { createSkies } from './view/skies.js';
 
-const { TABLE, RECAP, RULES, SEATS, PACK, BOARD, MUSIC, DEVCARDS, PROGRESSCARDS, CITIES, PLAYBOOK, EXPLORERS } = window;
+const { TABLE, RECAP, RULES, SEATS, PACK, BOARD, MUSIC, DEVCARDS, PROGRESSCARDS, CITIES, PLAYBOOK, EXPLORERS, PARTS } = window;
 const SAVE = 'settlers-save';
 const $ = (id) => document.getElementById(id);
+const el = (tag, cls = '', text = '') => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
 const sfx = createSfx();
 
 // Settings > Playing on: a tablet lying flat, or a TV that everyone looks at from the same
@@ -86,7 +87,7 @@ function relook() {
 // one while 5-6 players is ticked, the one out at sea with Seafarers
 let sampleSize = null;
 function showSample(ex) {
-  const size = RULES.EXPANSIONS.filter((x) => ex[x.id]).map((x) => x.id).join('+');
+  const size = PARTS.PARTS.filter((x) => ex[x.id]).map((x) => x.id).join('+');
   if (size === sampleSize) return;
   sampleSize = size;
   showIsland(RULES.newGame({ seats: 4, layout: 'beginner', tokens: 'spiral', seed: 1, expansions: Object.assign({}, ex) }).board);
@@ -131,7 +132,7 @@ const cine = createCutscenes({
 // a seat's secret victory point cards, shown when the game ends
 function vpCards(seat) {
   const p = T.state && T.state.seats[seat];
-  return p && !T.state.men ? p.devs.concat(p.newDevs).filter((c) => c === 'victoryPoint').length : 0;
+  return p ? p.devs.concat(p.newDevs).filter((c) => c === 'victoryPoint').length : 0;
 }
 
 // ---- the referee ------------------------------------------------------------------------
@@ -257,7 +258,7 @@ function story(e) {
       for (const [seat, n] of Object.entries(e.gold || {})) overlay.float(+seat, `${(e.aqueduct || []).includes(+seat) && n === 1 ? '+ 1 card of choice' : `+ ${n} gold`}`);
       if (e.dice && e.dice[0] + e.dice[1] === 7) {
         const ex = (T.state && T.state.expansions) || {};
-        overlay.banner(ex.explorers ? 'Seven! A pirate sets sail' : ex.seafarers ? 'Seven! The robber or the pirate' : 'Seven! The robber wakes up', edgeOf(e.seat), '#ff8072');
+        overlay.banner(ex.pirates ? 'Seven! A pirate sets sail' : ex.pirate ? 'Seven! The robber or the pirate' : 'Seven! The robber wakes up', edgeOf(e.seat), '#ff8072');
         sfx.play('robber');
       } else if (Object.keys(e.gains || {}).length || Object.keys(e.gold || {}).length || Object.keys(e.fish || {}).length) sfx.play('gain');
       break;
@@ -290,10 +291,10 @@ function story(e) {
       if (e.foe !== null) say(`${nameOf(e.seat)} drives out ${nameOf(e.foe)}’s knight`, e.seat);
       break;
     case 'knightGone': overlay.float(e.seat, '− 1 knight', 'loss'); sfx.play('steal'); break;
-    case 'chase': say(`${nameOf(e.seat)}’s knight chases the robber`, e.seat); sfx.play('drum'); break;
+    case 'chase': say(`${nameOf(e.seat)}’s knight chases ${T.state.expansions.pirates ? 'off a pirate' : 'the robber'}`, e.seat); sfx.play('drum'); break;
     case 'progress':
       overlay.banner(`${nameOf(e.seat)} plays ${PROGRESSCARDS.CARDS[e.card].name}`, edgeOf(e.seat), entry(e.seat) && entry(e.seat).color);
-      overlay.played(e.seat, PROGRESSCARDS.html(e.card, { seafarers: !!T.state.expansions.seafarers }), ['roadBuilding', 'bishop'].includes(e.card));
+      overlay.played(e.seat, PROGRESSCARDS.html(e.card, { ex: T.state.expansions }), ['roadBuilding', 'bishop'].includes(e.card));
       if (e.kind) overlay.float(e.seat, `${RES_ICON[e.kind]}`);
       sfx.play('card');
       break;
@@ -353,7 +354,7 @@ function story(e) {
       else setTimeout(() => sfx.play(e.piece === 'ship' || e.piece === 'caravel' ? 'ship' : e.piece === 'road' || e.piece === 'bridge' ? 'road' : 'build'), 400); // when it lands
       break;
     case 'buyDev': overlay.float(e.seat, '+1 development card'); sfx.play('card'); break;
-    case 'play': overlay.banner(`${nameOf(e.seat)} plays ${CARD[e.card] || 'a card'}`, edgeOf(e.seat), entry(e.seat) && entry(e.seat).color); overlay.played(e.seat, DEVCARDS.html(e.card, { seafarers: !!T.state.expansions.seafarers }), e.card === 'knight' || e.card === 'roadBuilding'); sfx.play('card'); break;
+    case 'play': overlay.banner(`${nameOf(e.seat)} plays ${CARD[e.card] || 'a card'}`, edgeOf(e.seat), entry(e.seat) && entry(e.seat).color); overlay.played(e.seat, DEVCARDS.html(e.card, { ex: T.state.expansions }), e.card === 'knight' || e.card === 'roadBuilding'); sfx.play('card'); break;
     case 'discard': overlay.float(e.seat, `− ${e.n} cards`, 'loss'); break;
     case 'robber': cine.robber(e.hex, T.state.turn); break;
     case 'steal': overlay.float(e.from, '− 1 card', 'loss'); overlay.float(e.to, '+ 1 card'); sfx.play('steal'); break;
@@ -429,7 +430,7 @@ function payOut(e) {
       const to = overlay.badgePoint(b.seat);
       if (!to) continue;
       // (Cities & Knights: a city's second card from three of the lands is a commodity)
-      const com = s.men && b.kind === 'city' ? CITIES.FROM[s.board.terrain[h]] : null;
+      const com = s.expansions.upgrades && b.kind === 'city' ? CITIES.FROM[s.board.terrain[h]] : null;
       cards.fly(island.vertexPos(v, 0.4), to, res, b.kind === 'city' && !com ? 2 : 1, delay);
       if (com && gains[b.seat][com]) cards.fly(island.vertexPos(v, 0.4), to, com, 1, delay + 0.12);
       delay += 0.08;
@@ -545,7 +546,7 @@ function draw() {
     pieces.ghost(second, human ? p.road : null, color, 1);
   }
 
-  overlay.barbarians(s.men ? foesNow(s) : null);
+  overlay.barbarians(s.expansions.barbarians ? foesNow(s) : null);
   overlay.seats(T.badges(), { mode: 'game', active: a, window: win, left: T.windowLeft(), tv });
   drawOffer(s);
 }
@@ -647,43 +648,70 @@ function drawLobby() {
 }
 
 // ---- the expansions dropdown -------------------------------------------------------------
-// One box per expansion in RULES.EXPANSIONS; a new expansion only has to be added there.
+// Every expansion in js/parts.js with a box for all of it, and one for each of its parts below
+// that. The four big ones have a column each (Expansion and Seafarers share the first).
+let expNote = '';   // what the last tick switched on or off besides itself
 function drawExpansions() {
-  const on = RULES.EXPANSIONS.filter((x) => T.opts.expansions[x.id]);
+  const ex = T.opts.expansions, how = Object.fromEntries(PARTS.EXPANSIONS.map((x) => [x.id, PARTS.state(ex, x)]));
+  const on = PARTS.EXPANSIONS.filter((x) => how[x.id] !== 'none');
+  const named = (x) => (how[x.id] === 'all' ? x.name : `${x.name} (${x.parts.filter((p) => ex[p.id]).length} of ${x.parts.length})`);
   const btn = $('exp-btn');
-  btn.firstChild.textContent = !on.length ? 'None ' : on.length > 2 ? `${on.length} expansions ` : on.map((x) => x.name).join(', ') + ' ';
+  btn.firstChild.textContent = !on.length ? 'None ' : on.length > 2 ? `${on.length} expansions ` : on.map(named).join(', ') + ' ';
   btn.classList.toggle('on', on.length > 0);
-  const menu = $('exp-menu');
-  menu.innerHTML = '';
-  let house = false;
-  for (const x of RULES.EXPANSIONS) {
-    if (x.house && !house) {
-      house = true;
-      const head = document.createElement('h4');
-      head.textContent = 'House rules';
-      menu.appendChild(head);
-    }
-    // the big island stays on while more than 4 are seated
-    const locked = x.id === 'fiveSix' && T.seats.list.length > 4;
-    const row = document.createElement('label');
-    row.className = 'exp-item' + (locked ? ' locked' : '');
-    const box = document.createElement('input');
+  const menu = $('exp-menu'), at = document.activeElement && menu.contains(document.activeElement) ? document.activeElement.id : '';
+  // the big island stays on while more than 4 are seated
+  const stuck = (id) => id === 'fiveSix' && T.seats.list.length > 4;
+  const row = (id, name, blurb, state, set, whole) => {
+    const label = el('label', `exp-item${whole ? ' whole' : ''}${stuck(id) ? ' locked' : ''}`), box = el('input');
     box.type = 'checkbox';
-    box.checked = !!T.opts.expansions[x.id];
-    box.disabled = locked;
-    box.addEventListener('change', () => { if (!T.setExpansion(x.id, box.checked)) box.checked = !!T.opts.expansions[x.id]; });
-    const text = document.createElement('div');
-    const name = document.createElement('b');
-    name.textContent = x.name;
-    const blurb = document.createElement('span');
-    blurb.textContent = locked ? `${x.blurb} On while more than 4 are playing.` : x.blurb;
-    text.append(name, blurb);
-    row.append(box, text);
-    menu.appendChild(row);
-  }
+    box.id = `exp-${whole ? 'all' : 'part'}-${id}`;
+    box.checked = state === 'all';
+    box.indeterminate = state === 'some';
+    box.disabled = stuck(id) && !(whole && state === 'some');
+    // (a box that is half on fills up; the browser's own idea of the next state is the same)
+    box.addEventListener('change', () => {
+      const was = Object.assign({}, T.opts.expansions);
+      expNote = '';
+      if (!set(id, box.checked)) { drawExpansions(); return; }
+      expNote = alsoChanged(was, T.opts.expansions, whole ? PARTS.PACK[id].parts.map((p) => p.id) : [id]);
+      drawExpansions();
+    });
+    const text = el('div');
+    text.append(el('b', '', name), el('span', '', stuck(id) ? 'On while more than 4 are playing.' : blurb));
+    label.append(box, text);
+    return label;
+  };
+  const block = (x) => {
+    const sec = el('section', 'exp-pack');
+    if (x.parts.length > 1) sec.append(row(x.id, x.name, x.blurb, how[x.id], T.setExpansion, true));
+    for (const p of x.parts) sec.append(row(p.id, p.name, p.blurb, ex[p.id] ? 'all' : 'none', T.setPart, false));
+    return sec;
+  };
+  const cols = [['fiveSix', 'seafarers'], ['traders'], ['cities'], ['explorers']].map((ids) => { const c = el('div', 'exp-col'); c.append(...ids.map((id) => block(PARTS.PACK[id]))); return c; });
+  const foot = el('div', 'exp-foot');
+  foot.append(...PARTS.EXPANSIONS.filter((x) => x.parts.length === 1).map(block));
+  const note = el('p', 'exp-note', expNote || 'Tick a whole expansion, or any parts you like.');
+  note.setAttribute('role', 'status');
+  note.classList.toggle('told', !!expNote);
+  const done = el('button', 'exp-done', 'Done');
+  done.type = 'button';
+  done.id = 'exp-done';
+  done.addEventListener('click', () => { openExpansions(false); btn.focus({ preventScroll: true }); });
+  const head = el('div', 'exp-head');
+  head.append(note, done);
+  menu.replaceChildren(head, ...cols, foot);
+  if (at && $(at)) $(at).focus({ preventScroll: true });
+}
+// "Turned on Ships and open sea. Turned off The pirate."
+function alsoChanged(was, now, asked) {
+  const names = (want) => PARTS.PARTS.filter((p) => !asked.includes(p.id) && !!now[p.id] === want && !!was[p.id] !== want).map((p) => p.name);
+  const say = (verb, list) => (list.length ? `Also turned ${verb} ${list.join(', ').replace(/, ([^,]*)$/, ' and $1')}.` : '');
+  return [say('on', names(true)), say('off', names(false))].filter(Boolean).join(' ');
 }
 function openExpansions(open) {
   $('exp-menu').classList.toggle('hidden', !open);
+  if (!open) expNote = '';
+  else drawExpansions();
   if (open) { // in the middle of the screen, wherever its button is
     const m = $('exp-menu');
     m.style.left = `${(innerWidth - m.offsetWidth) / 2 - m.offsetParent.getBoundingClientRect().left}px`;
