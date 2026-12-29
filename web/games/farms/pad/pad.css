@@ -53,9 +53,10 @@ input { font: inherit; font-size: 18px; padding: 14px; border-radius: 10px; bord
 /* ---- the game ---- */
 #game { display: flex; flex-direction: column; gap: 12px; padding-top: max(12px, env(safe-area-inset-top)); }
 .me { background: var(--cream); border-radius: 16px; padding: 12px 14px; box-shadow: 0 4px 12px #0002; border: 2px solid #e0cfa6; }
-.me-top { display: flex; align-items: center; gap: 8px; font-size: 17px; }
+.me-top { position: sticky; top: calc(-1 * max(12px, env(safe-area-inset-top))); z-index: 25; flex: none; display: flex; align-items: center; gap: 8px; min-height: 52px; margin: calc(-1 * max(12px, env(safe-area-inset-top))) -16px -4px; padding: max(4px, env(safe-area-inset-top)) 64px 4px 18px; font-size: 17px; background: #a9d6ee; }
+#me-name { white-space: nowrap; }
 .me-top .dim { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.worth { margin-top: 6px; display: flex; align-items: baseline; gap: 6px; }
+.worth { display: flex; align-items: baseline; gap: 6px; }
 #me-goal { white-space: nowrap; }
 #payouts { margin-left: auto; align-self: center; padding: 8px 12px; }
 #me-worth { font: 400 34px/1 'Abril Fatface', serif; }
@@ -64,7 +65,7 @@ input { font: inherit; font-size: 18px; padding: 14px; border-radius: 10px; bord
 .bar i { display: block; height: 100%; border-radius: 4px; transition: width .4s; }
 .cashline { display: flex; justify-content: space-between; color: var(--dim); }
 .cashline b { color: var(--ink); }
-#game.watch .me .worth, #game.watch .me .bar, #game.watch .me .cashline { display: none; }
+#game.watch .me { display: none; }
 
 .act { display: grid; gap: 8px; }
 .act .big { width: 100%; font-size: 24px; padding: 20px; }

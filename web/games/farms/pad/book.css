@@ -1,0 +1,55 @@
+/* Game of Farms — the ? at the top of the phone, the playbook it opens, and the tutorial's box */
+.help { position: fixed; z-index: 46; top: max(6px, env(safe-area-inset-top)); right: max(10px, calc(50vw - 350px)); width: 44px; height: 44px; padding: 0; background: none; display: grid; place-items: center; }
+.help span { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: var(--barn); color: #fff; box-shadow: 0 2px 0 var(--barn-dark); font: 400 21px/1 'Abril Fatface', Georgia, serif; }
+.help span::before { content: '?'; }
+.logo { margin-top: 44px; }
+.help.open span { font: 800 17px/1 Rubik, sans-serif; }
+.help.open span::before { content: '✕'; }
+
+.book { position: fixed; inset: 0; z-index: 38; max-width: 720px; margin: 0 auto; display: flex; flex-direction: column; background: var(--cream); }
+#book-page { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: max(6px, env(safe-area-inset-top)) 16px 28px; }
+#book-page > h3 { margin: 22px 0 8px; font-size: 15px; color: var(--dim); }
+#book-foot { flex: none; padding: 10px 16px max(14px, env(safe-area-inset-bottom)); box-shadow: 0 -4px 12px #0002; }
+#book-foot:empty { display: none; }
+#book-foot .big { width: 100%; }
+.bk-nav { display: flex; align-items: center; gap: 6px; min-height: 44px; padding-right: 54px; margin-bottom: 8px; }
+.bk-nav h2 { font: 400 25px/1.1 'Abril Fatface', Georgia, serif; color: var(--barn); }
+.bk-back { width: 40px; height: 44px; margin-left: -12px; background: none; font-size: 36px; line-height: 1; color: var(--barn); }
+.bk-row { display: block; width: 100%; text-align: left; border-radius: 14px; padding: 12px 14px; margin-bottom: 8px; background: #fffdf5; box-shadow: 0 2px 0 #0001, inset 0 0 0 2px #e0cfa6; }
+.bk-row b { display: block; font-size: 18px; }
+.bk-row em { float: right; font-style: normal; font-size: 15px; color: var(--barn); }
+.bk-row small { display: block; font-size: 14.5px; line-height: 1.35; color: var(--dim); }
+.bk-row.now { background: #fbe6a6; }
+.bk-jump { display: flex; flex-wrap: wrap; gap: 8px; }
+.bk-jump button { border-radius: 999px; min-height: 40px; padding: 6px 14px; font-weight: 600; font-size: 15px; background: #fffdf5; box-shadow: inset 0 0 0 2px #e0cfa6; }
+.bk-page { padding: 18px 0 8px; border-top: 2px solid #e0cfa6; }
+.bk-nav + .bk-page { border-top: 0; padding-top: 4px; }
+.bk-jump + .bk-page { margin-top: 14px; }
+.bk-page h3 { font-size: 21px; }
+.book p { margin: 8px 0; }
+.book ul, .book ol { margin: 8px 0; padding-left: 22px; }
+.book li { margin: 6px 0; }
+.bk-table { width: 100%; border-collapse: collapse; margin: 10px 0; }
+.bk-table th { text-align: left; font-size: 14px; color: var(--dim); }
+.bk-table th, .bk-table td { padding: 6px 8px 6px 0; border-bottom: 1.5px solid #e0cfa6; }
+.bk-table .ico { width: 26px; height: 26px; vertical-align: -7px; margin-right: 4px; }
+
+/* switches: the tutorial's parts, and all of it in the lobby */
+.bk-switch { display: flex; align-items: center; justify-content: space-between; gap: 14px; width: 100%; max-width: 480px; min-height: 54px; border-radius: 14px; padding: 10px 14px; margin: 8px 0; text-align: left; font-weight: 600; background: #fffdf5; box-shadow: inset 0 0 0 2px #e0cfa6; }
+.bk-switch b, .bk-switch small { display: block; }
+.bk-switch small { font-weight: 400; color: var(--dim); font-size: 15px; }
+.bk-switch i { flex: none; position: relative; width: 52px; height: 30px; border-radius: 15px; background: #b9a98a; transition: background .15s; }
+.bk-switch i::after { content: ''; position: absolute; left: 3px; top: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; transition: transform .15s; }
+.bk-switch[aria-checked="true"] i { background: var(--good); }
+.bk-switch[aria-checked="true"] i::after { transform: translateX(22px); }
+
+/* the tutorial's box */
+.coach-in { background: #fbe6a6; border-radius: 16px; padding: 10px 14px 4px; box-shadow: 0 4px 12px #0003; animation: coach .25s ease-out; }
+.coach-in b { font-size: 17px; }
+.coach-in p { margin: 2px 0 0; font-size: 15.5px; line-height: 1.35; }
+.coach-in div { display: flex; justify-content: space-between; margin: 0 -8px; }
+.coach-in button { min-height: 40px; background: none; padding: 4px 8px; font-weight: 800; color: var(--barn); }
+.coach-in button.plain { font-weight: 600; color: var(--dim); }
+@keyframes coach { from { opacity: 0; transform: translateY(-8px); } }
+@keyframes point { 50% { filter: drop-shadow(0 0 5px #ffb300) drop-shadow(0 0 12px #ffb300); } }
+@media (prefers-reduced-motion: reduce) { .coach-in { animation: none; } }
