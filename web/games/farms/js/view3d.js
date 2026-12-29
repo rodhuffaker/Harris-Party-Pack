@@ -10,10 +10,12 @@ import { buildValley } from './view/valley.js';
 import { buildCountry } from './view/country.js';
 import { createHerd } from './view/herd.js';
 import { createFarmyard } from './view/farmyard.js';
+import { createCamera } from '../../settlers/js/view/camera.js';
 
 const SQ = window.BF.SQUARES;
 const { ICONS, MARKS, SEASON } = window.BF_ART;
 const DP = window.DICEPATH;
+const { RIG, TABLETOP } = window;
 const TILE_Y = 0.32;      // the top of a square
 const SEASON_COL = { winter: '#e4edf3', spring: '#d4e8ad', summer: '#f4df92', fall: '#f1bf84' };
 const CROP_COL = { hay: '#e2b44a', orchard: '#d8342a', wheat: '#d9a73a', cattle: '#8a5a3a', corn: '#e0b81e' };
@@ -298,9 +300,10 @@ export function createFarm3D(canvas) {
   let diePaths = null, dieStart = 0, dieCenter = new THREE.Vector3();
   function roll(o) {
     // the dice come in from the bottom of the screen, whichever way the camera faces
+    // (on a tablet, from the edge of whoever threw them)
     camera.updateMatrixWorld();
     const up = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1).setY(0).normalize();
-    const from = [-up.x, -up.z];
+    const from = table.on ? table.cam.side(table.edge) : [-up.x, -up.z];
     dieCenter = o.center ? o.center.clone().setY(0) : new THREE.Vector3();
     diePaths = DP.make({ from, power: o.power, angle: o.angle, faces: o.dice, seed: (o.dice[0] * 977 + o.dice[1] * 131 + Math.floor(performance.now())) >>> 0 });
     dieStart = now();
@@ -381,17 +384,27 @@ export function createFarm3D(canvas) {
   const look = { on: false, yaw: 0, pitch: 0.85, dist: 22 };
   let follow = null; // a seat whose truck the camera keeps up with
   let bird = false;  // up above the whole board
-  function cut(pos, lookAt) { cam.tPos.copy(pos); cam.tLook.copy(lookAt); cam.pos.copy(pos); cam.look.copy(lookAt); wake(2.5); }
+  function cut(pos, lookAt) { if (table.on) { table.cam.hold(); film(pos, lookAt); } cam.tPos.copy(pos); cam.tLook.copy(lookAt); cam.pos.copy(pos); cam.look.copy(lookAt); wake(2.5); }
   function aim(pos, lookAt) { follow = null; bird = false; cut(pos, lookAt); }
   // straight down on the whole board, between the title on the left and the farms on the right
-  function birdsEye() {
+  // (a tablet: the whole board as its player sees it. between moves it stays where fingers
+  // have put it, unless `whole`)
+  function birdsEye(whole) {
     if (look.on) return;
+    if (table.on) {
+      if (bird && !whole) return;
+      const ms = table.rig.home({ edge: table.edge, base: table.turn ? TABLETOP.spin(table.edge) : 0, tilted: table.tilt }, performance.now(), !bird);
+      if (bird) table.cam.moved(ms); else table.cam.cutBack();
+      follow = null;
+      bird = true;
+      return;
+    }
     const s = window.SHOTS.birdsEye({ aspect: camera.aspect, fov: camera.fov, board: N * T + 0.6, left: 0.14, right: 0.295 });
     // (a hair south of straight down, so north is always the top of the screen)
     aim(new THREE.Vector3(s.x, TILE_Y + s.height, s.z + 0.01), new THREE.Vector3(s.x, TILE_Y, s.z));
     bird = true;
   }
-  function wide() { if (look.on) return; aim(new THREE.Vector3(3.2, 25, 21), new THREE.Vector3(3.2, 0, 1.2)); }
+  function wide() { if (look.on) return; const x = table.on ? 0 : 3.2; aim(new THREE.Vector3(x, 25, 21), new THREE.Vector3(x, 0, 1.2)); }
   function followTruck(seat) {
     if (look.on || !trucks[seat]) return;
     if (follow !== seat) { const p = truckPose(seat); aim(p.pos, p.lookAt); follow = seat; }
@@ -404,6 +417,10 @@ export function createFarm3D(canvas) {
     // behind and above the truck, outside the board, looking in across it
     const pos = p.clone().add(out.clone().multiplyScalar(6.5)).add(new THREE.Vector3(0, 6.5, 0));
     const lookAt = p.clone().add(out.clone().multiplyScalar(-2.2));
+    if (table.on && !table.tilt) { // from straight above: the truck a little beyond the middle, clear of the cards
+      const [x, z] = table.cam.side(table.edge);
+      lookAt.copy(p).add(new THREE.Vector3(x * 1.7, 0, z * 1.7));
+    }
     return { pos, lookAt };
   }
   function plot(seat, close = false) {
@@ -414,6 +431,55 @@ export function createFarm3D(canvas) {
     const dist = close ? 4.2 : 6;
     aim(new THREE.Vector3(c.x * 0.6, dist * 1.05, c.z + dist), c.clone().add(new THREE.Vector3(0, 0.2, 0)));
   }
+  // ---- a tablet lying flat (js/tabletop.js) ----------------------------------------------------
+  // Between moves Settlers' camera has the board: a finger turns it, two slide and zoom it, a
+  // double tap goes between leaning toward the player and straight down. Every other shot is
+  // the TV's, turned round to the player whose turn it is.
+  //   turn: the board's front side goes round to each player. tilt: the view leans toward them;
+  //   without it everything is filmed from straight above.
+  const table = { on: false, edge: 0, turn: true, tilt: true, margin: 90, cam: null, rig: null };
+  const hooks = [];
+  function setTable(o) {
+    const was = table.on;
+    Object.assign(table, o);
+    if (table.on && !table.cam) {
+      table.rig = RIG.createRig({
+        whole: (s) => TABLETOP.whole({ w: s.w, h: s.h, half: Math.tan(RIG.FOV * Math.PI / 360), board: N * T + 0.6, margin: table.margin, tilt: s.tilted ? s.tilt : 0, edge: s.edge, spin: s.base }),
+        near: () => 6, pan: HALF, clear: 3,
+      });
+      const flip = table.rig.flip;
+      table.rig.flip = (now) => { const ms = flip(now); table.tilt = table.rig.state.tilted; if (table.onTilt) table.onTilt(table.tilt); return ms; };
+      table.cam = createCamera({ canvas, camera, wake, onFrame: (fn) => hooks.push(fn) }, { faceAngle() {} }, { onTap() {}, rig: table.rig });
+      addEventListener('resize', () => { if (table.on && bird) { bird = false; birdsEye(true); } });
+    }
+    if (!table.cam) return;
+    if (table.on !== was) {
+      camera.fov = table.on ? RIG.FOV : 40;
+      camera.updateProjectionMatrix();
+      if (look.on) lookAround(false);
+      table.cam.hold();
+      if (table.on) table.cam.setTurns(table.turn);
+      if (bird || !table.on) { bird = false; birdsEye(true); }
+      return;
+    }
+    if (!table.on) return;
+    table.cam.setTurns(table.turn);
+    if (bird) birdsEye(true);
+  }
+  // whose turn it is, by the screen edge they sit at
+  function face(edge) {
+    if (edge === table.edge) return;
+    table.edge = edge;
+    if (table.on && bird) birdsEye(true);
+  }
+  // a shot for the player at an edge: straight down without the tilt, and from a little
+  // further back at the short sides, where the picture is taller than it is wide
+  function film(pos, lookAt) {
+    const far = pos.distanceTo(lookAt);
+    if (!table.tilt) pos.copy(lookAt).setY(lookAt.y + far);
+    else if (table.edge % 2) pos.sub(lookAt).multiplyScalar(1.2).add(lookAt);
+  }
+
   function lookAround(on) {
     look.on = on;
     if (on) {
@@ -446,7 +512,7 @@ export function createFarm3D(canvas) {
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
-    if (bird) birdsEye();
+    if (bird && !table.on) birdsEye();
     wake(0.5);
   }
   addEventListener('resize', resize);
@@ -549,16 +615,23 @@ export function createFarm3D(canvas) {
       cam.speed = 6;
     } else if (follow !== null && trucks[follow]) {
       const p = truckPose(follow);
+      if (table.on) film(p.pos, p.lookAt);
       cam.tPos.copy(p.pos);
       cam.tLook.copy(p.lookAt);
       cam.speed = 3.2;
     }
-    const k = 1 - Math.exp(-cam.speed * dt);
-    cam.pos.lerp(cam.tPos, k);
-    cam.look.lerp(cam.tLook, k);
-    if (cam.pos.distanceToSquared(cam.tPos) > 0.0004) wake(0.3);
-    camera.position.copy(cam.pos);
-    camera.lookAt(cam.look);
+    if (table.on) for (const fn of hooks) fn(t, dt);
+    if (!table.on || !bird) {
+      const k = 1 - Math.exp(-cam.speed * dt);
+      cam.pos.lerp(cam.tPos, k);
+      cam.look.lerp(cam.tLook, k);
+      if (cam.pos.distanceToSquared(cam.tPos) > 0.0004) wake(0.3);
+      camera.position.copy(cam.pos);
+      camera.up.set(0, 1, 0);
+      if (table.on && !table.tilt) camera.up.set(...RIG.place({ look: [0, 0, 0], spin: table.rig.state.base, dist: 1, tilt: [0, 0] }).up);
+      camera.lookAt(cam.look);
+      if (table.on && table.tilt) camera.rotateZ(TABLETOP.roll(table.edge));
+    }
     ease(raw, awake && was);
     was = awake;
     // (shadows keep up at half the rate)
@@ -568,9 +641,9 @@ export function createFarm3D(canvas) {
   requestAnimationFrame(frame);
 
   // for screenshots and tests: show the camera's target straight away
-  function settle() { cam.pos.copy(cam.tPos); cam.look.copy(cam.tLook); wake(0.5); }
+  function settle() { if (table.on && bird) { bird = false; birdsEye(true); } cam.pos.copy(cam.tPos); cam.look.copy(cam.tLook); wake(0.5); }
 
-  return { setPlayers, setFarm, setRidges, ridge, setPos, drive, roll, hideDie, harvest, coins, fireworks, weather, wide, birdsEye, followTruck, plot, lookAround, lookMove, settle, wake, squarePos, renderer };
+  return { setTable, face, table, camera, setPlayers, setFarm, setRidges, ridge, setPos, drive, roll, hideDie, harvest, coins, fireworks, weather, wide, birdsEye, followTruck, plot, lookAround, lookMove, settle, wake, squarePos, renderer };
 }
 
 window.FARM3D_CREATE = createFarm3D;

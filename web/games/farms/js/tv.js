@@ -35,7 +35,18 @@
     said: null,     // who turned the last offer down: { to: whose offer it was, name }
     stage: null,    // what's on the stage (for phones): { k, ... }
     awaySince: 0,
+    facing: 0,      // whose turn the screen is showing (a tablet turns to face them)
   };
+
+  // Playing on: a TV, or a tablet lying flat in the middle of the table (js/tabletop.js), where
+  // the board can turn to each player and lean toward them. All remembered on this screen.
+  const recall = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+  const remember = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* private mode */ } };
+  const SCREEN = 'hpp-farms-screen', TURN = 'hpp-farms-turn', TILT = 'hpp-farms-tilt';
+  let tablet = recall(SCREEN) === 'tablet';
+  let boardTurns = recall(TURN) !== 'off', boardTilts = recall(TILT) !== 'off';
+  let joined = 0;   // counts phones and CPUs in the order they sat down
+  const sitDown = (p) => Object.assign(p, { edge: TABLETOP.freeEdge(S.players), pos: 0.5, joined: ++joined });
 
   // ---- connection ------------------------------------------------------------------
   function connect() {
@@ -100,7 +111,7 @@
       p.num = m.pad; p.online = true; p.seen = performance.now();
     } else if (S.phase === 'lobby' && S.players.length < MAX) {
       p = { id: m.id || 'pad' + m.pad, name: cleanName(m.name, 'Farmer ' + (S.players.length + 1)), num: m.pad, online: true, seen: performance.now(), color: freeColor(), cpu: false };
-      S.players.push(p);
+      S.players.push(sitDown(p));
     } else if (S.phase === 'lobby' && S.players.some((q) => q.cpu)) {
       // a full table: a new phone takes a CPU's seat
       const cpu = S.players.find((q) => q.cpu);
@@ -131,7 +142,7 @@
     broadcast();
   }
 
-  const leader = () => S.players.find((p) => !p.cpu && p.online) || null;
+  const leader = () => S.players.filter((p) => !p.cpu && p.online).sort((a, b) => a.joined - b.joined)[0] || null;
   const seatOf = (p) => S.players.indexOf(p);
 
   function fromPhone(p, m) {
@@ -168,7 +179,7 @@
     if (S.phase !== 'lobby' || S.players.length >= MAX) return;
     const used = new Set(S.players.map((q) => q.name));
     const name = CPU_NAMES.find((n) => !used.has(n)) || 'CPU';
-    S.players.push({ id: 'cpu-' + Math.random().toString(36).slice(2, 8), name, num: 0, online: true, seen: 0, color: freeColor(), cpu: true });
+    S.players.push(sitDown({ id: 'cpu-' + Math.random().toString(36).slice(2, 8), name, num: 0, online: true, seen: 0, color: freeColor(), cpu: true }));
     render(); broadcast();
   }
 
@@ -194,6 +205,8 @@
     if (ready.length < MIN || !S.players.some((p) => !p.cpu)) return;
     // phones that dropped in the lobby give up their seat
     S.players = ready;
+    // round a tablet, turns go clockwise from whoever sat down first
+    if (tablet) S.players = TABLETOP.clockwise(ready, ready.slice().sort((a, b) => a.joined - b.joined)[0]);
     S.g = new BF.Game({ players: S.players.map((p) => ({ name: p.name, cpu: p.cpu })), target: BF.TARGETS[S.goal] });
     S.view = S.g.players.map(snap);
     S.phase = 'play';
@@ -202,6 +215,7 @@
     S.stage = { k: 'turn', seat: 0 };
     S.looking = false;
     S.said = null;
+    S.facing = 0;
     lastBoard = '';
     MUSIC.sting('start');
     setup3d();
@@ -223,7 +237,7 @@
     while (S.players.length < MAX && S.watchers.some((w) => w.online)) {
       const w = S.watchers.find((q) => q.online);
       S.watchers.splice(S.watchers.indexOf(w), 1);
-      S.players.push(Object.assign(w, { color: freeColor(), cpu: false }));
+      S.players.push(sitDown(Object.assign(w, { color: freeColor(), cpu: false })));
     }
     $('over').classList.add('hidden');
     render(); broadcast();
@@ -253,7 +267,7 @@
       case 'end': stopLooking(); ev = g.end(seat); break;
       case 'look':
         // Look Around: the phone steers the camera (only between moves on your own turn)
-        if (!V3) return false;
+        if (!V3 || tablet) return false;
         S.looking = !!m.on;
         V3.lookAround(S.looking);
         if (!S.looking) V3.birdsEye();
@@ -508,6 +522,7 @@
     clearTimeout(S.botTimer);
     const g = S.g;
     const w = S.players[g.winner];
+    face(g.winner);
     $('win-name').textContent = `${w.name} wins!`;
     $('win-sub').textContent = `Their farm is worth ${money(BF.netWorth(g.players[g.winner]))}, past the ${kmoney(g.target)} goal, in year ${g.players[g.winner].year}.`;
     const order = g.players.slice().sort((a, b) => BF.netWorth(b) - BF.netWorth(a));
@@ -547,7 +562,7 @@
     st.busy = S.busy;
     st.turn = g.turn;
     st.looking = !!S.looking;
-    st.can3d = !!V3;
+    st.can3d = !!V3 && !tablet;   // (a tablet's board is moved by hand)
     st.step = g.phase;           // office | after | over
     st.farms = S.players.map((q, i) => farmFor(i));
     st.limit = BF.LIMIT;
@@ -604,6 +619,10 @@
       PACK.lobbyHint({ online: ready, min: MIN, max: MAX, host: l && l.name });
     $('add-cpu').disabled = S.players.length >= MAX;
     for (const b of document.querySelectorAll('[data-goal]')) b.classList.toggle('on', b.dataset.goal === S.goal);
+    for (const b of document.querySelectorAll('[data-screen]')) b.classList.toggle('on', (b.dataset.screen === 'tablet') === tablet);
+    document.body.classList.toggle('tablet', tablet);
+    document.body.classList.toggle('in-game', S.phase !== 'lobby');
+    drawEdges();
     music();
     $('lobby').classList.toggle('hidden', S.phase !== 'lobby');
     $('play').classList.toggle('hidden', S.phase === 'lobby');
@@ -703,6 +722,7 @@
     }
     S.players.forEach((p, i) => {
       const v = S.view[i];
+      el.children[i].onpointerdown = (e) => startDrag(e, p, el.children[i]);
       const row = el.children[i];
       const w = worth(v);
       row.classList.toggle('now', g.turn === i && g.phase !== 'over');
@@ -722,6 +742,117 @@
       row.querySelector('.money').innerHTML = `Cash <b>${money(v.cash)}</b> · Loan <b>${money(v.loan)}</b>${v.hand.length ? ` · <span class="dealn">🤝${v.hand.length}</span>` : ''}`;
       row.querySelector('.hl').innerHTML = holdings(v.own) + mods;
     });
+    placeEdges();
+  }
+
+  // ---- a tablet lying flat: names and scores on the edge where each farmer sits --------------
+  let drag = null;   // a name being moved to another edge: { p, el, id, x0, y0, moved }
+  // where an edge's people are, how its text is turned, and how wide a name there may be
+  function drawEdges() {
+    // Start has to be on the screen, whatever its size
+    if (S.phase === 'lobby') {
+      const card = document.querySelector('.lobby-right'), pad = getComputedStyle($('lobby'));
+      card.style.zoom = '';
+      const z = (innerHeight - parseFloat(pad.paddingTop) - parseFloat(pad.paddingBottom)) / card.offsetHeight;
+      if (card.offsetHeight && z < 1) card.style.zoom = z;
+    }
+    const box = $('edges');
+    const inLobby = S.phase === 'lobby';
+    if (!tablet || !inLobby) box.innerHTML = '';
+    else {
+      for (const el of [...box.children]) if (!S.players.some((p) => p.id === el.dataset.id)) el.remove();
+      for (const p of S.players) {
+        let el = [...box.children].find((c) => c.dataset.id === p.id);
+        if (!el) {
+          el = document.createElement('div');
+          el.className = 'edge-tag';
+          el.dataset.id = p.id;
+          el.innerHTML = '<span class="dot"></span><span class="nm"></span>';
+          el.addEventListener('pointerdown', (e) => startDrag(e, S.players.find((q) => q.id === p.id), el));
+          box.appendChild(el);
+        }
+        el.querySelector('.dot').style.background = p.color;
+        el.querySelector('.nm').textContent = p.name;
+        el.classList.toggle('off', !p.cpu && !p.online);
+      }
+    }
+    placeEdges();
+  }
+  function placeEdges() {
+    const flatOut = tablet && V3 && S.phase !== 'lobby';
+    const spots = EDGES.spread(S.players.map((p, i) => ({ seat: i, edge: p.edge, pos: p.pos })));
+    S.players.forEach((p, i) => {
+      const el = S.phase === 'lobby' ? [...$('edges').children].find((c) => c.dataset.id === p.id) : $('farms').children[i];
+      if (!el || (drag && drag.moved && drag.el === el)) return;
+      if (S.phase !== 'lobby' && !flatOut) { el.style.transform = el.style.width = ''; return; }
+      const { edge, pos } = spots[i], at = EDGES.point(edge, pos, innerWidth, innerHeight);
+      el.style.transform = `translate(${at.x}px, ${at.y}px) rotate(${at.rot}deg) translate(-50%, -100%) translateY(-8px)`;
+      const along = edge % 2 ? innerHeight : innerWidth, n = S.players.filter((q) => q.edge === edge).length;
+      el.style.width = flatOut ? `${Math.min(Math.max(330, innerWidth * 0.29), along / (n + 1) - 14 + (n === 1 ? along / 4 : 0))}px` : '';
+      if (flatOut) el.classList.toggle('narrow', parseFloat(el.style.width) < 260);
+    });
+    if (flatOut) clearOfNames();
+  }
+  function startDrag(e, p, el) {
+    if (!tablet || !p) return;
+    drag = { p, el, id: e.pointerId, x0: e.clientX, y0: e.clientY, moved: false };
+    el.setPointerCapture(e.pointerId);
+  }
+  addEventListener('pointermove', (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    if (!drag.moved && Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < 10) return;
+    drag.moved = true;
+    drag.el.classList.add('dragging');
+    const near = EDGES.nearest(e.clientX, e.clientY, innerWidth, innerHeight);
+    drag.el.style.transform = `translate(${e.clientX}px, ${e.clientY}px) rotate(${EDGES.point(near.edge, 0.5, 1, 1).rot}deg) translate(-50%, -50%)`;
+  });
+  const endDrag = (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const d = drag;
+    drag = null;
+    d.el.classList.remove('dragging');
+    if (d.moved && e.type === 'pointerup') Object.assign(d.p, EDGES.nearest(e.clientX, e.clientY, innerWidth, innerHeight));
+    placeEdges();
+    if (S.phase !== 'lobby') face(S.facing);
+  };
+  addEventListener('pointerup', endDrag);
+  addEventListener('pointercancel', endDrag);
+
+  // turn what's on the screen to the farmer whose turn it shows: a tablet's cards, banner and
+  // camera. (--fw and --fh: how wide and high the screen is from where they sit)
+  function face(seat) {
+    S.facing = seat;
+    const p = S.players[seat], edge = tablet && p ? p.edge : 0, side = edge % 2 === 1;
+    const css = document.body.style;
+    css.setProperty('--fw', `${side ? innerHeight : innerWidth}px`);
+    css.setProperty('--fh', `${side ? innerWidth : innerHeight}px`);
+    css.setProperty('--turned', `${EDGES.point(edge, 0.5, 1, 1).rot}deg`);
+    document.body.classList.toggle('from-side', side);
+    document.body.classList.toggle('at-right', edge === 3);
+    clearOfNames();
+    if (V3) V3.face(edge);
+  }
+  function clearOfNames() {
+    const p = S.players[S.facing];
+    if (!tablet || !V3 || !p) return;
+    const deep = S.players.map((q, i) => (q.edge === p.edge && $('farms').children[i] ? $('farms').children[i].offsetHeight : 0));
+    document.body.style.setProperty('--names', `${Math.max(...deep) + 8}px`);
+  }
+  // the names on the edges are about this thick: the whole board fits inside them
+  const edgeRoom = () => Math.max(84, innerHeight * 0.095);
+  function setScreen() {
+    if (tablet && S.looking) stopLooking();
+    if (V3 && S.phase !== 'lobby') {
+      face(S.facing);
+      V3.setTable({ on: tablet, turn: boardTurns, tilt: boardTilts, margin: edgeRoom(), onTilt(on) { boardTilts = on; remember(TILT, on ? 'on' : 'off'); } });
+    }
+    render();
+    broadcast();
+  }
+  function playOn(what) {
+    tablet = what === 'tablet';
+    remember(SCREEN, what);
+    setScreen();
   }
 
   function floatOn(seat, text, kind) {
@@ -839,6 +970,7 @@
     V3.setPlayers(S.players.map((p) => ({ color: p.color, name: p.name })));
     own3 = [];
     sync3d();
+    setScreen();
     overhead();
   }
 
@@ -895,7 +1027,7 @@
         banner(null);
         const t = S.throw || { power: 0.6, angle: 0 };
         S.throw = null;
-        V3.birdsEye();
+        V3.birdsEye(true);
         V3.roll({ dice: e.dice, power: t.power, angle: t.angle });
         after(DICEPATH.DUR * 1000, () => { $('stage').innerHTML = `<div class="rolled">${e.dice.map(dieFace).join('')}<b>${e.n}</b></div>`; MUSIC.sting('land'); });
         return DICEPATH.DUR * 1000 + 1300;
@@ -974,8 +1106,10 @@
         after(400, () => farm3(e.seat, e.n > 0));
         return 1400;
       case 'turn':
+        face(e.seat);
         overhead();
-        return 1000;
+        V3.birdsEye(true);
+        return tablet ? 1300 : 1000;   // (a tablet's board is on its way round to them)
       case 'skipped':
         banner(null);
         return null;
@@ -996,7 +1130,24 @@
     MUSIC.play(want);
   }
 
-  PACK.bar($('lobby'), { music: true, rules: $('rules') });
+  // (in a game only a tablet has the buttons: a TV has nobody to press them)
+  PACK.bar(document.body, { music: true, rules: $('rules'), settings: [{ title: 'Game of Farms', toggles: [{
+    label: 'Playing on',
+    choices: ['TV', 'Tablet'],
+    live: true,
+    get value() { return tablet ? 'Tablet' : 'TV'; },
+    set(v) { playOn(v.toLowerCase()); },
+  }, {
+    label: 'On a tablet, turn the board to each player',
+    live: true,
+    get on() { return boardTurns; },
+    set(on) { boardTurns = on; remember(TURN, on ? 'on' : 'off'); setScreen(); },
+  }, {
+    label: 'On a tablet, tilt the board toward each player',
+    live: true,
+    get on() { return boardTilts; },
+    set(on) { boardTilts = on; remember(TILT, on ? 'on' : 'off'); setScreen(); },
+  }] }] });
 
   function drawJoin() {
     const url = PACK.joinUrl(S.urls[0], 'farms');
@@ -1018,6 +1169,8 @@
   }
 
   window.addEventListener('resize', () => { if (S.phase !== 'lobby' && !V3) { lastBoard = ''; drawBoard(); placeTokens(); } });
+  window.addEventListener('resize', () => { if (S.phase === 'lobby') drawEdges(); else if (tablet) setScreen(); });
+  for (const b of document.querySelectorAll('[data-screen]')) b.onclick = () => playOn(b.dataset.screen);
   $('start').onclick = start;
   $('add-cpu').onclick = addCpu;
   for (const b of document.querySelectorAll('[data-goal]')) b.onclick = () => setGoal(b.dataset.goal);
@@ -1027,7 +1180,7 @@
   // for automated tests and debugging
   window.BF_TV = S;
   window.BF_TV_V3 = () => V3;
-  window.BF_TV_DO = { start, addCpu, backToLobby, playAgain, act, render, broadcast };
+  window.BF_TV_DO = { start, addCpu, backToLobby, playAgain, act, render, broadcast, face, finish };
 
   drawJoin();
   render();

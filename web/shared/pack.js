@@ -17,6 +17,8 @@
 //                       opts.settings: the game's own switches, at the top of Settings:
 //                       { title, toggles: [{ label, on, set(on) }] }, or for a pick
 //                       of a few words { label, choices, value, set(choice) }.
+//                       live: true if the game can also change it elsewhere (then `on`
+//                       or `value` is a getter, read again whenever Settings opens).
 //                       A list of these makes several sections. A section may also
 //                       have a note under its title, columns: true for two columns of
 //                       switches, and all: a label for a switch that flips them all
@@ -417,6 +419,7 @@
             });
             return b;
           });
+          t.sync = () => { for (const x of picks) x.setAttribute('aria-pressed', String(x.textContent === t.value)); };
           const set = document.createElement('span');
           set.append(...picks);
           row.append(set);
@@ -429,6 +432,7 @@
         box.type = 'checkbox';
         box.checked = t.on;
         box.addEventListener('change', () => { t.set(box.checked); showAll(); });
+        t.sync = () => { box.checked = t.on; };
         boxes.push(box);
         label.append(box, ` ${t.label}`);
         place.appendChild(label);
@@ -520,6 +524,7 @@
     returnFocus = document.activeElement;
     // a group may bring its own controls (el), and show only when they make sense (when)
     for (const g of gameSettings) if (g.when) g.section.classList.toggle('hidden', !g.when());
+    for (const g of gameSettings) for (const t of g.toggles || []) if (t.live) t.sync();
     $('#pack-settings').classList.remove('hidden');
     syncSound();
     refreshVersion();
