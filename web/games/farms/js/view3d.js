@@ -631,7 +631,7 @@ export function createFarm3D(canvas) {
     const c = spots.reduce((a, [u, v]) => a.add(uv(u, v)), new THREE.Vector3()).multiplyScalar(1 / spots.length);
     const out = new THREE.Vector3(Math.abs(c.x) > Math.abs(c.z) ? Math.sign(c.x) : 0, 0, Math.abs(c.z) >= Math.abs(c.x) ? Math.sign(c.z) : 0);
     // from outside the board, looking in over the ridge (its name reads the right way up from there)
-    aim(c.clone().addScaledVector(out, 6).setY(7), c.clone().addScaledVector(out, -2).setY(0.4), 2.4);
+    aim(c.clone().addScaledVector(out, 6).setY(7), c.clone().addScaledVector(out, -2).setY(0.4));
   }
 
   // ---- trucks --------------------------------------------------------------------------------
@@ -676,7 +676,7 @@ export function createFarm3D(canvas) {
   function setPos(seat, pos) { if (trucks[seat]) { trucks[seat].pos = pos; trucks[seat].drive = null; placeTrucks(true); } }
 
   // ---- dice ---------------------------------------------------------------------------------
-  const DIE = 0.75;
+  const DIE = 1.5;          // big enough to read from the bird's eye view
   function dieFace(n) {
     const c = document.createElement('canvas');
     c.width = c.height = 128;
@@ -751,8 +751,9 @@ export function createFarm3D(canvas) {
     setTimeout(() => burst(c, 18, { coin: true, mats: [M.gold], up: 5.5, spread: 1.2, stagger: 0.5 }), 500);
   }
   function coins(seat) {
-    const f = farms[seat];
-    if (f) burst(f.group.position.clone().add(new THREE.Vector3(0, 0.6, 0)), 12, { coin: true, mats: [M.gold], up: 4.5, spread: 1 });
+    // over the farm, or over the truck if that's what's on the screen
+    const o = follow === seat && trucks[seat] ? trucks[seat].obj : farms[seat] && farms[seat].group;
+    if (o) burst(o.position.clone().add(new THREE.Vector3(0, 0.6, 0)), 12, { coin: true, mats: [M.gold], up: 4.5, spread: 1 });
   }
   // weather over a farm (or over everyone): rain, hail, frost
   const dropMat = { rain: new THREE.MeshBasicMaterial({ color: '#6bb8ff' }), hail: new THREE.MeshBasicMaterial({ color: '#ffffff' }), bugs: new THREE.MeshBasicMaterial({ color: '#4a6b1f' }) };
@@ -776,13 +777,30 @@ export function createFarm3D(canvas) {
     wake(3);
   }
 
-  // ---- the camera: it glides toward wherever the current moment wants it --------------------
+  // ---- the camera ----------------------------------------------------------------------------
+  // Between turns and for the roll it's a bird's eye view of the whole board. Every other shot
+  // (the truck, a farm, a ridge) is a straight cut, never a swoop; it only glides to keep up
+  // with a truck, or while a phone is looking around.
   const cam = { pos: new THREE.Vector3(0, 25, 22), look: new THREE.Vector3(0, 0, 1), tPos: new THREE.Vector3(0, 25, 22), tLook: new THREE.Vector3(0, 0, 1), speed: 2.2 };
   const look = { on: false, yaw: 0, pitch: 0.85, dist: 22 };
   let follow = null; // a seat whose truck the camera keeps up with
-  function aim(pos, lookAt, speed = 2.2) { cam.tPos.copy(pos); cam.tLook.copy(lookAt); cam.speed = speed; follow = null; wake(2.5); }
-  function wide() { if (look.on) return; aim(new THREE.Vector3(3.2, 25, 21), new THREE.Vector3(3.2, 0, 1.2), 1.6); }
-  function followTruck(seat) { if (look.on) return; follow = seat; wake(2); }
+  let bird = false;  // up above the whole board
+  function cut(pos, lookAt) { cam.tPos.copy(pos); cam.tLook.copy(lookAt); cam.pos.copy(pos); cam.look.copy(lookAt); wake(2.5); }
+  function aim(pos, lookAt) { follow = null; bird = false; cut(pos, lookAt); }
+  // straight down on the whole board, between the title on the left and the farms on the right
+  function birdsEye() {
+    if (look.on) return;
+    const s = window.SHOTS.birdsEye({ aspect: camera.aspect, fov: camera.fov, board: N * T + 0.6, left: 0.14, right: 0.295 });
+    // (a hair south of straight down, so north is always the top of the screen)
+    aim(new THREE.Vector3(s.x, TILE_Y + s.height, s.z + 0.01), new THREE.Vector3(s.x, TILE_Y, s.z));
+    bird = true;
+  }
+  function wide() { if (look.on) return; aim(new THREE.Vector3(3.2, 25, 21), new THREE.Vector3(3.2, 0, 1.2)); }
+  function followTruck(seat) {
+    if (look.on || !trucks[seat]) return;
+    if (follow !== seat) { const p = truckPose(seat); aim(p.pos, p.lookAt); follow = seat; }
+    wake(2);
+  }
   function truckPose(seat) {
     const t = trucks[seat];
     const p = t.obj.position;
@@ -798,7 +816,7 @@ export function createFarm3D(canvas) {
     if (!f) return;
     const c = f.group.position;
     const dist = close ? 4.2 : 6;
-    aim(new THREE.Vector3(c.x * 0.6, dist * 1.05, c.z + dist), c.clone().add(new THREE.Vector3(0, 0.2, 0)), 2.6);
+    aim(new THREE.Vector3(c.x * 0.6, dist * 1.05, c.z + dist), c.clone().add(new THREE.Vector3(0, 0.2, 0)));
   }
   function lookAround(on) {
     look.on = on;
@@ -806,10 +824,11 @@ export function createFarm3D(canvas) {
       // start from where the camera is now
       const v = cam.pos.clone();
       look.dist = Math.max(10, Math.min(40, v.length()));
-      look.yaw = Math.atan2(v.x, v.z);
+      look.yaw = bird ? 0 : Math.atan2(v.x, v.z);
       look.pitch = Math.max(0.35, Math.min(1.3, Math.asin(Math.min(1, v.y / look.dist))));
     }
     follow = null;
+    bird = false;
     wake(1);
   }
   function lookMove(dx, dy, zoom) {
@@ -831,6 +850,7 @@ export function createFarm3D(canvas) {
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
+    if (bird) birdsEye();
     wake(0.5);
   }
   addEventListener('resize', resize);
@@ -935,7 +955,7 @@ export function createFarm3D(canvas) {
   // for screenshots and tests: show the camera's target straight away
   function settle() { cam.pos.copy(cam.tPos); cam.look.copy(cam.tLook); wake(0.5); }
 
-  return { setPlayers, setFarm, setRidges, ridge, setPos, drive, roll, hideDie, harvest, coins, fireworks, weather, wide, followTruck, plot, lookAround, lookMove, settle, wake, squarePos, renderer };
+  return { setPlayers, setFarm, setRidges, ridge, setPos, drive, roll, hideDie, harvest, coins, fireworks, weather, wide, birdsEye, followTruck, plot, lookAround, lookMove, settle, wake, squarePos, renderer };
 }
 
 window.FARM3D_CREATE = createFarm3D;

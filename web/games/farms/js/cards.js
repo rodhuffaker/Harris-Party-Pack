@@ -18,8 +18,8 @@
   'use strict';
 
   // One lap of the board is one farm year: 52 weeks, 12 down each side and a corner
-  // between the seasons. Harvest seasons cover a run of weeks: the first time you move
-  // into one each year, you bring in that crop (see SEASONS).
+  // between the seasons. Harvest seasons cover a run of weeks: the first time you land
+  // in one each year, you bring in that crop (see SEASONS).
   // kind: 'newyear' | 'corner' | 'almanac' | 'deal' | 'event'
   // short: the few words on the tile. icon: an emoji, or a crop picture by name.
   const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];

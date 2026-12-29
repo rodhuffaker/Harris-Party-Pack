@@ -83,14 +83,14 @@ test('passing New Year pays wages and charges interest', () => {
   assert.equal(p.pos, 2);
 });
 
-test('a harvest you pass pays for every field, times the next-harvest bonus, then a bill', () => {
+test('a harvest you land on pays for every field, times the next-harvest bonus, then a bill', () => {
   const g = game();
   const p = g.players[0];
   p.pos = 18;
   p.own.hay = 3;
   p.own.tractor = 1;
   p.mods.hay = 2;
-  const ev = g.roll(0, [1, 3]); // 21-22 = first hay cutting
+  const ev = g.roll(0, [3]); // 21 = first hay cutting
   const h = ev.find((e) => e.k === 'harvest');
   assert.equal(h.crop, 'hay');
   assert.equal(h.units, 3);
@@ -99,6 +99,23 @@ test('a harvest you pass pays for every field, times the next-harvest bonus, the
   assert.equal(p.mods.hay, undefined);
   const after = ev.slice(ev.indexOf(h));
   assert.ok(after.some((e) => e.k === 'card' && e.deck === 'bills'));
+});
+
+test('driving over a harvest season without landing on it pays nothing, and it can still be landed on', () => {
+  const g = game();
+  const p = g.players[0];
+  p.pos = 20;
+  p.mods.hay = 2;
+  const ev = g.roll(0, [6]); // over 21-23 (hay) and 24-25 to the corner
+  assert.ok(!ev.some((e) => e.k === 'harvest'));
+  assert.equal(p.done[0], undefined);
+  assert.equal(p.mods.hay, 2); // the bonus waits for a harvest you do bring in
+});
+
+test('landing anywhere in a harvest season counts, not just on its first week', () => {
+  const g = game();
+  g.players[0].pos = 29;
+  assert.deepEqual(g.roll(0, [4]).filter((e) => e.k === 'harvest').map((e) => e.crop), ['wheat']); // 33
 });
 
 test('no harvester: a crew brings in the wheat, for a price', () => {
@@ -138,13 +155,15 @@ test('each harvest season pays once a year, however many of its weeks you stop o
   assert.equal(g.roll(0, [1, 1]).filter((e) => e.k === 'harvest').length, 1);
 });
 
-test('a long roll brings in every season it drives through', () => {
+test('the truck drives the whole roll before anything happens, New Year included', () => {
   const g = game();
   const p = g.players[0];
-  p.own.orchard = 1;
-  p.pos = 20;
-  const crops = g.roll(0, [6, 6]).filter((e) => e.k === 'harvest').map((e) => e.crop); // 21 to 32
-  assert.deepEqual(crops, ['hay', 'orchard', 'hay', 'wheat']);
+  p.pos = 49;
+  p.done = { 0: true };
+  const ks = g.roll(0, [6]).map((e) => e.k);
+  assert.deepEqual(ks.slice(0, 9), ['roll', 'drive', 'step', 'step', 'step', 'step', 'step', 'step', 'newyear']);
+  assert.ok(ks.indexOf('land') > ks.indexOf('newyear'));
+  assert.deepEqual(p.done, {});
 });
 
 test('a square that sends you ahead jumps there and harvests the season you land in', () => {

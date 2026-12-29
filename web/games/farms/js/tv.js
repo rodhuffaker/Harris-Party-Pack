@@ -256,7 +256,7 @@
         if (!V3) return false;
         S.looking = !!m.on;
         V3.lookAround(S.looking);
-        if (!S.looking) V3.followTruck(seat);
+        if (!S.looking) V3.birdsEye();
         $('look-tag').classList.toggle('hidden', !S.looking);
         broadcast();
         return true;
@@ -298,7 +298,7 @@
       const shown = S.stage;
       setTimeout(() => {
         if (S.stage !== shown || S.busy || S.phase !== 'play') return;
-        if (V3) $('stage').innerHTML = ''; else stage({ k: 'turn', seat: g.turn });
+        if (V3) overhead(); else stage({ k: 'turn', seat: g.turn });
       }, 1600 / FAST);
     }
     broadcast();
@@ -327,6 +327,7 @@
       renderFarms(); placeTokens(); sync3d();
       broadcast();
       if (S.g.phase === 'over') { finish(); return; }
+      overhead();
       drive();
       return;
     }
@@ -679,6 +680,7 @@
     if (!S.g || !S.view) return;
     const t = S.g.turn;
     $('year').innerHTML = `Year ${S.view[t].year} · Goal <b>${kmoney(S.g.target)}</b>`;
+    $('year3').innerHTML = $('year').innerHTML;
   }
 
   // icons and counts for what a farm owns
@@ -837,8 +839,7 @@
     V3.setPlayers(S.players.map((p) => ({ color: p.color, name: p.name })));
     own3 = [];
     sync3d();
-    V3.followTruck(S.g.turn);
-    banner(S.g.turn);
+    overhead();
   }
 
   function sync3d() {
@@ -865,8 +866,17 @@
     const p = S.players[seat];
     const b = $('banner');
     if (seat === null || !p) { b.classList.add('hidden'); return; }
-    b.innerHTML = `<span class="dot" style="background:${p.color}"></span><b>${esc(p.name)}</b> ${p.cpu ? 'is thinking…' : '· flick the die on your phone'}`;
+    b.innerHTML = `<span class="dot" style="background:${p.color}"></span><b>${esc(p.name)}</b> ${p.cpu ? '<span>is thinking…</span>' : S.g.phase === 'office' ? '<span>Flick the die on your phone</span>' : '<span>Finishing up</span>'}`;
     b.classList.remove('hidden');
+  }
+
+  // between moves: the whole board from above, with nothing over it but whose turn it is
+  function overhead() {
+    if (!V3) return;
+    if (!S.g.offer) $('stage').innerHTML = '';   // (an offer stays up until it's answered)
+    V3.hideDie();
+    V3.birdsEye();
+    banner(S.g.turn);
   }
 
   function stopLooking() {
@@ -885,9 +895,10 @@
         banner(null);
         const t = S.throw || { power: 0.6, angle: 0 };
         S.throw = null;
+        V3.birdsEye();
         V3.roll({ dice: e.dice, power: t.power, angle: t.angle });
         after(DICEPATH.DUR * 1000, () => { $('stage').innerHTML = `<div class="rolled">${e.dice.map(dieFace).join('')}<b>${e.n}</b></div>`; MUSIC.sting('land'); });
-        return DICEPATH.DUR * 1000 + 900;
+        return DICEPATH.DUR * 1000 + 1300;
       }
       case 'drive':
         S.rolling = false;
@@ -902,15 +913,17 @@
         V3.hideDie();
         V3.followTruck(e.seat);
         // one smooth drive: pull away on the first square, cruise, and pull up where it stops
-        // (or where a harvest stops it for a moment)
         const next = S.queue[0];
         const goesOn = next && next.k === 'step';
         const ease = !S.rolling ? (goesOn ? 'in' : 'both') : goesOn ? 'none' : 'out';
         S.rolling = goesOn;
         const ms = (ease === 'none' ? STEP : ease === 'both' ? STEP * 2.5 : STEP * 2);
         V3.drive(e.seat, e.pos, ms / FAST, ease);
-        return ms + (goesOn ? 0 : 150);
+        return ms + (goesOn ? 0 : 900);   // a moment to see where it landed
       }
+      case 'land':
+        V3.followTruck(e.seat);   // (back to it, after a harvest or New Year)
+        return null;
       case 'newyear':
         V3.wide();
         after(500, () => V3.fireworks());
@@ -924,9 +937,8 @@
         if (e.deck === 'almanac') {
           const kind = /hail/i.test(c.text) ? 'hail' : /rain|flood/i.test(c.text) ? 'rain' : /grasshopper|rootworm|raccoon/i.test(c.text) ? 'bugs' : null;
           if (kind) { if (c.all) V3.wide(); else V3.plot(e.seat); V3.weather(kind, c.all ? null : e.seat); }
-          return 2400;
         }
-        return null;
+        return 2800;   // long enough to read before the board comes back
       }
       case 'cash':
         if (e.n >= 1000 && e.why !== 'harvest') V3.coins(e.seat);
@@ -943,8 +955,6 @@
         after(900, () => got(e.seat, e.get));
         after(2500, () => V3.plot(e.with));
         after(3300, () => { got(e.with, e.give); if (e.give.ridges.length || e.get.ridges.length) ridges3(true); });
-        // (the banner comes back with the camera, if this wasn't the winning deal)
-        after(5000, () => { if (S.g && S.g.phase !== 'over') { V3.followTruck(S.g.turn); banner(S.g.turn); $('stage').innerHTML = ''; } });
         return 5100;
       }
       case 'sold':
@@ -964,10 +974,7 @@
         after(400, () => farm3(e.seat, e.n > 0));
         return 1400;
       case 'turn':
-        $('stage').innerHTML = '';
-        V3.hideDie();
-        V3.followTruck(e.seat);
-        banner(e.seat);
+        overhead();
         return 1000;
       case 'skipped':
         banner(null);
