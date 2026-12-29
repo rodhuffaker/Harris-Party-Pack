@@ -81,17 +81,19 @@
 
   // ---- the words: formal, explicit instructions, as in a printed rulebook -------------------------------------------------------------------------
   // short: on the card in your hand and on the tablet. full: on the card opened up to read.
-  // o.seafarers: the pirate and ships are in the game too.
+  // o.ex: the parts of the expansions being played (js/parts.js).
+  const has = (o, id) => !!(o.ex && o.ex[id]);
   const CARDS = {
     knight: { name: 'Knight',
-      short: () => 'Move the robber. Steal 1 resource card.',
-      full: (o) => [o.seafarers ? 'Move the robber or the pirate to a different tile. Then steal 1 random resource card from a player adjacent to it.'
+      short: (o) => `${has(o, 'pirates') ? 'Send out your pirate' : 'Move the robber'}. Steal 1 resource card.`,
+      full: (o) => [has(o, 'pirates') ? 'Send your pirate to a water tile without a pirate. Then steal 1 random resource card from a player with a ship, a caravel or a port there.'
+        : has(o, 'pirate') ? 'Move the robber or the pirate to a different tile. Then steal 1 random resource card from a player adjacent to it.'
         : 'Move the robber to a different tile. Then steal 1 random resource card from a player with a settlement or city on that tile.',
         'May be played before rolling the dice. The first player to play 3 Knights receives Largest Army (2 victory points).'] },
     roadBuilding: { name: 'Road building',
-      short: (o) => `Place 2 roads${o.seafarers ? ' or ships' : ''} at no cost.`,
-      full: (o) => [`Place 2 roads${o.seafarers ? ' or ships, in any combination,' : ''} at no cost.`,
-        o.seafarers ? 'All standard placement rules apply.' : 'Each road must connect to one of your existing roads, settlements or cities.'] },
+      short: (o) => `Place 2 roads${has(o, 'seafarers') ? ' or ships' : ''} at no cost.`,
+      full: (o) => [`Place 2 roads${has(o, 'seafarers') ? ' or ships, in any combination,' : ''} at no cost.`,
+        has(o, 'seafarers') ? 'All standard placement rules apply.' : 'Each road must connect to one of your existing roads, settlements or cities.'] },
     yearOfPlenty: { name: 'Year of plenty',
       short: () => 'Take 2 resource cards from the bank.',
       full: () => ['Take 2 resource cards of your choice from the bank.', 'The 2 cards may be the same resource or different resources.'] },
@@ -123,7 +125,7 @@
       `<span class="dc-name">${name}</span><span class="dc-text">${text.map((t) => `<p>${t}</p>`).join('')}</span></span>` +
       `${o.fresh ? '<span class="dc-new">New</span>' : ''}${o.n > 1 ? `<span class="dc-n">×${o.n}</span>` : ''}</span>`;
   }
-  // one card's HTML. o: as above, and seafarers
+  // one card's HTML. o: as above, and ex
   function html(card, o = {}) {
     const c = CARDS[card];
     return face(`dc-${card}`, ART[card], c.name, o.full ? c.full(o) : [c.short(o)], o);
@@ -135,7 +137,7 @@
     return of(newDevs, true).concat(of(devs, false));
   }
 
-  const api = { shapes: { pine, house, wheat, sack, rays }, CARDS, ORDER, ART, BACK, back, face, html, stacks };
+  const api = { shapes: { pine, house, wheat, sack, rays }, has, CARDS, ORDER, ART, BACK, back, face, html, stacks };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.DEVCARDS = api;
 })(typeof window !== 'undefined' ? window : globalThis);

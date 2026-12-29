@@ -8,7 +8,8 @@ const CPU = require('../../web/games/settlers/js/cpu.js');
 const TABLE = require('../../web/games/settlers/js/table.js');
 
 // (Cities & Knights and Friendly Robber are played with all of these in cities.test.js)
-const IDS = RULES.EXPANSIONS.filter((x) => !x.house).map((x) => x.id).filter((x) => !['cities', 'friendly'].includes(x));
+// (an id of the days before the parts brings in all that went with it then; parts.test.js mixes the parts)
+const IDS = ['fiveSix', 'seafarers', 'fishermen', 'rivers', 'caravans', 'raids', 'harbormaster', 'explorers'];
 const VARIANTS = ['fishermen', 'rivers', 'caravans', 'raids', 'harbormaster'];
 const pick = (...ids) => Object.fromEntries(ids.map((x) => [x, true]));
 const game = (ex, opts = {}) => RULES.newGame(Object.assign({ seats: 4, layout: 'beginner', tokens: 'spiral', seed: 1, expansions: ex }, opts));

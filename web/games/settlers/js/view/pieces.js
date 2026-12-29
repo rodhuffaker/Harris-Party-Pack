@@ -321,6 +321,8 @@ export function createPieces(world, island, fx) {
     if (state.caravels) wantCrews(state, want);
     if (state.men) {
       wantRealm(state, want);
+    }
+    if (state.expansions && state.expansions.barbarians) {
       if (!voyage) voyage = createVoyage(world, root, window.BOARD.graph(state.board.size).reach, fx);
       voyage.sync(state.ship, instant);
     }

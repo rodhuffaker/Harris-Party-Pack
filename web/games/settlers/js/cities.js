@@ -1,7 +1,14 @@
 // Settlers — Cities & Knights: the rules this expansion adds, kept apart from the base game.
 // No browser code here. rules.js calls install() once with the helpers it shares, and asks
 // this file wherever the expansion changes something (all of it does nothing without
-// state.expansions.cities).
+// state.expansions.cities: any of the parts below). Each part (js/parts.js) can be left out:
+//   upgrades     the commodities, and the three tracks they pay for
+//   metropolis   without it, and without progress cards, a track ends at level 3
+//   progress     the decks, without the cards that are about walls or knights if there are none
+//   knights      without upgrades any knight can become mighty; without knights the Fortress
+//                lets its owner hold FORT more cards instead
+//   barbarians   without them the event die only shows colors, and the robber is free from the start
+//   walls        need nothing else
 //
 //   Commodities  cities on forest, pasture and mountains pay 1 resource and 1 commodity
 //                (paper, cloth, coin). They are held, stolen, traded and discarded like
@@ -33,10 +40,12 @@
   const SAIL = 7;     // steps from the horizon to the shore
   const HOLD = 4;     // progress cards in hand
   const WALLS = 3;
+  const FORT = 2;     // more cards to hold with the Fortress, in a game without knights
   const MEN = 2;      // knights of each rank
   const BANK = 12, BIG_BANK = 18;
   const POINTS = 3;   // more points to win
   const COST = { wall: { brick: 2 }, knight: { wool: 1, ore: 1 }, strengthen: { wool: 1, ore: 1 }, activate: { grain: 1 }, medicine: { grain: 1, ore: 2 } };
+  const KNIGHT_CARDS = ['smith', 'deserter', 'intrigue', 'warlord'], WALL_CARDS = ['engineer'];
   const VP_CARDS = ['printer', 'constitution'];
   // the 54 cards: how many of each
   const PROGRESS = {
@@ -57,12 +66,17 @@
   };
   const TWO = ['moveKnight', 'inventor', 'smith', 'diplomat']; // chosen in two taps...
   const MAY_STOP = ['smith', 'diplomat'];                      // ...the second of which may be left out
+  // what level 3 of a track gives, how far the tracks go, and which progress cards there are,
+  // in a game with these parts
+  const power = (track, ex) => (track === 'politics' && !ex.knights ? `Hold ${FORT} more cards when a 7 is rolled.` : TRACKS[track].power);
+  const top = (ex) => (ex.metropolis || ex.progress ? 5 : 3);
+  const inDeck = (card, ex) => (ex.knights || !KNIGHT_CARDS.includes(card)) && (ex.walls || !WALL_CARDS.includes(card));
   const BOARD_CARDS = ['engineer', 'medicine', 'smith', 'intrigue', 'merchant', 'inventor', 'diplomat'];
 
   function install(core) {
     const { H, RES, G, on, land, onLand, count, afford, move, rint, rshuffle, clean, cardsOk, isTurn, live, builder, taken, spots, stock } = core;
     const ck = (s) => on(s, 'cities');
-    const kinds = (s) => (ck(s) ? RES.concat(COM) : RES);
+    const kinds = (s) => (on(s, 'upgrades') ? RES.concat(COM) : RES);
     const man = (s, v) => (s.men && s.men[v]) || null;
     const b = (s, v) => s.buildings[v] || null;
     const own = (s, seat, v) => !!b(s, v) && b(s, v).seat === seat;
@@ -71,18 +85,18 @@
 
     // ---- a new game ------------------------------------------------------------------
     function start(s, big) {
-      for (const c of COM) s.bank[c] = on(s, 'endlessBank') ? s.bank.wood : big ? BIG_BANK : BANK;
+      const goods = on(s, 'upgrades') ? COM : [];
+      for (const c of goods) s.bank[c] = on(s, 'endlessBank') ? s.bank.wood : big ? BIG_BANK : BANK;
       for (const p of s.seats) {
-        for (const c of COM) p.hand[c] = 0;
-        Object.assign(p.pieces, { wall: WALLS, knight1: MEN, knight2: MEN, knight3: MEN });
+        for (const c of goods) p.hand[c] = 0;
+        Object.assign(p.pieces, on(s, 'walls') ? { wall: WALLS } : {}, on(s, 'knights') ? { knight1: MEN, knight2: MEN, knight3: MEN } : {});
         Object.assign(p, { levels: { trade: 0, politics: 0, science: 0 }, prog: [], open: [], defender: 0 });
       }
-      s.deck = []; // progress cards take the development cards' place
       Object.assign(s, {
         men: {}, metro: { trade: null, politics: null, science: null }, ship: 0, landed: false, merchant: null,
         prog: {}, tasks: [], afterTasks: 'main', event: null, fixed: null, crane: false, fleet: [], bishop: false, aqueduct: [],
       });
-      for (const t of TRACK_IDS) s.prog[t] = rshuffle(s, Object.entries(PROGRESS[t]).flatMap(([c, n]) => Array(n).fill(c)));
+      for (const t of TRACK_IDS) s.prog[t] = !on(s, 'progress') ? [] : rshuffle(s, Object.entries(PROGRESS[t]).filter(([c]) => inDeck(c, s.expansions)).flatMap(([c, n]) => Array(n).fill(c)));
     }
     function newTurn(s) {
       if (!ck(s)) return;
@@ -95,7 +109,10 @@
     const cities = (s, seat) => Object.keys(s.buildings).map(Number).filter((v) => own(s, seat, v) && s.buildings[v].kind === 'city');
     const metroAt = (s, v) => TRACK_IDS.find((t) => s.metro[t] && s.metro[t].v === v) || null;
     const plain = (s, seat) => cities(s, seat).filter((v) => !metroAt(s, v)); // cities without a metropolis
-    const limit = (s, seat) => 7 + (ck(s) ? 2 * cities(s, seat).filter((v) => s.buildings[v].wall).length : 0);
+    const fort = (s, seat) => on(s, 'upgrades') && !on(s, 'knights') && s.seats[seat].levels.politics >= 3;
+    const limit = (s, seat) => 7 + (ck(s) ? 2 * cities(s, seat).filter((v) => s.buildings[v].wall).length + (fort(s, seat) ? FORT : 0) : 0);
+    // the robber doesn't stir until the barbarians have attacked once
+    const asleep = (s) => on(s, 'barbarians') && !s.landed;
     function points(s, seat) {
       if (!ck(s)) return 0;
       const p = s.seats[seat];
@@ -138,7 +155,7 @@
     }
     const nextRank = (s, seat, v) => {
       const m = man(s, v), p = s.seats[seat];
-      return m && m.seat === seat && m.level < 3 && m.up !== s.turnNo && stock(s, seat, `knight${m.level + 1}`) > 0 && (m.level < 2 || p.levels.politics >= 3);
+      return m && m.seat === seat && m.level < 3 && m.up !== s.turnNo && stock(s, seat, `knight${m.level + 1}`) > 0 && (m.level < 2 || !on(s, 'upgrades') || p.levels.politics >= 3);
     };
     function promote(s, seat, v) {
       const m = s.men[v], p = s.seats[seat];
@@ -173,7 +190,7 @@
         case 'activate': return men(s, seat).filter((v) => !s.men[v].active);
         case 'strengthen': case 'smith': return men(s, seat).filter((v) => nextRank(s, seat, v));
         case 'moveKnight': return men(s, seat).filter((v) => ready(s, s.men[v]) && rides(s, seat, v).length);
-        case 'chase': return !s.landed ? [] : men(s, seat).filter((v) => ready(s, s.men[v]) && G(s).vertices[v].hexes.some((h) => h === s.board.robber || h === s.board.pirate || (s.pirates && core.foePirate(s, seat, h))));
+        case 'chase': return asleep(s) ? [] : men(s, seat).filter((v) => ready(s, s.men[v]) && G(s).vertices[v].hexes.some((h) => h === s.board.robber || h === s.board.pirate || (s.pirates && core.foePirate(s, seat, h))));
         case 'medicine': return stock(s, seat, 'city') > 0 ? Object.keys(s.buildings).map(Number).filter((v) => own(s, seat, v) && s.buildings[v].kind === 'settlement') : [];
         case 'merchant': return G(s).hexes.filter((h) => core.RESOURCE_OF[s.board.terrain[h.id]] && !(s.merchant && s.merchant.hex === h.id) && h.vertices.some((v) => own(s, seat, v))).map((h) => h.id);
         case 'inventor': return G(s).hexes.map((h) => h.id).filter((h) => land(s, h) && s.board.tokens[h] && !FIXED_TOKENS.includes(s.board.tokens[h]));
@@ -316,7 +333,8 @@
 
     // ---- the event die, the barbarians and drawing cards ------------------------------------------
     function rollEvent(s, seat, dice) {
-      const n = rint(s, 6);
+      // (without the barbarians, only the three colors)
+      const n = on(s, 'barbarians') ? rint(s, 6) : 3 + rint(s, 3);
       s.event = n < 3 ? 'ship' : TRACK_IDS[n - 3];
       if (s.event === 'ship') {
         s.ship++;
@@ -385,9 +403,10 @@
     // why a track can't go up now, in words for the phone ('' when it can)
     function improveWhy(s, seat, track) {
       const p = s.seats[seat], n = p.levels[track] + 1;
-      if (n > 5) return 'This track is complete.';
+      if (!on(s, 'upgrades')) return 'Not in this game.';
+      if (n > top(s.expansions)) return 'This track is complete.';
       if (!cities(s, seat).length) return 'You need a city to improve.';
-      if (n > 3 && !(s.metro[track] && s.metro[track].seat === seat) && !plain(s, seat).length) return 'You need a city without a metropolis to go past level 3.';
+      if (n > 3 && on(s, 'metropolis') && !(s.metro[track] && s.metro[track].seat === seat) && !plain(s, seat).length) return 'You need a city without a metropolis to go past level 3.';
       if (p.hand[TRACKS[track].com] < price(s, seat, track)) return `You need ${price(s, seat, track)} ${TRACKS[track].com}.`;
       return '';
     }
@@ -406,7 +425,7 @@
       const level = ++p.levels[a.track];
       const out = [{ t: 'improve', seat, track: a.track, level }];
       const m = s.metro[a.track];
-      if (level >= 4 && (!m || (m.seat !== seat && level === 5 && s.seats[m.seat].levels[a.track] < 5))) {
+      if (on(s, 'metropolis') && level >= 4 && (!m || (m.seat !== seat && level === 5 && s.seats[m.seat].levels[a.track] < 5))) {
         s.metro[a.track] = null;
         const at = plain(s, seat), from = m ? m.seat : null;
         if (at.length === 1) out.push(...crown(s, seat, a.track, at[0], from));
@@ -470,7 +489,7 @@
     H.chase = (s, seat, a) => {
       const why = turnWhy(s, seat);
       if (why) return why;
-      if (!s.landed) return 'The robber stays put until the barbarians have attacked once';
+      if (asleep(s)) return 'The robber stays put until the barbarians have attacked once';
       if (!where(s, seat, 'chase').includes(a.v)) return 'That takes an active knight beside the robber';
       s.men[a.v].active = false;
       s.afterRobber = 'main';
@@ -513,7 +532,7 @@
       if (card === 'irrigation' && !(tilesOf(s, seat, 'fields') && s.bank.grain)) return 'You have no building beside a field.';
       if (card === 'mining' && !(tilesOf(s, seat, 'mountains') && s.bank.ore)) return 'You have no building beside a mountain.';
       if (card === 'roadBuilding' && !core.freeSpots(s, seat)) return 'You have nowhere to place a road.';
-      if (card === 'bishop' && !s.landed) return 'The robber may not move before the first barbarian attack.';
+      if (card === 'bishop' && asleep(s)) return 'The robber may not move before the first barbarian attack.';
       if (card === 'warlord' && !where(s, seat, 'activate').length) return 'You have no knight to activate.';
       return '';
     }
@@ -681,7 +700,7 @@
     }
     function rates(s, seat, out, harbor) {
       if (!ck(s)) return out;
-      for (const c of COM) out[c] = s.seats[seat].levels.trade >= 3 ? 2 : harbor ? 3 : 4;
+      if (on(s, 'upgrades')) for (const c of COM) out[c] = s.seats[seat].levels.trade >= 3 ? 2 : harbor ? 3 : 4;
       if (s.merchant && s.merchant.seat === seat) out[core.RESOURCE_OF[s.board.terrain[s.merchant.hex]]] = 2;
       if (s.turn === seat) for (const k of s.fleet) out[k] = 2;
       return out;
@@ -699,9 +718,9 @@
         wall: wait || (stock(s, seat, 'wall') <= 0 ? 'You have no walls left.' : '') || at('wall', 'A wall goes round one of your cities.') || need(COST.wall),
         knight: wait || (stock(s, seat, 'knight1') <= 0 ? 'You have no basic knights left. Strengthen one to free it.' : '') || at('knight', 'A knight needs a free corner on one of your roads.') || need(COST.knight),
         activate: wait || at('activate', mineAll.length ? 'All of your knights are active.' : 'You have no knights.') || need(COST.activate),
-        strengthen: wait || at('strengthen', !mineAll.length ? 'You have no knights.' : mineAll.some((v) => s.men[v].level === 2) && p.levels.politics < 3 ? 'Mighty knights need a Fortress (Politics level 3). A knight can be strengthened once a turn.' : 'None of your knights can be strengthened now.') || need(COST.strengthen),
+        strengthen: wait || at('strengthen', !mineAll.length ? 'You have no knights.' : mineAll.some((v) => s.men[v].level === 2) && on(s, 'upgrades') && p.levels.politics < 3 ? 'Mighty knights need a Fortress (Politics level 3). A knight can be strengthened once a turn.' : 'None of your knights can be strengthened now.') || need(COST.strengthen),
         moveKnight: wait || at('moveKnight', 'You need an active knight with somewhere to go. A knight cannot act on the turn it is activated.'),
-        chase: wait || at('chase', !s.landed ? 'The robber stays put until the barbarians have attacked once.' : 'You need an active knight beside the robber. A knight cannot act on the turn it is activated.'),
+        chase: wait || at('chase', asleep(s) ? 'The robber stays put until the barbarians have attacked once.' : 'You need an active knight beside the robber. A knight cannot act on the turn it is activated.'),
       };
       const mineTasks = s.phase === 'tasks' ? s.tasks.filter((t) => t.seat === seat) : [];
       const t0 = mineTasks.find((t) => !BOARD_TASKS.includes(t.k)) || null;
@@ -724,7 +743,7 @@
         }),
         why,
         knights: mineAll.map((v) => ({ level: s.men[v].level, active: s.men[v].active })),
-        ship: s.ship, sail: SAIL, landed: s.landed, barbarians: barbarians(s), defence: defence(s), strength: strength(s, seat),
+        ship: s.ship, sail: SAIL, landed: s.landed, top: top(s.expansions), barbarians: barbarians(s), defence: defence(s), strength: strength(s, seat),
         limit: limit(s, seat), crane: s.crane && isTurn(s, seat), fixed: isTurn(s, seat) ? s.fixed : null, event: s.event,
         task, waiting: s.phase === 'tasks' ? [...new Set(s.tasks.map((t) => t.seat))] : [],
         aqueduct: s.aqueduct.includes(seat), bishop: s.bishop,
@@ -734,7 +753,7 @@
       if (!ck(s)) return null;
       const p = s.seats[k];
       return {
-        prog: p.prog.length, levels: Object.assign({}, p.levels), metro: TRACK_IDS.filter((t) => s.metro[t] && s.metro[t].seat === k),
+        prog: on(s, 'progress') ? p.prog.length : null, top: on(s, 'upgrades') ? top(s.expansions) : 0, levels: Object.assign({}, p.levels), metro: TRACK_IDS.filter((t) => s.metro[t] && s.metro[t].seat === k),
         men: men(s, k).length, strength: strength(s, k), defender: p.defender, open: p.open.length, merchant: !!s.merchant && s.merchant.seat === k,
       };
     }
@@ -746,7 +765,7 @@
     };
   }
 
-  const CITIES = { COM, FROM, TRACKS, TRACK_IDS, TRACK_OF, PROGRESS, VP_CARDS, RANK, SAIL, HOLD, POINTS, COST, TAP, TWO, MAY_STOP, BOARD_CARDS, BOARD_TASKS, install };
+  const CITIES = { power, top, inDeck, FORT, COM, FROM, TRACKS, TRACK_IDS, TRACK_OF, PROGRESS, VP_CARDS, RANK, SAIL, HOLD, POINTS, COST, TAP, TWO, MAY_STOP, BOARD_CARDS, BOARD_TASKS, install };
   if (typeof module === 'object' && module.exports) module.exports = CITIES;
   else root.CITIES = CITIES;
 })(this);

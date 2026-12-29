@@ -297,6 +297,7 @@ test('the phone hears what its caravels carry, and why something is off', () => 
   assert.equal(v.explorers.why.sail, '');
   v = RULES.view(s, 1);
   assert.match(v.explorers.why.sail, /not your turn/);
+  delete v.expansions.fog; // (the part of that name)
   assert.ok(!JSON.stringify(v).includes('"fog"'), 'what the fog hides stays on the tablet');
   assert.equal(RULES.view(setup(RULES.newGame({ seats: 3, seed: 1, layout: 'beginner', tokens: 'spiral' })), 0).explorers, null);
 });

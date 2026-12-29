@@ -4,17 +4,20 @@ const test = require('node:test');
 const assert = require('node:assert');
 const { RULES } = require('./helpers.js');
 const PLAYBOOK = require('../../web/games/settlers/js/playbook.js');
+const PARTS = require('../../web/games/settlers/js/parts.js');
 const TUTOR = require('../../web/games/settlers/js/tutor.js');
 const TABLE = require('../../web/games/settlers/js/table.js');
 const CPU = require('../../web/games/settlers/js/cpu.js');
 
-const ALL = Object.fromEntries(RULES.EXPANSIONS.map((x) => [x.id, true]));
-const pageCtx = (ex, tv) => ({ ex, tv, win: 10, art: (id) => `[${id}]`, cost: () => '[cost]', devCards: () => '[cards]', progressCards: () => '[cards]' });
+// the playbook's own parts, by the old ids that bring in all of each
+const IDS = ['fiveSix', 'seafarers', 'fishermen', 'rivers', 'caravans', 'raids', 'harbormaster', 'cities', 'explorers', 'friendly', 'unlimited', 'endlessBank', 'endlessDeck'];
+const ALL = Object.fromEntries(IDS.map((x) => [x, true]));
+const pageCtx = (ex, tv) => ({ ex: PARTS.full(ex), tv, win: 10, art: (id) => `[${id}]`, cost: () => '[cost]', devCards: () => '[cards]', progressCards: () => '[cards]' });
 const store = () => { let kept = null; return { get: () => kept, set: (x) => { kept = x; } }; };
 const switches = (yes) => Object.fromEntries(PLAYBOOK.parts.map((p) => [p.id, yes]));
 
 test('every expansion has its own part, pages and steps', () => {
-  assert.deepEqual(PLAYBOOK.parts.map((p) => p.id).sort(), ['base'].concat(RULES.EXPANSIONS.map((x) => x.id)).sort());
+  assert.deepEqual(PLAYBOOK.parts.map((p) => p.id).sort(), ['base'].concat(IDS).sort());
   for (const p of PLAYBOOK.parts) assert.ok(p.chapters.length && p.steps.length, p.id);
 });
 
@@ -42,8 +45,8 @@ test('pages read properly in every kind of game, and never mention a tablet or a
 });
 
 test('a game with Explorers has no word of the robber, development cards or (without Cities & Knights) building cities', () => {
-  const words = (ex) => PLAYBOOK.chapters(ex).here.filter((ch) => ch.part !== 'explorers').flatMap((ch) => ch.pages).map((x) => [x.id, x.html(pageCtx(ex, false))]);
-  const rest = Object.fromEntries(RULES.EXPANSIONS.map((x) => [x.id, x.id !== 'cities']));
+  const words = (ex) => PLAYBOOK.chapters(PARTS.full(ex)).here.filter((ch) => ch.part !== 'explorers').flatMap((ch) => ch.pages).map((x) => [x.id, x.html(pageCtx(ex, false))]);
+  const rest = Object.fromEntries(IDS.map((x) => [x, x !== 'cities']));
   for (const ex of [{ explorers: true }, rest, ALL]) {
     for (const [id, html] of words(ex)) {
       if (id !== 'army') assert.doesNotMatch(html.replace('Progress cards take the place of development cards', ''), /[Dd]evelopment card|Dev Cards|[Kk]night card/, id);
@@ -58,9 +61,9 @@ test('a game with Explorers has no word of the robber, development cards or (wit
 
 test('chapters: the ticked expansions are in the game, the rest are kept apart', () => {
   const ids = (list) => list.map((ch) => ch.id);
-  const plain = PLAYBOOK.chapters({});
+  const plain = PLAYBOOK.chapters(PARTS.full({}));
   assert.ok(ids(plain.here).includes('dev') && ids(plain.other).includes('seafarers'));
-  const ck = PLAYBOOK.chapters({ cities: true });
+  const ck = PLAYBOOK.chapters(PARTS.full({ cities: true }));
   assert.ok(ids(ck.here).includes('cities') && ids(ck.other).includes('dev'));
 });
 
@@ -89,7 +92,7 @@ function playThrough(ex, seed, onStep, tv) {
 }
 
 test('steps come up as a game goes by, in words that make sense', () => {
-  const games = [{}, ALL].concat(RULES.EXPANSIONS.map((x) => ({ [x.id]: true })));
+  const games = [{}, ALL].concat(IDS.map((x) => ({ [x]: true })));
   const met = new Set();
   games.forEach((ex, i) => {
     for (const seed of [i + 1, i + 50]) {

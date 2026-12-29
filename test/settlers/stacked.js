@@ -8,7 +8,8 @@ const CPU = require('../../web/games/settlers/js/cpu.js');
 const { CITIES } = RULES;
 const pick = (...ids) => Object.fromEntries(ids.map((x) => [x, true]));
 const sum = (s, r) => s.bank[r] + s.seats.reduce((m, p) => m + p.hand[r], 0);
-const REST = RULES.EXPANSIONS.filter((x) => !x.house).map((x) => x.id).filter((x) => !['cities', 'friendly'].includes(x));
+// (an id of the days before the parts brings in all that went with it then; parts.test.js mixes the parts)
+const REST = ['fiveSix', 'seafarers', 'fishermen', 'rivers', 'caravans', 'raids', 'harbormaster', 'explorers'];
 function playOut(mask, seats) {
   const ex = pick('cities', ...REST.filter((_, i) => mask & (1 << i)));
   if (mask % 2 === (mask >> 1) % 2) ex.friendly = true;
