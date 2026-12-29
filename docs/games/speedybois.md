@@ -61,7 +61,7 @@ Gargoyle Heights (rooftops and an alley), Doomsday Lair and Midnight Museum, or 
 js/world.js    the race: running, jumping, the grapple, items, the camera, who's out (no screen, no sound)
 js/tracks.js   the tracks
 js/bot.js      CPU runners
-js/look.js     every part of a runner, and drawing them (phones use it too)
+js/look.js     every part of a runner, and drawing them, about seven heads tall (phones use it too)
 js/render.js   the picture (canvas 2D) and the items' art
 js/pads.js     game controllers and the keyboard
 js/sound.js    sound effects, made with Web Audio     js/songs.js  the music

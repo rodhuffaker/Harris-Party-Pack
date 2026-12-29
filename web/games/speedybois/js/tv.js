@@ -339,7 +339,7 @@
     g.restore();
     g.save(); g.translate(W * 0.33, H * 0.92);
     g.fillStyle = p.color; g.strokeStyle = LOOK.INK; g.lineWidth = H * 0.008; g.beginPath(); g.ellipse(0, 0, H * 0.27, H * 0.045, 0, 0, 7); g.fill(); g.stroke();
-    g.scale(H * 0.0051, H * 0.0051);
+    g.scale(H * 0.0058, H * 0.0058);
     LOOK.draw(g, p.look, 'dance:' + p.look.dance, { t: T, v: 0.35, rim: p.color });
     g.restore();
   }

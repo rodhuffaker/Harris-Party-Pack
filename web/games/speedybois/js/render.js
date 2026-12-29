@@ -280,7 +280,6 @@
       const hot = r.serum > 0 || r.car > 0 || Math.abs(r.vx) > C.RUN + 2.2;
       if (hot && !r.ice) this.trail(p.look, r, s.run);
       else if (r.pose === 'slide' && Math.abs(r.vx) > 4 && Math.random() < 0.6) this.bit(r.x - r.face * 0.6, r.y - 0.08, -r.vx * 0.1, -1.5, '#ffffffcc', 0.3, 0.17);
-      if (r.hook || r.miss) { const h = r.hook || r.miss; g.beginPath(); g.moveTo(r.x + r.face * 0.2, r.y - 1.15); g.lineTo(h.x, h.y); g.strokeStyle = INK; g.lineWidth = 0.2; g.stroke(); g.strokeStyle = p.color; g.lineWidth = 0.1; g.stroke(); g.fillStyle = '#e8ecf7'; g.beginPath(); g.arc(h.x, h.y, 0.17, 0, 7); g.fill(); g.strokeStyle = INK; g.lineWidth = 0.07; g.stroke(); }
       const won = w.winner === r.id, pose = won && r.ground ? 'dance:' + p.look.dance : r.pose;
       g.save(); g.translate(r.x, r.y);
       if (r.safe > 0 && !r.stun && !r.ice && Math.floor(t * 14) % 2) g.globalAlpha = 0.55;
@@ -289,16 +288,22 @@
       const lean = r.ground && r.ramp ? Math.atan(-r.ramp) * 0.5 : 0; g.rotate(lean);
       g.scale(k * (Math.abs(s.face) < 0.2 ? 0.2 * Math.sign(s.face || 1) : s.face), k);
       if (r.car > 0) { g.save(); g.translate(0, 4); CAR(g, t, false); g.restore(); }
-      let hook; if (r.hook) hook = Math.atan2((r.hook.x - r.x) * r.face, -(r.hook.y - r.y + 0.9));
+      let hook; if (r.hook) hook = SB.clamp(Math.atan2((r.hook.x - r.x) * r.face, -(r.hook.y - r.y + 1.75)), -1.5, 1.5);
       LOOK.draw(g, p.look, pose, { t: t + r.i * 0.37, run: s.run, v, hook, rim: p.color });
+      const hand = LOOK.hand;
       if (r.car > 0) { g.save(); g.translate(0, 4); CAR(g, t, true); g.restore(); }
       g.restore();
-      if (r.ice > 0) { g.fillStyle = '#9feaff90'; g.strokeStyle = '#e9fdff'; g.lineWidth = 0.1; g.beginPath(); g.roundRect(-0.85, -2, 1.7, 2.05, 0.2); g.fill(); g.stroke(); g.beginPath(); g.moveTo(-0.55, -1.6); g.lineTo(-0.2, -1.8); g.moveTo(-0.55, -1.2); g.lineTo(0.1, -1.72); g.stroke(); }
+      if (r.hook || r.miss) { // the rope runs from the hand to where it caught
+        const h = r.hook || r.miss, m = g.getTransform().inverse(), x = m.a * hand[0] + m.c * hand[1] + m.e, y = m.b * hand[0] + m.d * hand[1] + m.f, hx = h.x - r.x, hy = h.y - r.y;
+        g.beginPath(); g.moveTo(x, y); g.lineTo(hx, hy); g.strokeStyle = INK; g.lineWidth = 0.17; g.stroke(); g.strokeStyle = p.color; g.lineWidth = 0.09; g.stroke();
+        g.fillStyle = '#e8ecf7'; g.beginPath(); g.arc(hx, hy, 0.17, 0, 7); g.fill(); g.strokeStyle = INK; g.lineWidth = 0.07; g.stroke();
+      }
+      if (r.ice > 0) { g.fillStyle = '#9feaff90'; g.strokeStyle = '#e9fdff'; g.lineWidth = 0.1; g.beginPath(); g.roundRect(-0.95, -2.4, 1.9, 2.45, 0.2); g.fill(); g.stroke(); g.beginPath(); g.moveTo(-0.55, -1.6); g.lineTo(-0.2, -1.8); g.moveTo(-0.55, -1.2); g.lineTo(0.1, -1.72); g.stroke(); }
       if (r.stun > 0) for (let i = 0; i < 3; i++) { const a = t * 6 + i * 2.1; star(g, Math.cos(a) * 0.65, -1.72 + Math.sin(a) * 0.16, 0.19, '#ffd84d'); }
       g.globalAlpha = 1;
       // whose it is
       if (!won) {
-        const y = (r.pose === 'slide' || r.pose === 'butt' ? -2 : -2.55) - (r.i % 3) * 0.62; // three heights, so names in a bunch can be read
+        const y = (r.pose === 'slide' || r.pose === 'butt' ? -1.75 : -2.7) - (r.i % 3) * 0.62; // three heights, so names in a bunch can be read
         g.font = "700 0.6px Oswald, sans-serif"; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.lineWidth = 0.17; g.strokeStyle = INK; g.strokeText(p.name, 0, y - 0.12); g.fillStyle = p.color; g.fillText(p.name, 0, y - 0.12);
         g.beginPath(); g.moveTo(-0.17, y + 0.02); g.lineTo(0.17, y + 0.02); g.lineTo(0, y + 0.24); g.closePath(); g.fill();
       }
