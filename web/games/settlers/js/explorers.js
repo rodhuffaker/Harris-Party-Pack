@@ -1,7 +1,10 @@
 // Settlers — Explorers: the rules this expansion adds, kept apart from the base game. Our own
 // take on exploring by ship. No browser code here. rules.js calls install() once with the
 // helpers it shares, and asks this file wherever the expansion changes something (all of it
-// does nothing without state.expansions.explorers).
+// does nothing without state.expansions.explorers). Its parts (js/parts.js) can be left out:
+// lairs, spice, shoals (something plainer lies there instead), missions, pirates (the robber
+// stays), purse (the coin for a roll that pays nothing; it's in rules.js and needs none of this)
+// and noCities (cities and development cards stay).
 //
 //   The sea     the home island lies between two stretches of fog (BOARD.graph('voyage') or
 //               'bigvoyage'). There is no robber, there are no cities (unless Cities & Knights
@@ -67,14 +70,13 @@
     const speed = (s, seat) => SPEED + friends(s, seat) + (s.wind && s.turn === seat ? WIND : 0);
 
     function start(s) {
-      s.board.robber = null;
-      s.deck = [];
+      if (on(s, 'pirates')) s.board.robber = null;
       for (const p of s.seats) {
         Object.assign(p.pieces, PIECES);
-        if (!on(s, 'cities')) p.pieces.city = 0;
+        if (on(s, 'noCities')) p.pieces.city = 0;
         Object.assign(p, { catches: 0, spices: 0, raidPoints: 0 });
       }
-      Object.assign(s, { caravels: [], lairs: {}, friends: {}, shoals: {}, wind: false, pirates: {}, leads: { fish: null, spice: null, lairs: null } });
+      Object.assign(s, { caravels: [], lairs: {}, friends: {}, shoals: {}, wind: false, leads: { fish: null, spice: null, lairs: null } }, on(s, 'pirates') ? { pirates: {} } : {});
     }
     function newTurn(s) {
       if (!ex(s)) return;
@@ -86,6 +88,7 @@
     // who leads each mission now
     function leadsChanged(s) {
       const out = [];
+      if (!on(s, 'missions')) return out;
       for (const [m, { of, min }] of Object.entries(LEADS)) {
         const was = s.leads[m];
         s.leads[m] = holder(was, s.seats.map((p) => (p.removed ? 0 : p[of])), min);
@@ -272,6 +275,7 @@
         case 'port': return Object.keys(s.buildings).map(Number).filter((v) => s.buildings[v].seat === seat && s.buildings[v].kind === 'settlement' && byWater(s, v));
         case 'caravel': return G(s).hexes.map((h) => h.id).filter((h) => water(s, h) && !foeAt(s, seat, h) && quay(s, seat, h) && !at(s, seat, h));
         case 'settler': case 'crew':
+          if (kind === 'crew' && !on(s, 'crews')) return []; // nowhere for one to go
           // (a settler needs a settlement to become)
           if (kind === 'settler' && stock(s, seat, 'settlement') <= mine.filter((c) => c.cargo.includes('settler')).length) return [];
           return mine.filter((c) => room(c) >= size(kind) && quay(s, seat, c.hex)).map((c) => c.hex);
@@ -295,8 +299,8 @@
     // the action a confirmed placement stands for
     const action = (kind, one, two) => (kind === 'sail' ? { t: 'sail', hex: one, to: two } : kind === 'found' ? { t: 'found', v: one } : { t: 'ashore', hex: one });
 
-    // ---- a roll: empty purses and fresh catches -------------------------------------------------
-    function rolled(s, sum, ev) {
+    // ---- a roll: fresh catches -------------------------------------------------------------------
+    function rolled(s, sum) {
       if (!ex(s)) return [];
       const out = [];
       for (const [h, full] of Object.entries(s.shoals)) {
@@ -306,13 +310,7 @@
         out.push({ t: 'shoal', hex: +h });
         for (let i = 0; i < n && s.shoals[h]; i++) { const c = at(s, (s.turn + i) % n, +h); if (c) out.push(...dock(s, c)); }
       }
-      ev.coins = {};
-      s.seats.forEach((p, k) => {
-        if (p.removed || ev.gains[k] || ev.gold[k] || (ev.aqueduct || []).includes(k)) return;
-        p.coins++;
-        ev.coins[k] = 1;
-      });
-      return out.concat(baronChanged(s));
+      return out;
     }
 
     // the fog off a tile holding something of ours
@@ -326,7 +324,7 @@
       if (!ex(s)) return;
       s.caravels = s.caravels.filter((c) => c.seat !== k);
       for (const band of Object.values(s.lairs)) delete band[k];
-      delete s.pirates[k];
+      if (s.pirates) delete s.pirates[k];
       leadsChanged(s);
     }
 

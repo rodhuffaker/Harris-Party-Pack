@@ -102,7 +102,7 @@
       ['Pinch of spice', 2, (k) => s.seats[k].spices || 0, (x) => `Brought home ${many(x, 'sack')} of spice`, 1.2],
       ['Terror of the lairs', 2, (k) => s.seats[k].raidPoints || 0, (x) => `${many(x, 'point')} from pirate lairs`, 1.3],
       ['Barbarian buffet', 1, (k) => n[k].pillaged, (x) => `Lost ${many(x, 'city', 'cities')} to the barbarians`, 1.4],
-      ['If the boot fits', 1, (k) => (s.expansions.fishermen && s.boot === k ? 1 : 0), () => 'Ended up with the old boot', 1.3],
+      ['If the boot fits', 1, (k) => (s.expansions.boot && s.boot === k ? 1 : 0), () => 'Ended up with the old boot', 1.3],
     ];
   }
 

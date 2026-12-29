@@ -110,8 +110,8 @@ export function createOverlay(hud, on) {
         vp.appendChild(el('small', '', ' VP'));
         row.appendChild(vp);
         row.appendChild(el('span', 'stat', `🂠 ${e.cards}`)).title = 'Resource cards';
-        // (Explorers has no development cards)
-        if (e.cities || !e.explorers) row.appendChild(el('span', 'stat', `✦ ${e.cities ? e.cities.prog : e.devs}`)).title = e.cities ? 'Progress cards' : 'Development cards';
+        const prog = e.cities ? e.cities.prog : null; // (null: a game without them)
+        if (prog !== null || e.devs !== null) row.appendChild(el('span', 'stat', `✦ ${prog !== null ? prog : e.devs}`)).title = prog !== null ? 'Progress cards' : 'Development cards';
         if (e.knights) row.appendChild(el('span', 'stat', `⚔ ${e.knights}`)).title = 'Knights played';
         if (e.islands) row.appendChild(el('span', 'stat', `🏝 ${e.islands}`)).title = 'New islands settled (2 points each)';
         if (e.longest) row.appendChild(el('span', 'mark', '🛤 Longest road'));
@@ -119,7 +119,7 @@ export function createOverlay(hud, on) {
         // the building window between turns: this player may build, and for how long
         if (opts.window && opts.window.includes(e.seat)) row.appendChild(el('span', 'mark build', opts.left === null || opts.left === undefined ? '🔨 Build now' : `🔨 Build · ${Math.ceil(opts.left / 1000)}s`)).title = 'Building between turns: a settlement, a city or a development card';
         t.appendChild(row);
-        if (e.cities) t.appendChild(realm(e.cities));
+        if (e.cities) { const line = realm(e.cities); if (line.children.length) t.appendChild(line); }
         // what the Traders & Barbarians boxes add
         const more = el('div', 'stats more');
         const add = (cls, text, title) => { more.appendChild(el('span', cls, text)).title = title; };
@@ -147,10 +147,10 @@ export function createOverlay(hud, on) {
   // Cities & Knights: how far each track has come, the active knights, and what counts for points
   function realm(c) {
     const line = el('div', 'stats realm');
-    for (const t of window.CITIES.TRACK_IDS) {
+    for (const t of c.top ? window.CITIES.TRACK_IDS : []) {
       const T = window.CITIES.TRACKS[t], box = el('span', `track-mini ${t}${c.metro.includes(t) ? ' metro' : ''}`);
       box.title = `${T.name}: level ${c.levels[t]}${c.metro.includes(t) ? ', holds the metropolis (2 points)' : ''}`;
-      for (let i = 0; i < 5; i++) box.appendChild(el('i', i < c.levels[t] ? 'on' : ''));
+      for (let i = 0; i < c.top; i++) box.appendChild(el('i', i < c.levels[t] ? 'on' : ''));
       line.appendChild(box);
     }
     const add = (cls, text, title) => { line.appendChild(el('span', cls, text)).title = title; };

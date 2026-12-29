@@ -29,13 +29,13 @@
         ex, tv: !!m.tv, win: (view() || m).win || RULES.winFor(ex),
         art: io.art, cost: io.chips,
         devCards: () => cards(DEVCARDS, DEVCARDS.ORDER, (c) => RULES.DECK[c] + (ex.fiveSix ? RULES.MORE_CARDS[c] || 0 : 0), ex),
-        progressCards: (t) => cards(PROGRESSCARDS, TRACK_ORDER(t), (c) => CITIES.PROGRESS[t][c], ex),
+        progressCards: (t) => cards(PROGRESSCARDS, TRACK_ORDER(t).filter((c) => CITIES.inDeck(c, ex)), (c) => CITIES.PROGRESS[t][c], ex),
       };
     }
     // each card of a deck, small, with its whole text beside it
     function cards(from, list, n, ex) {
-      const words = (c) => { const x = from.CARDS[c].full; return typeof x === 'function' ? x({ seafarers: ex.seafarers }) : x; };
-      return list.map((c) => `<div class="bk-card">${from.html(c, { seafarers: ex.seafarers })}<div><b>${from.CARDS[c].name}</b><small>${n(c)} in the deck</small>${words(c).map((t) => `<p>${t}</p>`).join('')}</div></div>`).join('');
+      const words = (c) => { const x = from.CARDS[c].full; return typeof x === 'function' ? x({ ex }) : x; };
+      return list.map((c) => `<div class="bk-card">${from.html(c, { ex })}<div><b>${from.CARDS[c].name}</b><small>${n(c)} in the deck</small>${words(c).map((t) => `<p>${t}</p>`).join('')}</div></div>`).join('');
     }
 
     // ---- the playbook ---------------------------------------------------------------------
@@ -51,11 +51,11 @@
     }
     function chapterPage(ch, c) {
       // a chapter that isn't in this game reads as if it were
-      const x = ch.part === 'base' ? (ch.without ? Object.assign({}, c, { ex: Object.assign({}, c.ex, ...ch.without.map((w) => ({ [w]: false }))) }) : c) : Object.assign({}, c, { ex: Object.assign({}, c.ex, { [ch.part]: true }) });
+      const x = ch.part === 'base' ? (ch.without ? Object.assign({}, c, { ex: Object.assign({}, c.ex, ...ch.without.map((w) => ({ [w]: false }))) }) : c) : Object.assign({}, c, { ex: PLAYBOOK.asIf(ch.part, c.ex) });
       return `${io.nav(ch.title)}${ch.pages.length > 2 ? `<div class="bk-jump">${ch.pages.map((p) => `<button data-page="${p.id}">${p.title}</button>`).join('')}</div>` : ''}` +
         ch.pages.map((p) => `<section class="bk-page" data-id="${p.id}"><h3>${p.title}</h3>${p.html(x)}</section>`).join('');
     }
-    const inGame = (p, c) => p.id === 'base' || !!c.ex[p.id];
+    const inGame = (p, c) => PLAYBOOK.inGame(p, c.ex);
     const toggle = (id, name, on) => `<button class="bk-switch" role="switch" aria-checked="${on}" data-part="${id}"><span>${name}</span><i></i></button>`;
     function tutorPage(c) {
       const list = PLAYBOOK.parts.filter((p) => inGame(p, c));

@@ -16,10 +16,12 @@ test('every card in the deck has a picture, a name and its rules', () => {
   }
 });
 
-test('ships and the pirate are only mentioned with Seafarers', () => {
+test('ships and the pirate are only mentioned when they are in the game', () => {
   for (const c of DEV.ORDER) for (const full of [false, true]) assert.doesNotMatch(DEV.html(c, { full }), /ship|pirate/);
-  assert.match(DEV.html('roadBuilding', { seafarers: true }), /ships/);
-  assert.match(DEV.html('knight', { full: true, seafarers: true }), /pirate/);
+  assert.match(DEV.html('roadBuilding', { ex: { seafarers: true } }), /ships/);
+  assert.match(DEV.html('knight', { full: true, ex: { seafarers: true, pirate: true } }), /pirate/);
+  assert.doesNotMatch(DEV.html('knight', { full: true, ex: { seafarers: true } }), /pirate/);
+  assert.doesNotMatch(DEV.html('knight', { full: true, ex: { pirates: true } }), /robber/);
 });
 
 test('a hand is stacks of the same card, the ones bought this turn apart and first', () => {

@@ -5,7 +5,7 @@
   'use strict';
   const DEV = root.DEVCARDS || require('./devcards.js');
   const CITIES = root.CITIES || require('./cities.js');
-  const { shapes: { pine, house, wheat, sack, rays }, face } = DEV;
+  const { shapes: { pine, house, wheat, sack, rays }, face, has } = DEV;
 
   // ---- shapes used by more than one picture ----------------------------------------------
   const at = (x, y, s, r, body) => `<g transform="translate(${x} ${y})${r ? ` rotate(${r})` : ''}${s === 1 ? '' : ` scale(${s})`}">${body}</g>`;
@@ -231,9 +231,9 @@
     medicine: { name: 'Medicine', short: 'Build a city for 2 ore and 1 grain.', full: ['Upgrade 1 of your settlements to a city for 2 ore and 1 grain.'] },
     mining: { name: 'Mining', short: 'Take 2 ore for each of your mountains.', full: ['Take 2 ore from the bank for each mountains tile adjacent to one of your settlements or cities.'] },
     printer: { name: 'Printer', short: 'Worth 1 victory point.', full: ['This card is worth 1 victory point.', 'It is revealed when drawn and cannot be stolen.'] },
-    roadBuilding: { name: 'Road building', short: (o) => `Place 2 roads${o.seafarers ? ' or ships' : ''} at no cost.`, full: (o) => [`Place 2 roads${o.seafarers ? ' or ships, in any combination,' : ''} at no cost.`, 'All standard placement rules apply.'] },
+    roadBuilding: { name: 'Road building', short: (o) => `Place 2 roads${has(o, 'seafarers') ? ' or ships' : ''} at no cost.`, full: (o) => [`Place 2 roads${has(o, 'seafarers') ? ' or ships, in any combination,' : ''} at no cost.`, 'All standard placement rules apply.'] },
     smith: { name: 'Smith', short: 'Strengthen up to 2 knights at no cost.', full: ['Strengthen up to 2 of your knights by 1 level each at no cost.', 'A strong knight may become mighty only if you have built the Fortress.'] },
-    bishop: { name: 'Bishop', short: 'Move the robber. Steal from every player there.', full: (o) => [`Move the robber${o.seafarers ? ' or the pirate' : ''} to a different tile.`, 'Then steal 1 random card from every player adjacent to that tile.'] },
+    bishop: { name: 'Bishop', short: (o) => `${has(o, 'pirates') ? 'Send out your pirate' : 'Move the robber'}. Steal from every player there.`, full: (o) => [has(o, 'pirates') ? 'Send your pirate to a water tile without a pirate.' : 'Move the robber to a different land tile.', 'Then steal 1 random card from every player adjacent to that tile.'] },
     constitution: { name: 'Constitution', short: 'Worth 1 victory point.', full: ['This card is worth 1 victory point.', 'It is revealed when drawn and cannot be stolen.'] },
     deserter: { name: 'Deserter', short: 'An opponent loses a knight. You gain one.', full: ['Select a player. That player’s weakest knight is removed from the board.', 'Then place 1 of your own knights of the same level at no cost, if you have one available.'] },
     diplomat: { name: 'Diplomat', short: 'Remove 1 open road.', full: ['Remove any 1 road that has an open end.', 'If the road is your own, you may place it elsewhere at no cost.'] },
@@ -251,7 +251,7 @@
   };
   const say = (t, o) => [].concat(typeof t === 'function' ? t(o) : t);
 
-  // o: { full, n: how many, seafarers }
+  // o: { full, n: how many, ex }
   function html(card, o = {}) {
     const c = CARDS[card];
     return face(`dc-prog dc-${CITIES.TRACK_OF[card]}${c.name.length > 14 ? ' dc-long' : ''}`, ART[card], c.name, say(o.full ? c.full : c.short, o), o);

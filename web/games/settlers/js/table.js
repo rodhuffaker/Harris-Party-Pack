@@ -30,6 +30,7 @@
   const BOARD = req('BOARD', './board.js');
   const RECAP = req('RECAP', './recap.js');
   const PLAN = req('PLAN', './plan.js');
+  const PARTS = req('PARTS', './parts.js');
   const { CK, CITIES, EX, EXPLORERS } = RULES;
 
   const CPU_STEP = 2200;      // ms between CPU moves: slow enough to follow on the tablet
@@ -63,7 +64,7 @@
     const o = was || {}, ex = o.expansions || {};
     const out = { expansions: {}, goal: Number.isInteger(o.goal) && o.goal >= RULES.GOAL.min && o.goal <= RULES.GOAL.max ? o.goal : null };
     for (const [k, may] of Object.entries(OPTIONS)) out[k] = may.includes(o[k]) ? o[k] : may[0];
-    for (const x of RULES.EXPANSIONS) out.expansions[x.id] = ex[x.id] === true;
+    out.expansions = PARTS.full(Object.fromEntries(Object.entries(ex).filter(([, v]) => typeof v === 'boolean')));
     return out;
   }
 
@@ -81,9 +82,10 @@
       log: (saved && saved.log) || null,
       seed: saved ? saved.seed : (deps.seed >>> 0) || 1,
     };
-    // expansions are boxes ticked in the lobby (RULES.EXPANSIONS); a game saved before
-    // there were any has none
-    T.opts.expansions = Object.assign({}, ...RULES.EXPANSIONS.map((x) => ({ [x.id]: false })), T.opts.expansions || {});
+    // expansions, and the parts they are made of, are boxes ticked in the lobby (js/parts.js); a
+    // game saved before there were any has none, and one saved before they had parts has them all
+    T.opts.expansions = PARTS.full(T.opts.expansions);
+    if (T.state) T.state.expansions = PARTS.full(T.state.expansions);
     // points to win picked in the lobby; null follows what the expansions ask for
     T.opts.goal = T.opts.goal || null;
     // the building window: each builder's own placement, seat -> { seat, kind, at, spots, since }
@@ -121,7 +123,7 @@
     // a fifth player at the table brings in the 5-6 player expansion by itself
     // (other expansions stay as they are: they all work with 5-6 players)
     function fitSeats() {
-      if (T.seats.list.length > BASE_MAX && !T.opts.expansions.fiveSix) T.opts.expansions.fiveSix = true;
+      if (T.seats.list.length > BASE_MAX && !T.opts.expansions.fiveSix) T.opts.expansions = PARTS.chooseAll(T.opts.expansions, 'fiveSix', true);
     }
 
     // ---- who is acting, and what glows -------------------------------------------
@@ -424,17 +426,22 @@
     };
     // another number for the game under way (the lobby's own pick stays as it was)
     T.changeGoal = (points) => !!T.state && run(-1, { t: 'setGoal', win: points }).ok;
-    // tick or untick an expansion in the lobby. 5-6 players can't come off while more
-    // than 4 are seated.
-    T.setExpansion = (id, on) => {
-      if (T.state || !Object.prototype.hasOwnProperty.call(T.opts.expansions, id)) return false;
-      if (id === 'fiveSix' && !on && T.seats.list.length > BASE_MAX) return false;
-      T.opts.expansions[id] = picks.expansions[id] = !!on;
+    // tick or untick a part of an expansion in the lobby, or a whole expansion. Whatever it
+    // can't be played with goes off, and whatever it needs comes on. The bigger island can't
+    // come off while more than 4 are seated.
+    const tick = (change, id, on) => {
+      const next = change(T.opts.expansions, id, !!on);
+      const stuck = T.seats.list.length > BASE_MAX && !next.fiveSix;
+      if (T.state || (stuck && id === 'fiveSix')) return false;
+      T.opts.expansions = stuck ? PARTS.choose(next, 'fiveSix', true) : next;
+      picks.expansions = change(picks.expansions, id, !!on);
       keep();
       deps.emit({ t: 'seats' });
       broadcast();
       return true;
     };
+    T.setPart = (id, on) => !!PARTS.PART[id] && tick(PARTS.choose, id, on);
+    T.setExpansion = (id, on) => (PARTS.PACK[id] ? tick(PARTS.chooseAll, id, on) : T.setPart(id, on));
 
     // the Defaults button: every option as it was before anyone picked (a fifth player still
     // brings in the bigger board)

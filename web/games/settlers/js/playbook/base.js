@@ -4,18 +4,18 @@
   const PLAYBOOK = root.PLAYBOOK || require('../playbook.js');
   const RULES = root.RULES || require('../rules.js');
   const { COST, DECK, PIECES, BANK } = RULES;
-  const { place, settled } = PLAYBOOK;
+  const { place, settled, list, cap } = PLAYBOOK;
 
   const WAYS = [2, 3, 4, 5, 6, 8, 9, 10, 11, 12].map((n) => [n, 6 - Math.abs(7 - n)]);
   const deckSize = Object.values(DECK).reduce((a, b) => a + b, 0);
   const piece = (c, art, name, cost, facts) => `<div class="bk-piece">${c.art(art)}<div><b>${name}</b>${c.cost(cost)}<small>${facts}</small></div></div>`;
-  // Explorers has ports in place of cities, and no robber or development cards; Cities & Knights
-  // brings the cities back
-  const cities = (c) => !c.ex.explorers || c.ex.cities;
-  const devs = (c) => !c.ex.explorers && !c.ex.cities;
+  const cities = (c) => !c.ex.noCities;
+  const devs = (c) => !c.ex.noDevs;
+  const uses = (...xs) => cap(xs.filter(Boolean).join(', '));
+  const voyages = (c) => list(c.ex.lairs && 'lairs', c.ex.spice && 'spice', c.ex.shoals && 'fish', c.ex.missions && 'missions');
   const { EXPLORERS } = RULES;
   const fewer = (id) => (was, c) => c.v.pieces[id] < was.v.pieces[id];
-  const robber = (c) => !!c.pend && c.pend.piece === 'robber' && !c.ex.explorers;
+  const robber = (c) => !!c.pend && c.pend.piece === 'robber' && !c.ex.pirates;
   const settledIn = (c) => c.v.pieces.settlement < PIECES.settlement || (!!c.ex.explorers && c.v.pieces.port < EXPLORERS.PIECES.port); // the first building is down
   const opened = (id) => (was, c) => was.sheet !== id && c.sheet === id;
 
@@ -29,12 +29,12 @@
           <p>Settle the island. Build roads, settlements and cities, and be the first to reach <b>${c.win} victory points</b> on your own turn.</p>
           <ul><li>A settlement is worth 1 point${cities(c) ? ' and a city is worth 2' : ''}.${c.ex.explorers ? ' A port is worth 2.' : ''}</li>
           <li>The longest road${devs(c) ? ' and the largest army are each' : ' is'} worth 2 points.</li>
-          ${devs(c) ? '<li>Some development cards are worth 1 point.</li>' : ''}${c.ex.explorers ? '<li>Voyages bring points too: lairs, spice, fish and missions.</li>' : ''}</ul>
+          ${devs(c) ? '<li>Some development cards are worth 1 point.</li>' : ''}${voyages(c) ? `<li>Voyages bring points too: ${voyages(c)}.</li>` : ''}</ul>
           <p>You pay for everything with resource cards. The tiles beside your buildings give you those cards when their numbers are rolled.</p>` },
         { id: 'setup', title: 'Setting up', html: (c) => `
           <p>The first player is picked at random. Each player in turn places <b>1 ${c.ex.explorers ? 'port' : 'settlement'} and 1 road</b>. Then everyone places a second pair, in reverse order, so the last player places twice in a row.</p>
           ${c.ex.explorers ? '<p>The port goes on the coast. A caravel with a settler aboard waits beside it, ready to sail.</p>' : ''}
-          <p>${c.ex.cities ? 'With Cities &amp; Knights, the second building is a city. It' : c.ex.explorers ? 'The second building is a settlement. It' : 'Your second settlement'} pays you 1 resource card for each tile it touches.</p>
+          <p>${c.ex.cityStart ? 'The second building is a city. It' : c.ex.explorers ? 'The second building is a settlement. It' : 'Your second settlement'} pays you 1 resource card for each tile it touches.</p>
           <h4>Choosing a corner</h4>
           <ul><li>Look for tiles with <b>6, 8, 5 and 9</b>. They are rolled most often.</li>
           <li>Try to touch many different resources across your two buildings. Wood and brick matter most early on.</li>
@@ -44,14 +44,15 @@
           <ol><li><b>Roll the dice.</b> Every player collects from the tiles with that number.</li>
           <li><b>Trade${c.ex.explorers ? ', build and sail' : ' and build'}</b>, in any order and as often as you can pay for it.</li>
           <li><b>End your turn.</b></li></ol>
-          ${c.ex.cities ? '<p>You may also play progress cards during your turn.</p>' : devs(c) ? '<p>You may also play 1 development card during your turn.</p>' : ''}
+          ${c.ex.progress ? '<p>You may also play progress cards during your turn.</p>' : devs(c) ? '<p>You may also play 1 development card during your turn.</p>' : ''}
           <p>On other players’ turns you still collect cards when your numbers come up, and you can answer their trade offers.</p>` },
         { id: 'phone', title: 'The buttons on your phone', html: (c) => `
           <p>Your resource cards are always at the top. Nobody else sees them.</p>
           <ul><li><b>Build</b> shows everything you can build${c.ex.unlimited ? ' and its cost' : ', its cost and how many you have left'}. Hollow cards in a cost are the ones you are missing. Tap a gray item to see why it is not available.</li>
           <li><b>Trade</b> opens the trading table, for other players and the bank.</li>
-          ${c.ex.cities ? '<li><b>Cards</b> holds your progress cards, <b>Upgrades</b> improves your cities and <b>Knights</b> commands your knights.</li>' : devs(c) ? '<li><b>Dev Cards</b> holds your development cards. Tap one to read or play it.</li>' : ''}
-          ${c.ex.explorers ? '<li><b>Voyage</b> sails your caravels, settles new land and sends crews ashore.</li>' : ''}
+          ${c.ex.upgrades ? '<li><b>Upgrades</b> improves your cities.</li>' : ''}${c.ex.knights ? '<li><b>Knights</b> commands your knights.</li>' : ''}
+          ${c.ex.progress ? '<li><b>Cards</b> holds your progress cards.</li>' : devs(c) ? '<li><b>Dev Cards</b> holds your development cards. Tap one to read or play it.</li>' : ''}
+          ${c.ex.explorers ? `<li><b>Voyage</b> sails your caravels${c.ex.crews ? ', settles new land and sends crews ashore' : ' and settles new land'}.</li>` : ''}
           <li><b>End turn</b> passes the dice to the next player.</li>
           ${c.tv ? '<li><b>Look around</b> moves the view of the board.</li>' : ''}
           <li><b>?</b> opens this playbook at any time, on any player’s turn.</li></ul>` },
@@ -62,16 +63,16 @@
           <table class="bk-table"><tr><th>Land</th><th>Card</th><th>Used for</th></tr>
           <tr><td>Forest</td><td>${c.cost({ wood: 1 })}</td><td>Roads, settlements${c.ex.seafarers ? ', ships' : ''}${c.ex.explorers ? ', caravels, settlers' : ''}</td></tr>
           <tr><td>Hills</td><td>${c.cost({ brick: 1 })}</td><td>Roads, settlements${c.ex.explorers ? ', settlers' : ''}</td></tr>
-          <tr><td>Pasture</td><td>${c.cost({ wool: 1 })}</td><td>Settlements${c.ex.cities ? ', knights' : devs(c) ? ', development cards' : ''}${c.ex.seafarers ? ', ships' : ''}${c.ex.explorers ? ', caravels, settlers, crews' : ''}</td></tr>
-          <tr><td>Fields</td><td>${c.cost({ grain: 1 })}</td><td>Settlements${cities(c) ? ', cities' : ''}${c.ex.cities ? ', knights' : devs(c) ? ', development cards' : ''}${c.ex.explorers ? ', ports, settlers' : ''}</td></tr>
-          <tr><td>Mountains</td><td>${c.cost({ ore: 1 })}</td><td>${[cities(c) && 'Cities', c.ex.cities && 'knights', devs(c) && 'development cards', c.ex.explorers && (cities(c) ? 'ports, crews' : 'Ports, crews')].filter(Boolean).join(', ')}</td></tr></table>
+          <tr><td>Pasture</td><td>${c.cost({ wool: 1 })}</td><td>${uses('settlements', c.ex.knights && 'knights', devs(c) && 'development cards', c.ex.seafarers && 'ships', c.ex.explorers && 'caravels, settlers', c.ex.crews && 'crews')}</td></tr>
+          <tr><td>Fields</td><td>${c.cost({ grain: 1 })}</td><td>${uses('settlements', cities(c) && 'cities', c.ex.knights && 'knights', devs(c) && 'development cards', c.ex.explorers && 'ports, settlers')}</td></tr>
+          <tr><td>Mountains</td><td>${c.cost({ ore: 1 })}</td><td>${uses(cities(c) && 'cities', c.ex.knights && 'knights', devs(c) && 'development cards', c.ex.explorers && 'ports', c.ex.crews && 'crews')}</td></tr></table>
           <p>The desert gives nothing.</p>` },
         { id: 'roll', title: 'Rolling and collecting', html: (c) => `
           <p>Drag the dice on your phone, shake them, and flick them up off the top. Or tap the small roll button.</p>
           <p>Every tile with the number rolled pays each building on its corners, <b>whoever rolled</b>:</p>
           <ul><li>A settlement${c.ex.explorers ? ' or a port' : ''} collects 1 card.</li>${cities(c) ? '<li>A city collects 2 cards.</li>' : ''}</ul>
-          <p>The cards are dealt for you.${c.ex.explorers ? '' : ' A tile with the robber on it pays nobody.'}</p>
-          <p>A <b>7</b> pays nobody. It brings ${c.ex.explorers ? 'out a pirate' : 'the robber'} instead.</p>` },
+          <p>The cards are dealt for you.${c.ex.pirates ? '' : ' A tile with the robber on it pays nobody.'}</p>
+          <p>A <b>7</b> pays nobody. It brings ${c.ex.pirates ? 'out a pirate' : 'the robber'} instead.</p>` },
         { id: 'odds', title: 'Which numbers come up', html: () => `
           <p>Two dice can land 36 ways. This is how many of them make each number.</p>
           <div class="bk-odds">${WAYS.map(([n, w]) => `<span class="${w === 5 ? 'hot' : ''}"><i style="height:${w * 15}px"></i><b>${n}</b><small>${w}</small></span>`).join('')}</div>
@@ -86,7 +87,8 @@
           ${piece(c, 'settlement', 'Settlement', COST.settlement, '1 point')}
           ${cities(c) ? piece(c, 'city', 'City', COST.city, '2 points, replaces a settlement') : ''}
           ${devs(c) ? piece(c, 'dev', 'Development card', COST.dev, 'A surprise from the deck') : ''}
-          ${c.ex.explorers ? piece(c, 'port', 'Port', EXPLORERS.COST.port, '2 points, replaces a settlement on the coast') + piece(c, 'caravel', 'Caravel', EXPLORERS.COST.caravel, 'Sails from your port') + piece(c, 'settler', 'Settler', EXPLORERS.COST.settler, 'Goes aboard, and becomes a settlement') + piece(c, 'crew', 'Crew', EXPLORERS.COST.crew, 'Goes aboard, for lairs, villages and pirates') : ''}
+          ${c.ex.explorers ? piece(c, 'port', 'Port', EXPLORERS.COST.port, '2 points, replaces a settlement on the coast') + piece(c, 'caravel', 'Caravel', EXPLORERS.COST.caravel, 'Sails from your port') + piece(c, 'settler', 'Settler', EXPLORERS.COST.settler, 'Goes aboard, and becomes a settlement') : ''}
+          ${c.ex.crews ? piece(c, 'crew', 'Crew', EXPLORERS.COST.crew, `Goes aboard, for ${list(c.ex.lairs && 'lairs', c.ex.spice && 'villages', c.ex.pirates && 'pirates')}`) : ''}
           ${c.ex.seafarers ? piece(c, 'ship', 'Ship', COST.ship, 'A road across water') : ''}
           ${c.ex.rivers ? piece(c, 'bridge', 'Bridge', COST.bridge, 'A road across a river') : ''}
           <p>You may build once you have rolled, as often as you can pay. The cards are taken from your hand for you.</p>` },
@@ -98,9 +100,9 @@
           <p>A settlement goes on a corner that one of your roads${c.ex.seafarers ? ' or ships' : ''} reaches.</p>
           <p><b>The distance rule:</b> every corner next to it must be empty. It does not matter whose building is there.</p>
           <p>It is worth 1 point and collects 1 card from each tile it touches when that tile’s number is rolled.${c.ex.unlimited ? '' : ` You have ${PIECES.settlement} settlements. Turning one into a ${cities(c) ? 'city' : 'port'} gives you the settlement back to use again.`}</p>` },
-        { id: 'cities', title: 'Cities', html: (c) => `${cities(c) ? '' : '<p>There are no cities in a game with Explorers, unless Cities &amp; Knights is on too. This is how they work elsewhere.</p>'}
+        { id: 'cities', title: 'Cities', html: (c) => `${cities(c) ? '' : '<p>There are no cities in this game. This is how they work elsewhere.</p>'}
           <p>A city replaces one of your own settlements. It is worth 2 points and collects 2 cards from each tile when its number is rolled.</p>
-          ${c.ex.cities ? '<p>With Cities &amp; Knights, a city on forest, pasture or mountains collects 1 resource and 1 commodity.</p>' : ''}
+          ${c.ex.upgrades ? '<p>A city on forest, pasture or mountains collects 1 resource and 1 commodity.</p>' : ''}
           <p>${c.ex.unlimited ? '' : `You have ${PIECES.city} cities. `}Upgrade the settlement on your best numbers first.</p>` },
         { id: 'placing', title: 'Placing a piece', html: (c) => (c.tv ? `
           <p>Choose the piece on your phone. It hangs over the board above an allowed spot.</p>
@@ -135,16 +137,17 @@
         { id: 'seven', title: 'When a 7 is rolled', html: (c) => `
           <ol><li>Nobody collects cards.</li>
           <li>Anyone holding <b>more than 7 cards</b> gives back half of them, rounded down. You choose which.</li>
-          <li>The player who rolled ${c.ex.explorers ? 'sends out their pirate' : 'moves the robber'} and steals a card.</li></ol>
-          ${c.ex.cities ? `<p>With Cities &amp; Knights, each city wall lets you hold 2 more cards, and ${c.ex.explorers ? 'no pirate sails' : 'the robber does not move'} until the barbarians have attacked once.</p>` : ''}
+          <li>The player who rolled ${c.ex.pirates ? 'sends out their pirate' : 'moves the robber'} and steals a card.</li></ol>
+          ${c.ex.walls ? '<p>Each city wall lets you hold 2 more cards.</p>' : ''}${c.ex.upgrades && !c.ex.knights ? '<p>The Fortress, level 3 of Politics, lets you hold 2 more too.</p>' : ''}
+          ${c.ex.barbarians ? `<p>${c.ex.pirates ? 'No pirate sails' : 'The robber does not move'} until the barbarians have attacked once.</p>` : ''}
           <p>If you hold more than 7 cards at the end of your turn, a 7 may cost you half of them before you play again. Build or trade first if you can.</p>` },
-        { id: 'robber-move', title: 'Moving the robber', without: ['explorers'], html: (c) => `
+        { id: 'robber-move', title: 'Moving the robber', without: ['pirates'], html: (c) => `
           <p>The robber must move to a different land tile. That tile pays nobody while he stands there, even when its number is rolled.</p>
-          <p>Then you steal <b>1 card</b> at random from one player with a settlement or city on that tile. You choose the player and pick from their face-down cards.</p>
-          ${c.ex.seafarers ? '<p>With Seafarers, you may move the pirate instead.</p>' : ''}${c.ex.friendly ? '<p>With Friendly Robber, he may not go beside a player who still has only their starting points.</p>' : ''}
+          <p>Then you steal <b>1 card</b> at random from one player with ${c.ex.explorers ? 'a building' : 'a settlement or city'} on that tile. You choose the player and pick from their face-down cards.</p>
+          ${c.ex.pirate ? '<p>You may move the pirate instead.</p>' : ''}${c.ex.friendly ? '<p>With Friendly Robber, he may not go beside a player who still has only their starting points.</p>' : ''}
           <p>He makes the biggest difference on a 6 or 8 that the leading player relies on.</p>` },
       ] },
-      { id: 'dev', title: 'Development cards', without: ['cities', 'explorers'], pages: [
+      { id: 'dev', title: 'Development cards', without: ['noDevs'], pages: [
         { id: 'dev-rules', title: 'Buying and playing them', html: (c) => `
           ${piece(c, 'dev', 'Development card', COST.dev, c.ex.endlessDeck ? 'The deck never runs out' : `${c.ex.fiveSix ? 34 : deckSize} in the deck`)}
           <p>Buy one on the Build screen. It comes from the top of the shuffled deck and only you can see it.</p>
@@ -157,18 +160,19 @@
         { id: 'points-list', title: 'Where points come from', html: (c) => `
           <table class="bk-table"><tr><th>For</th><th>Points</th></tr>
           <tr><td>Each settlement</td><td>1</td></tr>${cities(c) ? '<tr><td>Each city</td><td>2</td></tr>' : ''}${c.ex.explorers ? '<tr><td>Each port</td><td>2</td></tr>' : ''}<tr><td>Longest road</td><td>2</td></tr>
-          ${c.ex.cities ? '<tr><td>Each metropolis</td><td>2</td></tr><tr><td>Defender of the Island, each time</td><td>1</td></tr><tr><td>The merchant</td><td>1</td></tr><tr><td>Printer or Constitution card</td><td>1</td></tr>'
-            : devs(c) ? '<tr><td>Largest army</td><td>2</td></tr><tr><td>Each victory point card</td><td>1</td></tr>' : ''}
-          ${c.ex.explorers ? `<tr><td>Pirate lair, most crews</td><td>${EXPLORERS.LAIR.most}</td></tr><tr><td>Pirate lair, other crews there</td><td>${EXPLORERS.LAIR.rest}</td></tr><tr><td>Each sack of spice brought home</td><td>${EXPLORERS.WORTH.spice}</td></tr><tr><td>Each catch of fish brought home</td><td>${EXPLORERS.WORTH.haul}</td></tr><tr><td>Leading a mission</td><td>${EXPLORERS.LEAD}</td></tr>` : ''}
-          ${c.ex.seafarers ? '<tr><td>First settlement on each new island</td><td>2</td></tr>' : ''}${c.ex.rivers ? '<tr><td>Richest player</td><td>1</td></tr>' : ''}
+          ${c.ex.metropolis ? '<tr><td>Each metropolis</td><td>2</td></tr>' : ''}${c.ex.barbarians ? '<tr><td>Defender of the Island, each time</td><td>1</td></tr>' : ''}
+          ${c.ex.progress ? '<tr><td>The merchant</td><td>1</td></tr><tr><td>Printer or Constitution card</td><td>1</td></tr>' : devs(c) ? '<tr><td>Largest army</td><td>2</td></tr><tr><td>Each victory point card</td><td>1</td></tr>' : ''}
+          ${c.ex.lairs ? `<tr><td>Pirate lair, most crews</td><td>${EXPLORERS.LAIR.most}</td></tr><tr><td>Pirate lair, other crews there</td><td>${EXPLORERS.LAIR.rest}</td></tr>` : ''}
+          ${c.ex.spice ? `<tr><td>Each sack of spice brought home</td><td>${EXPLORERS.WORTH.spice}</td></tr>` : ''}${c.ex.shoals ? `<tr><td>Each catch of fish brought home</td><td>${EXPLORERS.WORTH.haul}</td></tr>` : ''}${c.ex.missions ? `<tr><td>Leading a mission</td><td>${EXPLORERS.LEAD}</td></tr>` : ''}
+          ${c.ex.islands ? '<tr><td>First settlement on each new island</td><td>2</td></tr>' : ''}${c.ex.richest ? '<tr><td>Richest player</td><td>1</td></tr>' : ''}
           ${c.ex.caravans ? '<tr><td>Each building between two camels</td><td>1</td></tr>' : ''}${c.ex.raids ? `<tr><td>Every ${RULES.RAID.trophies} raiders captured</td><td>1</td></tr>` : ''}
           ${c.ex.harbormaster ? `<tr><td>Harbormaster</td><td>${RULES.HARBOR.points}</td></tr>` : ''}</table>` },
         { id: 'longest', title: 'Longest road', html: (c) => `
           <p>The first player with <b>5 or more roads in one unbroken line</b> takes the longest road, worth 2 points. Branches do not count, only the longest single path.</p>
           <p>Someone with a longer line takes it from them. If it is a tie, the holder keeps it.</p>
-          <p>Another player’s building${c.ex.cities ? ' or knight' : ''} on a corner in the middle of your road cuts it in two.</p>
+          <p>Another player’s building${c.ex.knights ? ' or knight' : ''} on a corner in the middle of your road cuts it in two.</p>
           ${c.ex.seafarers ? '<p>Ships count together with roads when they join at your own building.</p>' : ''}${c.ex.caravans ? '<p>A road on the same edge as a camel counts as 2.</p>' : ''}` },
-        { id: 'army', title: 'Largest army', html: (c) => (!devs(c) ? `<p>There is no largest army in a game with ${c.ex.cities ? 'Cities &amp; Knights' : 'Explorers'}.</p>` : `
+        { id: 'army', title: 'Largest army', html: (c) => (!devs(c) ? '<p>There is no largest army in this game.</p>' : `
           <p>The first player to have played <b>3 Knight cards</b> takes the largest army, worth 2 points. Someone who has played more takes it from them. If it is a tie, the holder keeps it.</p>
           <p>Knights still in your hand do not count.</p>`) },
         { id: 'winning', title: 'Winning the game', html: (c) => `
@@ -195,7 +199,7 @@
       { id: 'first-spot', page: 'setup', title: (c) => `Place your first ${c.ex.explorers ? 'port' : 'settlement'}`, urgent: true, when: (c) => c.mySetup && !settledIn(c),
         did: (was, c) => !settledIn(was) && settledIn(c),
         text: (c) => `${c.tv ? 'Slide your thumb to a corner and press Place, then do the same for a road beside it.' : 'Tap a glowing corner on the board, then a road beside it, then press Confirm.'} Corners by a 6, 8, 5 or 9 collect the most cards.` },
-      { id: 'second-spot', page: 'setup', title: (c) => (c.ex.cities ? 'Place your city' : `Place your ${c.ex.explorers ? '' : 'second '}settlement`), urgent: true, when: (c) => c.mySetup && settledIn(c),
+      { id: 'second-spot', page: 'setup', title: (c) => (c.ex.cityStart ? 'Place your city' : `Place your ${c.ex.explorers ? '' : 'second '}settlement`), urgent: true, when: (c) => c.mySetup && settledIn(c),
         did: (was, c) => was.setup && was.v.pieces.road === PIECES.road - 1 && c.v.pieces.road === PIECES.road - 2,
         text: 'This one pays you a card from each tile it touches. Look for the resources your first building does not have.' },
 

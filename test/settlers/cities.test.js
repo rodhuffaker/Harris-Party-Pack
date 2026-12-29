@@ -524,7 +524,8 @@ test('friendly robber: he may not go beside a player still on their starting poi
   assert.ok(RULES.robberSpots(s).includes(alone.id), 'past the start, anyone can be robbed');
 });
 
-const REST = RULES.EXPANSIONS.filter((x) => !x.house).map((x) => x.id).filter((x) => !['cities', 'friendly'].includes(x));
+// (an id of the days before the parts brings in all that went with it then; parts.test.js mixes the parts)
+const REST = ['fiveSix', 'seafarers', 'fishermen', 'rivers', 'caravans', 'raids', 'harbormaster', 'explorers'];
 test('skipped turns and players leaving at any moment never jam the game', () => {
   for (let seed = 1; seed <= 40; seed++) {
     const s = game(seed % 2 ? pick(...REST, 'friendly') : {}, { seats: seed % 2 ? 6 : 4, seed, layout: 'random', tokens: 'random' });

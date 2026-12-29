@@ -755,7 +755,7 @@ export function createCutscenes(deps) {
         if (!said && k >= 2.5) {
           said = true;
           sfx.play('slam');
-          if ((deps.state() || { expansions: {} }).expansions.explorers) caption(`${deps.name(seat)} sends out a pirate!`, 'Sailing past costs everyone else a coin', edge, deps.color(seat));
+          if ((deps.state() || { expansions: {} }).expansions.pirates) caption(`${deps.name(seat)} sends out a pirate!`, 'Sailing past costs everyone else a coin', edge, deps.color(seat));
           else caption('The pirate sets sail!', 'No ship may be built or moved beside him', edge, '#ff8072');
         }
       },
@@ -861,7 +861,7 @@ export function createCutscenes(deps) {
           said = 2;
           sfx.play(ev.won ? 'award' : 'robber');
           const names = (list) => list.map(deps.name).join(', ').replace(/, ([^,]*)$/, ' and $1');
-          if (ev.won) caption('The island holds!', ev.hero !== null ? `${deps.name(ev.hero)} is Defender of the Island  ·  +1 point` : ev.tied.length ? `${names(ev.tied)} each draw a progress card` : 'There was nothing to defend', edge, ev.hero !== null ? deps.color(ev.hero) : '#7fd88f');
+          if (ev.won) caption('The island holds!', ev.hero !== null ? `${deps.name(ev.hero)} is Defender of the Island  ·  +1 point` : ev.tied.length ? (deps.state().expansions.progress ? `${names(ev.tied)} each draw a progress card` : `${names(ev.tied)} share the honor`) : 'There was nothing to defend', edge, ev.hero !== null ? deps.color(ev.hero) : '#7fd88f');
           else caption('The barbarians break through!', ev.lost.length ? `${names(ev.lost)} ${ev.lost.length > 1 ? 'lose' : 'loses'} a city` : 'They find no city to pillage', edge, '#ff8072');
         }
       },
