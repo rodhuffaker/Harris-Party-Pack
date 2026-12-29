@@ -35,9 +35,14 @@ A screen that can't draw 3D (or the TV page opened with `?flat`) gets a flat boa
 - **Settings > On a tablet, turn the board to each player.** Off: the board stays the way it lies, and fingers can't turn it either.
 - **Settings > On a tablet, tilt the board toward each player.** Off: everything is seen from straight above.
 - **Fingers move the board** between moves: one finger turns it, two slide and zoom it, a double tap goes between tilted and straight above (the same switch as the one in Settings). Every turn, and every roll, starts with the whole board again. The phones have no Look around button.
-- The pack's buttons stay in the corner as small icons.
 
 How it works: `js/tabletop.js` has the math (who sits where, which way the board lies, the view that shows it all). Between moves the camera is Settlers' own (`js/rig.js` and `js/view/camera.js` there, given Farms' board to fit), and every other shot is the TV's, turned to the player by `film()` and `TABLETOP.roll` in `js/view3d.js`. `face(seat)` in `js/tv.js` turns the cards and the camera to a farmer. A screen that can't draw 3D shows the flat board the TV way. Tests: `test/farms/tabletop.test.js`.
+
+## Sound and settings
+
+- **Sound effects** for the die, the truck driving, cards, money, cattle, weather, crops coming in and the end of the game, with quiet birdsong behind them. They're recordings, and the short tunes are played on a banjo and a small string band.
+- **Music:** banjo tunes, quietly, one after another with a rest between them. They get softer under a jingle.
+- The buttons sit in the top-right corner during a game too, as small icons: All games, How to play, Music and **Settings**. Settings has **Music**, **Sound effects** and the **volume** first, then **Leave this game** and **All games** (each asks for a second press), then TV or tablet. Each is remembered on that screen. With no mouse or touch at the TV, the first phone's remote opens Settings.
 
 ## A turn
 
@@ -97,7 +102,7 @@ They work as in [Settlers](settlers.md#the-tutorial-and-the-playbook), with Farm
 ## Changing the game
 
 - `web/games/farms/js/cards.js` has the board squares and all three decks (Bills, Almanac, Deals), with the card text. Each card's effect is a few fields (see the top of the file).
-- `web/games/farms/js/view/grazing.js` fells a ridge's forest and grows its grass (the timing is at the top); `land.js` there has each ridge's outline and hills. The axe and the crash are Settlers' clips, played by `js/sounds.js`.
+- `web/games/farms/js/view/grazing.js` fells a ridge's forest and grows its grass (the timing is at the top); `land.js` there has each ridge's outline and hills. The axe and the crash are played by `js/sounds.js`.
 - `web/games/farms/js/rules.js` has the prices, harvest tables, planting time (`PLANT_BY`), hire fees, wages, interest, loan limit and goals.
 - `web/games/farms/js/cpu.js` has what a CPU thinks things are worth in a trade (`worthTo`).
 - `test/farms/` checks the rules and plays hundreds of CPU games to make sure every goal ends in a sensible number of years. Run `node --test test/*/*.test.js` after changing numbers.
@@ -105,6 +110,8 @@ They work as in [Settlers](settlers.md#the-tutorial-and-the-playbook), with Farm
 - `web/games/farms/js/view/land.js` has where everything in the valley lies (parcels, river, roads, ridges). `test/farms/scenery.test.js` checks that the layout stays put.
 - `web/games/farms/js/view/season.js` says how each crop looks in each week (tested in `test/farms/season.test.js`), `farmyard.js` draws it, `fieldwork.js` plays the planting and the harvests, and `coins.js` stacks the money. The seeder, baler, mower, wagon, trailer, seedlings, hay and fruit are Blender models: change `tools/farms/scenery/harvest.py` and run it again.
 - The cows, corn, farmhouse, machines and trucks are Blender models: change `tools/farms/scenery/farm.py` and run it again (`pip install bpy`). The wheat, trees, bales, barn, windmill, sheep and rocks are Settlers' own models, loaded from that game's folder, so changing them there changes them here too.
+
+- The sound effects and the music are put together by `tools/farms/sounds/build.py`, from the free recordings listed in `web/games/farms/sounds/CREDITS.md`. A new sound goes there and in `TAKES` at the top of `js/sounds.js`; `test/farms/sounds.test.js` checks that they match.
 
 Open the TV page with `?fast=10` to speed every animation up ten times. A screen that can't keep up is given less to draw, step by step (a softer picture, then no distant trees and barns, then no shadows); `?fine` turns that off.
 
@@ -119,7 +126,8 @@ web/games/farms/
   js/playbook.js   the playbook's pages and the tutorial's steps
   js/tutor.js      which tutorial step a phone shows (no DOM)
   js/art.js        the little crop, cattle and machine pictures
-  js/songs.js      the music
+  js/songs.js      which music plays when (the recordings are in music/)
+  js/sounds.js     the sound effects (the recordings are in sounds/, with who made them)
   js/tv.js         the TV: runs the game and plays each turn out
   js/view3d.js     the 3D board: the squares, trucks, the die, effects and the camera
   js/view/         the scenery: land.js (the layout), valley.js, water.js, country.js (outside

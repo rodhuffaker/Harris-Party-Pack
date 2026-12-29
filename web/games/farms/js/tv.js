@@ -221,7 +221,7 @@
     S.said = null;
     S.facing = 0;
     lastBoard = '';
-    MUSIC.sting('start');
+    FARM_SOUNDS.play('start');
     setup3d();
     render();
     broadcast();
@@ -308,7 +308,7 @@
     if (ev[0].k === 'trade') { stopLooking(); play(ev); return true; }
     if (ev[0].k === 'offer') {
       stage({ k: 'offer', seat, offer: ev[0].offer });
-      MUSIC.sting('deal');
+      FARM_SOUNDS.play('deal');
       const id = g.offer.id, to = g.offer.to;
       if (S.players[to].cpu) S.offerTimer = setTimeout(() => cpuAnswer(id, to), CPU_ANSWER / FAST);
     } else {
@@ -383,7 +383,7 @@
     switch (e.k) {
       case 'roll':
         stage({ k: 'roll', seat: e.seat, dice: e.dice });
-        MUSIC.sting('dice');
+        FARM_SOUNDS.play('dice');
         return D.roll;
       case 'reap':
         // a harvest, waiting for its farmer to roll for what it pays
@@ -394,12 +394,11 @@
       case 'jump':
         v.pos = e.pos;
         placeTokens();
-        MUSIC.sting('land');
         return D.land * 2;
       case 'step':
         v.pos = e.pos;
         placeTokens();
-        MUSIC.sting(e.land ? 'land' : 'step');
+        if (!V3) FARM_SOUNDS.play('square', e.land ? 1 : 0.4);   // (in 3D you hear the truck)
         return e.land ? D.land : D.step;
       case 'land': {
         const sq = SQ[e.pos];
@@ -410,17 +409,17 @@
         v.year = e.year;
         v.done = {};
         stage({ k: 'newyear', seat: e.seat, year: e.year, wages: e.wages, interest: e.interest });
-        MUSIC.sting('newyear');
+        FARM_SOUNDS.play('newyear');
         renderYear();
         return D.newyear;
       case 'harvest':
         v.done[SQ[v.pos].season] = true;
         stage({ k: 'harvest', seat: e.seat, e });
-        if (!V3) MUSIC.sting(e.die >= 4 ? 'bumper' : 'harvest');
+        if (!V3) FARM_SOUNDS.play('reap');
         return D.harvest;
       case 'card':
         stage({ k: 'card', seat: e.seat, deck: e.deck, card: e.card });
-        MUSIC.sting(e.deck === 'bills' ? 'bill' : 'almanac');
+        FARM_SOUNDS.play(e.deck === 'bills' ? 'paper' : 'card');
         return D.card;
       case 'none':
         stampStage('Not this time');
@@ -428,7 +427,7 @@
       case 'cash':
         v.cash += e.n;
         floatOn(e.seat, (e.n > 0 ? '+' : '') + money(e.n), e.n > 0 ? 'good' : 'bad');
-        if (e.n > 0) MUSIC.sting('coin');
+        if (!V3 || (e.n < 1000 && e.why !== 'harvest')) FARM_SOUNDS.play(e.n > 0 ? (e.n >= 2000 ? 'coins' : 'coin') : 'pay');
         renderFarms();
         return D.cash;
       case 'loan':
@@ -445,7 +444,7 @@
         v.own[e.what] -= e.lot; v.cash += e.got;
         const what = e.what === 'cattle' ? `${e.lot} head of cattle` : e.what === 'tractor' || e.what === 'harvester' ? `the ${e.what}` : `10 acres of ${BF.CROPS[e.what].name.toLowerCase()}`;
         floatOn(e.seat, `Sold ${what} for ${money(e.got)}`, 'bad');
-        MUSIC.sting('bill');
+        FARM_SOUNDS.play('register');
         renderFarms();
         return D.sold;
       }
@@ -453,7 +452,7 @@
         v.cash -= e.cost;
         v.ridges.push(e.ridge);
         stage({ k: 'rent', seat: e.seat, ridge: e.ridge, cost: e.cost });
-        MUSIC.sting('coin');
+        FARM_SOUNDS.play('pay');
         renderFarms();
         return D.buy;
       case 'unrent':
@@ -476,7 +475,7 @@
       case 'deal':
         v.hand.push(e.card);
         floatOn(e.seat, '+1 Deal card', 'deal');
-        MUSIC.sting('deal');
+        FARM_SOUNDS.play('deal');
         renderFarms();
         return D.deal;
       case 'pass':
@@ -489,7 +488,7 @@
         for (const [k, n] of Object.entries(d.gets)) v.own[k] += n;
         v.hand.splice(v.hand.indexOf(e.card), 1);
         stage({ k: 'buy', seat: e.seat, card: e.card, down: e.down, borrowed: e.borrowed });
-        MUSIC.sting('buy');
+        FARM_SOUNDS.play('register');
         renderFarms();
         return D.buy;
       }
@@ -498,7 +497,7 @@
         BF.handOver(v, w, e.give);
         BF.handOver(w, v, e.get);
         stage({ k: 'trade', seat: e.seat, offer: { from: e.seat, to: e.with, give: e.give, get: e.get } });
-        MUSIC.sting('buy');
+        FARM_SOUNDS.play('register');
         renderFarms();
         return D.trade;
       }
@@ -513,7 +512,7 @@
       case 'turn':
         stage({ k: 'turn', seat: e.seat });
         renderFarms(); renderYear();
-        if (!S.players[e.seat].cpu) MUSIC.sting('turn');
+        if (!S.players[e.seat].cpu) FARM_SOUNDS.play('turn');
         return D.turn;
       case 'win':
         return 600;
@@ -556,8 +555,8 @@
     $('standings').innerHTML = order.map((q, i) => `<div class="stand ${q.seat === g.winner ? 'win' : ''}"><b>${i + 1}</b><span class="dot" style="background:${S.players[q.seat].color}"></span>` +
       `<span class="nm">${esc(S.players[q.seat].name)}</span><span class="nw">${money(BF.netWorth(q))}</span>${holdings(q.own, true)}</div>`).join('');
     PACK.endButtons($('end-buttons'), { again: playAgain, lobby: backToLobby });
-    MUSIC.play('lobby');
-    MUSIC.sting('fanfare');
+    FARM_SOUNDS.play('win');
+    setTimeout(() => { if (S.phase !== 'play') MUSIC.play('lobby'); }, 7500);   // the band gets to finish first
     render();
     broadcast();
     const first = $('end-buttons').querySelector('[data-first]');
@@ -1055,10 +1054,12 @@
   }
 
   const after = (ms, fn) => setTimeout(fn, ms / FAST);
+  // (V3.fireworks lets one off every 0.38 s)
+  const bangs = (n) => { for (let i = 0; i < n; i++) setTimeout(() => FARM_SOUNDS.play('pop', 0.6), i * 380 + 60); };
   // the crops on a farm grow with every week its truck drives (view/season.js)
   const year3 = (seat) => { const v = S.view[seat]; return { pos: v.pos, done: v.done }; };
   const sowSoon = () => S.sowing || S.queue.some((q) => q.k === 'sow');
-  const LOUD = { plant: 0.5, reap: 0.5, bale: 0.6, pick: 0.5, moo: 0.6, coins: 0.5 };
+  const LOUD = { plant: 0.8, reap: 0.8, bale: 0.9, pick: 0.9, moo: 0.9, coins: 0.7 };
   const hear = (what) => FARM_SOUNDS.play(what, LOUD[what]);
   function engine(w) { if (w.engine && FARM_SOUNDS.engine) FARM_SOUNDS.engine(w.busy, w.engine); }
   function doing(seat, text) {   // who's working, beside the picture
@@ -1078,7 +1079,7 @@
     const card = S.stage;
     $('stage').innerHTML = '';
     const w = V3.harvest(e.seat, e.crop, year3(e.seat), { amount: e.gross, rate: FAST, hear });
-    const pay = () => { if (S.stage !== card) return; stage(card); MUSIC.sting(e.die >= 4 ? 'bumper' : 'harvest'); };
+    const pay = () => { if (S.stage !== card) return; stage(card); FARM_SOUNDS.play('register', 0.8); };
     if (!w) { V3.plot(e.seat); pay(); return null; }
     doing(e.seat, e.label);
     engine(w);
@@ -1096,7 +1097,7 @@
         S.throw = null;
         V3.birdsEye(true);
         V3.roll({ dice: e.dice, power: t.power, angle: t.angle });
-        after(DICEPATH.DUR * 1000, () => { $('stage').innerHTML = `<div class="rolled">${e.dice.map(dieFace).join('')}<b>${e.n}</b></div>`; MUSIC.sting('land'); });
+        after(DICEPATH.DUR * 1000, () => { $('stage').innerHTML = `<div class="rolled">${e.dice.map(dieFace).join('')}<b>${e.n}</b></div>`; FARM_SOUNDS.play('settle'); });
         return DICEPATH.DUR * 1000 + 1300;
       }
       case 'reap':
@@ -1111,6 +1112,7 @@
         // a square sends the truck ahead: it puts its foot down and drives straight there
         V3.followTruck(e.seat);
         V3.drive(e.seat, e.pos, 1700 / FAST, 'both');
+        FARM_SOUNDS.engine(1.5 / FAST, 'truck');
         if (!sowSoon()) V3.season(e.seat, year3(e.seat));
         return 1900;
       case 'step': {
@@ -1124,6 +1126,8 @@
         S.rolling = goesOn;
         const ms = (ease === 'none' ? STEP : ease === 'both' ? STEP * 2.5 : STEP * 2);
         V3.drive(e.seat, e.pos, ms / FAST, ease);
+        FARM_SOUNDS.engine((ms / 1000 + (goesOn ? 0.4 : -0.15)) / FAST, 'truck');   // (one engine all the way)
+        if (!goesOn) after(ms, () => FARM_SOUNDS.play('square'));
         if (!sowSoon()) V3.season(e.seat, year3(e.seat));   // (the fields wait for the seeder)
         return ms + (goesOn ? 0 : 900);   // a moment to see where it landed
       }
@@ -1134,7 +1138,7 @@
       case 'newyear':
         V3.season(e.seat, year3(e.seat));
         V3.wide();
-        after(500, () => V3.fireworks());
+        after(500, () => { V3.fireworks(); bangs(5); });
         return 3200;
       case 'harvest':
         return harvest3(e);
@@ -1142,21 +1146,21 @@
         const c = (e.deck === 'bills' ? BF.BILLS : BF.ALMANAC)[e.card];
         if (e.deck === 'almanac') {
           const kind = /hail/i.test(c.text) ? 'hail' : /rain|flood/i.test(c.text) ? 'rain' : /grasshopper|rootworm|raccoon/i.test(c.text) ? 'bugs' : null;
-          if (kind) { if (c.all) V3.wide(); else V3.plot(e.seat); V3.weather(kind, c.all ? null : e.seat); }
+          if (kind) { if (c.all) V3.wide(); else V3.plot(e.seat); V3.weather(kind, c.all ? null : e.seat); FARM_SOUNDS.play(kind); }
         }
         return 2800;   // long enough to read before the board comes back
       }
       case 'cash':
         if (e.n < 1000 || e.why === 'harvest') return null;
-        V3.coins(e.seat, e.n, { rate: FAST, hear: () => FARM_SOUNDS.play('coins', 0.5) });
+        V3.coins(e.seat, e.n, { rate: FAST, hear: () => hear('coins') });
         return 1700;
       case 'buy':
         V3.plot(e.seat, true);
-        after(900, () => { farm3(e.seat, true); MUSIC.sting('coin'); });
+        after(900, () => { farm3(e.seat, true); if (BF.DEALS[e.card].gets.cattle) FARM_SOUNDS.play('moo'); });
         return 3200;
       case 'trade': {
         // over to one farm and then the other, as what each of them got arrives
-        const got = (seat, x) => { farm3(seat, true); if (x.cash) V3.coins(seat, x.cash, { rate: FAST }); MUSIC.sting('coin'); };
+        const got = (seat, x) => { farm3(seat, true); if (x.cash) V3.coins(seat, x.cash, { rate: FAST, hear: () => hear('coins') }); if (x.cattle || !x.cash) FARM_SOUNDS.play(x.cattle ? 'moo' : 'square'); };
         banner(null);
         V3.plot(e.seat);
         after(900, () => got(e.seat, e.get));
@@ -1177,11 +1181,11 @@
           $('stage').innerHTML = '';
           const ms = V3.CLEAR_MS;
           setTimeout(() => V3.clearRidge(e.ridge, (what) => FARM_SOUNDS.play(what, what === 'chop' ? 0.45 : 0.35)), 700);
-          setTimeout(() => { if (S.stage !== card) return; ridges3(true); MUSIC.sting('coin'); }, 700 + ms);
+          setTimeout(() => { if (S.stage !== card) return; ridges3(true); FARM_SOUNDS.play('moo'); }, 700 + ms);
           setTimeout(() => { if (S.stage === card) stage(card); }, 1500 + ms);
           return (3900 + ms) * FAST;   // (the show takes as long as it takes)
         }
-        after(1000, () => { ridges3(true); MUSIC.sting('coin'); });
+        after(1000, () => { ridges3(true); FARM_SOUNDS.play('moo'); });
         return 3200;
       case 'unrent':
         V3.ridge(e.ridge);
@@ -1189,7 +1193,7 @@
         return 1600;
       case 'herd':
         V3.plot(e.seat);
-        after(400, () => farm3(e.seat, e.n > 0));
+        after(400, () => { farm3(e.seat, e.n > 0); FARM_SOUNDS.play('moo'); });
         return 1400;
       case 'turn':
         face(e.seat);
@@ -1201,7 +1205,7 @@
         return null;
       case 'win':
         V3.plot(e.seat, true);
-        after(300, () => V3.fireworks(undefined, 8));
+        after(300, () => { V3.fireworks(undefined, 8); bangs(8); });
         return 2600;
     }
     return null;
@@ -1213,11 +1217,30 @@
     const want = S.phase === 'play' ? 'farm' : 'lobby';
     if (want === scored) return;
     scored = want;
-    MUSIC.play(want);
+    MUSIC.play(S.phase === 'over' ? '' : want);   // (finish() brings the lobby's back)
+    FARM_SOUNDS.outside(want === 'farm');
   }
 
-  // (in a game only a tablet has the buttons: a TV has nobody to press them)
-  PACK.bar(document.body, { music: true, rules: $('rules'), settings: [{ title: 'Game of Farms', toggles: [{
+  // Settings > This game: stop here, or go to another game. The first press asks, the second does it.
+  const leaving = document.createElement('div');
+  leaving.className = 'pack-row';
+  for (const [label, sure, go] of [
+    ['Leave this game', 'Press again to end it for everyone', () => { PACK.toggleSettings(); backToLobby(); }],
+    ['All games', 'Press again to leave this game', () => PACK.goHome()],
+  ]) {
+    const b = Object.assign(document.createElement('button'), { type: 'button', className: 'pack-btn quiet', textContent: label });
+    let asked = 0;
+    b.onclick = () => {
+      if (performance.now() < asked) { asked = 0; b.textContent = label; go(); return; }
+      asked = performance.now() + 4000;
+      b.textContent = sure;
+      setTimeout(() => { b.textContent = label; }, 4000);
+    };
+    leaving.append(b);
+  }
+
+  MUSIC.onvolume = FARM_SOUNDS.refresh;
+  PACK.bar(document.body, { music: true, rules: $('rules'), sounds: { on: () => FARM_SOUNDS.on, set(on) { FARM_SOUNDS.set(on); if (on) FARM_SOUNDS.play('coin'); } }, settings: [{ title: 'This game', el: leaving, when: () => S.phase === 'play' }, { title: 'Game of Farms', toggles: [{
     label: 'Playing on',
     choices: ['TV', 'Tablet'],
     live: true,
