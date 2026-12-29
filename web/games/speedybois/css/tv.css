@@ -1,0 +1,71 @@
+/* Speedy Bois — the big screen. The lobby sits on top of the chosen track's own scenery. */
+:root { --ink: #1d1530; --paper: #fff6e0; --red: #ff4b3e; --sun: #ffd84d; --mint: #36d6a8; }
+* { box-sizing: border-box; margin: 0; min-width: 0; }
+html, body { height: 100%; overflow: hidden; background: var(--ink); color: var(--ink); font: 600 clamp(15px, 1.15vw, 22px)/1.35 Rubik, system-ui, sans-serif; }
+button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+.hidden { display: none !important; }
+#race { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
+.screen { position: fixed; inset: 0; }
+
+.pack-lobby { grid-template-columns: minmax(0, 1.75fr) minmax(280px, 1fr); grid-template-rows: auto minmax(0, 1fr); align-items: start; gap: 2vh 4vw; padding: 4vh 4vw 3vh; }
+.left { display: grid; gap: 2.4vh; justify-items: start; }
+.logo { font: italic 400 min(8.6vw, 15.500vh)/.82 'Lilita One', sans-serif; letter-spacing: -.01em; color: var(--sun); -webkit-text-stroke: .045em var(--ink); paint-order: stroke fill; -webkit-text-stroke: .1em var(--ink); transform: rotate(-3deg); transform-origin: 0 100%; padding: .1em 0 0 .08em; }
+.logo span { display: inline-block; } .logo span + span { color: var(--paper); margin-left: .06em; }
+.tracks { display: flex; gap: 1vw; }
+.track { width: 11.6vw; padding: .5vw .5vw .55vw; border-radius: 1vw; background: var(--paper); box-shadow: 0 0 0 .22vw var(--ink), 0 .6vh 0 .22vw var(--ink); text-align: center; font: 400 1.25vw/1.1 'Lilita One', sans-serif; }
+.track canvas { display: block; width: 100%; border-radius: .6vw; margin-bottom: .45vw; }
+.track[aria-checked=true] { background: var(--sun); transform: translateY(-.6vh); box-shadow: 0 0 0 .22vw var(--ink), 0 1.2vh 0 .22vw var(--ink); }
+.opts { display: flex; gap: 1vw; align-items: center; }
+.step, .switch { height: 3.3vw; min-height: 44px; border-radius: 99px; background: var(--paper); box-shadow: 0 0 0 .2vw var(--ink); display: flex; align-items: center; }
+.step button { width: 3.2vw; min-width: 44px; height: 100%; font: 400 1.9vw/1 'Lilita One', sans-serif; border-radius: 99px; }
+.step button:hover { background: #0000001a; } .step button:disabled { opacity: .3; }
+.step span { min-width: 5.2vw; text-align: center; white-space: nowrap; } .step b { font: 400 1.8vw/1 'Lilita One', sans-serif; margin-right: .35em; } .step small { font-size: 1vw; }
+.switch { gap: .6em; padding: 0 1.4vw; } .switch i { width: 1.25em; height: 1.25em; border-radius: 50%; border: .2em solid var(--ink); background: none; } .switch[aria-pressed=true] i { background: var(--mint); }
+
+.join { background: var(--paper); border-radius: 1.4vw; box-shadow: 0 0 0 .25vw var(--ink), 0 1vh 0 .25vw var(--ink); padding: 1.3vw; display: grid; gap: 1.6vh; margin-top: calc(66px + 1.5vh); }
+.scan { display: grid; grid-template-columns: auto 1fr; gap: 1.1vw; align-items: center; }
+#qr { width: min(12.5vw, 24vh); height: min(12.5vw, 24vh); border-radius: .6vw; display: block; }
+.join h2 { font: 400 1.9vw/1 'Lilita One', sans-serif; margin-bottom: .4em; }
+.url { overflow-wrap: anywhere; font-weight: 400; font-size: 1.05vw; line-height: 1.3; } .warn { font-size: 15px; font-weight: 400; color: #a3231a; }
+.go { background: var(--red); color: #fff; font: italic 400 2.7vw/1 'Lilita One', sans-serif; border-radius: 1vw; padding: 1.5vh 1vw 1.7vh; box-shadow: inset 0 -.7vh 0 #0003, 0 0 0 .2vw var(--ink); }
+.go:disabled { background: #b9b0a6; cursor: default; }
+.hint { font-weight: 400; font-size: 1.05vw; min-height: 1.35em; }
+
+/* names under the runners, who stand on the canvas */
+.line { position: fixed; left: 0; right: 0; bottom: 2.2vh; height: 0; }
+.who { position: absolute; bottom: 0; transform: translateX(-50%); display: flex; align-items: center; gap: .4em; padding: .35em .5em .35em .8em; border-radius: 99px; background: var(--ink); color: #fff; white-space: nowrap; max-width: 14.500vw; font-size: 1.15vw; }
+.who::before { content: ''; width: .75em; height: .75em; border-radius: 50%; background: var(--c); flex: none; }
+.who.off { opacity: .55; } .who .pack-remove { margin: 0; width: 1.7em; height: 1.7em; }
+.who.cpu { padding-right: .9em; opacity: .85; }
+.edit { position: absolute; bottom: 5.2vh; transform: translateX(-50%); background: var(--sun); border-radius: .5vw; padding: .2em .7em; box-shadow: 0 0 0 .16vw var(--ink); font-size: 1.1vw; white-space: nowrap; }
+
+.hud { position: fixed; left: 1.4vw; top: 1.8vh; display: flex; gap: .8vw; }
+.chip { display: flex; align-items: center; gap: .35vw; background: #1d1530d9; border-radius: 99px; padding: .25vw .9vw .25vw .3vw; color: #fff; }
+.chip canvas { width: 3.2vw; height: 3.2vw; } .chip .it { width: 2.4vw; height: 2.4vw; }
+.chip.out { opacity: .38; }
+.pips { display: flex; gap: .22vw; } .pips i { width: .8vw; height: .8vw; border-radius: 50%; box-shadow: inset 0 0 0 .14vw #ffffff70; } .pips i.on { background: var(--sun); box-shadow: none; }
+.count { position: fixed; inset: 0; display: grid; place-items: center; font: italic 400 min(30vw, 52vh)/1 'Lilita One', sans-serif; color: var(--sun); -webkit-text-stroke: .08em var(--ink); paint-order: stroke fill; pointer-events: none; }
+.count b { font-weight: 400; animation: pop .8s ease-out both; }
+@keyframes pop { 0% { transform: scale(1.8); opacity: 0; } 25% { transform: scale(1); opacity: 1; } 80% { opacity: 1; } 100% { transform: scale(.85); opacity: 0; } }
+
+.board { position: fixed; inset: 0; display: grid; place-items: center; background: #1d153080; }
+.board-card { width: min(56vw, 1100px); background: var(--paper); border-radius: 1.6vw; box-shadow: 0 0 0 .3vw var(--ink), 0 1.3vh 0 .3vw var(--ink); padding: 1.8vw 2.2vw; animation: up .35s ease-out; }
+@keyframes up { from { transform: translateY(8vh); opacity: 0; } }
+.board h2 { font: italic 400 3vw/1 'Lilita One', sans-serif; margin-bottom: 1.6vh; }
+.board ol, .o-list { list-style: none; padding: 0; display: grid; gap: .9vh; }
+.row { display: grid; grid-template-columns: 4vw minmax(0, 1fr) auto; align-items: center; gap: 1vw; }
+.row canvas { width: 4vw; height: 4vw; display: block; }
+.row b { font: 400 1.9vw/1.15 'Lilita One', sans-serif; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cups { display: flex; gap: .5vw; } .cups i { width: 2vw; height: 2vw; border-radius: 50%; box-shadow: inset 0 0 0 .2vw #1d153045; }
+.cups i.on { background: var(--sun); box-shadow: inset 0 0 0 .2vw var(--ink); } .cups i.new { animation: win .6s .35s ease-out backwards; }
+@keyframes win { from { transform: scale(3.4) rotate(-90deg); opacity: 0; } }
+
+.over { display: grid; grid-template-rows: auto 1fr auto; padding: 5vh 5vw; }
+.over-name { font: italic 400 min(9vw, 16vh)/.95 'Lilita One', sans-serif; color: var(--sun); -webkit-text-stroke: .09em var(--ink); paint-order: stroke fill; transform: rotate(-2deg); transform-origin: 0 50%; padding-left: .06em; }
+.over-name b { font-weight: 400; } .over-name span { color: var(--paper); margin-left: .2em; }
+.o-list { align-content: center; width: 30vw; justify-self: end; }
+.o-list .row { background: var(--paper); border-radius: 99px; padding: .3vw 1.4vw .3vw .6vw; box-shadow: 0 0 0 .2vw var(--ink); }
+#end-buttons { display: flex; gap: 1vw; justify-self: end; }
+.item-list { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 18px; font-weight: 400; font-size: 16px; line-height: 1.3; color: var(--pk-dim); }
+.item-list div { display: grid; grid-template-columns: 52px 1fr; gap: 10px; align-items: center; } .item-list canvas { width: 52px; height: 52px; }
+@media (prefers-reduced-motion: reduce) { .board-card, .cups i.new { animation: none; } }

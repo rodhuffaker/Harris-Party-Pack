@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Speedy Bois</title>
+<link rel="stylesheet" href="../../shared/pack.css">
+<link rel="stylesheet" href="css/tv.css">
+</head>
+<body>
+
+<canvas id="race"></canvas>
+
+<section id="lobby" class="screen pack-lobby">
+  <div class="left">
+    <h1 class="logo" aria-label="Speedy Bois"><span>Speedy</span> <span>Bois</span></h1>
+    <div id="tracks" class="tracks" role="radiogroup" aria-label="Track"></div>
+    <div class="opts">
+      <div class="step" role="group" aria-label="Rounds to win"><button id="wins-less" aria-label="Fewer">−</button><span><b id="wins"></b><small id="wins-word">wins</small></span><button id="wins-more" aria-label="More">+</button></div>
+      <div class="step" role="group" aria-label="CPU runners"><button id="cpus-less" aria-label="Fewer">−</button><span><b id="cpus"></b><small>CPUs</small></span><button id="cpus-more" aria-label="More">+</button></div>
+      <button id="items" class="switch" aria-pressed="true"><i></i>Items</button>
+    </div>
+  </div>
+  <aside class="join">
+    <div class="scan">
+      <canvas id="qr" width="260" height="260"></canvas>
+      <div>
+        <h2>Scan to join</h2>
+        <p id="join-url" class="url">…</p>
+        <p id="join-warn" class="warn hidden">Phones can't join from this window. Start the pack with <b>start-game</b> so the phone server runs.</p>
+      </div>
+    </div>
+    <button id="start" class="go" disabled data-first>Start</button>
+    <p id="hint" class="hint"></p>
+  </aside>
+  <div id="line" class="line"></div>
+</section>
+
+<div id="hud" class="hud hidden"></div>
+<div id="count" class="count hidden" aria-live="assertive"></div>
+
+<section id="board" class="board hidden"><div class="board-card"><h2 id="b-title"></h2><ol id="b-list"></ol></div></section>
+
+<section id="over" class="screen over hidden">
+  <p class="over-name"><b id="o-name"></b><span>wins!</span></p>
+  <ol id="o-list" class="o-list"></ol>
+  <div id="end-buttons"></div>
+</section>
+
+<template id="rules">
+  <p>Race laps of the track. Fall off the edge of the screen and you're out of the round. The last runner left wins it, and the first to win enough rounds wins the match.</p>
+  <ul>
+    <li><b>Jump:</b> hold it to go higher, and press again in the air for a second jump. Jump against a wall to kick off it.</li>
+    <li><b>Slide:</b> under low walls, and faster down hills. A slide also ducks under a Yoink.</li>
+    <li><b>Grapple:</b> hold it to swing from the striped ceilings, and let go on the way up.</li>
+    <li><b>Item:</b> run through a ? box to get one.</li>
+    <li>Once somebody's out, the frame starts closing in.</li>
+  </ul>
+  <h3>Items</h3>
+  <div id="item-list" class="item-list"></div>
+  <h3>Game controllers</h3>
+  <p>Press any button to join. In the lobby, up and down pick a part of your runner, left and right change it, and + starts. In a race: bottom button jumps, left button or right shoulder grapples, left shoulder slides, right or top button uses your item.</p>
+  <p>Keyboard: J joins. A and D run, W or Space jumps, S slides, K grapples, L uses your item.</p>
+</template>
+
+<script src="../../shared/qrcode.js"></script>
+<script src="../../shared/music.js"></script>
+<script src="../../shared/pack.js"></script>
+<script src="../../shared/tvremote.js"></script>
+<script src="js/songs.js"></script>
+<script src="js/sound.js"></script>
+<script src="js/look.js"></script>
+<script src="js/world.js"></script>
+<script src="js/tracks.js"></script>
+<script src="js/bot.js"></script>
+<script src="js/render.js"></script>
+<script src="js/pads.js"></script>
+<script src="js/tv.js"></script>
+</body>
+</html>

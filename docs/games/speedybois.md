@@ -1,0 +1,68 @@
+# Speedy Bois
+
+*Part of the [Harris Party Pack](../../README.md).*
+
+A running race for up to **6** around a looping track seen from the side. The camera follows whoever is in front. **Leave the screen and you're out**; the last runner left wins the round, and the first to win enough rounds (3 unless changed) wins the match. Same kind of game as SpeedRunners, with our own characters, tracks, items and art.
+
+## Your runner
+
+Everyone makes their own on their phone: head, build, eyes, mouth, face, hair, hat, shirt (with a number), pants, shoes, something on the back, a speed trail and a victory dance, all in any of 18 colors. It shows on the big screen as it changes. The phone keeps it (`sb-look`), and the big screen remembers it for that player too (`sb-looks`), so it comes back every time.
+
+## Moves
+
+| | Phone, held sideways | Switch / Xbox / PlayStation | Keyboard (J joins) |
+| --- | --- | --- | --- |
+| Run | left side: stick | left stick, D-pad | A, D |
+| Jump (hold: higher; again in the air: second jump; against a wall: kick off) | Jump | bottom button | W, Space |
+| Slide (under low walls, faster downhill, ducks a Yoink) | Slide | left shoulder or trigger, stick down | S |
+| Grapple (hold on to striped ceilings, let go on the way up) | Grapple | left button, right shoulder or trigger | K |
+| Item | Item | right or top button | L |
+
+- A thumb can roll from one button to the next without lifting.
+- The controller is laid out sideways even when the phone's rotation is locked.
+- **Game controllers** are paired with the device running the pack, and join by pressing any button in the lobby. There, up and down pick a part of the runner, left and right change it, the top button makes a random one, the right button leaves and **+** starts.
+
+## A round
+
+- The frame starts to close in after the first runner is out, or after 40 seconds. After two minutes whoever is in front wins.
+- Below and above the screen there's a moment to catch up, since springs throw the leader up fast. At the sides there isn't.
+- Floor switches shut a gate behind you for a few seconds; the way over the top is always open.
+- Spikes, bananas, boxes, the goose and the bowling ball knock a runner down for a second. After that nothing can for a moment.
+- A phone that drops out never stops the race: the CPU runs for it until it's back. Someone who joins during a match is in from the next round.
+
+## Items
+
+One at a time, from the ? boxes. Runners at the back get the stronger ones.
+
+| Item | What it does |
+| --- | --- |
+| Banana Peel | Drops behind you |
+| Junk Boxes | Three boxes to drop, one press each |
+| Goose Missile | Follows the track to the next runner ahead; walls and quick turns can lose it |
+| Hot Sauce | A burst of speed |
+| Yoink | Grabs the next runner ahead and swaps places; a slide ducks it |
+| Big Boomer | Drop it, press again to set it off: pushes everyone near, you too |
+| Air Horn | Shoves everyone near you, and clears boxes, peels, geese and bowling balls |
+| Cold Snap | Freezes runners in front of you |
+| Bowling Ball | Rolls ahead and knocks everyone down |
+| Runaway Cart (rare) | Fast, and nothing can stop you |
+
+## Tracks
+
+Big Backyard, Snack Factory and Moon Base Bonk, or **Surprise me** for a different one each round. To add one, copy one in `js/tracks.js`: tracks are dug out of solid ground on a grid, with a `route` the race is measured along. The tests run CPU runners round every track, so one that can't be finished fails.
+
+## Files
+
+```
+js/world.js    the race: running, jumping, the grapple, items, the camera, who's out (no screen, no sound)
+js/tracks.js   the tracks
+js/bot.js      CPU runners
+js/look.js     every part of a runner, and drawing them (phones use it too)
+js/render.js   the picture (canvas 2D) and the items' art
+js/pads.js     game controllers and the keyboard
+js/sound.js    sound effects, made with Web Audio     js/songs.js  the music
+js/tv.js       the big screen: lobby, rounds, scores
+pad/           the phone
+```
+
+The phone sends its stick and buttons as 6 bytes (`S`, stick, what's held, and a count of presses for jump, grapple and item, so a quick tap can't get lost); everything else is JSON.

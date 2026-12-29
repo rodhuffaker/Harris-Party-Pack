@@ -1,0 +1,195 @@
+'use strict';
+// Speedy Bois: the race without a screen. CPU runners press the same buttons people do, so
+// they also prove that every track can be run.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const path = require('path');
+const vm = require('vm');
+const fs = require('fs');
+const JS = path.join(__dirname, '../../web/games/speedybois/js');
+for (const f of ['world', 'tracks', 'bot', 'look']) require(path.join(JS, f + '.js'));
+const { SB, LOOK } = globalThis;
+const DT = SB.C.STEP;
+const idle = () => ({ x: 0, jump: false, slide: false, hook: false, jumps: 0, items: 0, hooks: 0 });
+
+// a flat, empty track to try things on
+function flat() {
+  const t = new (SB.track('backyard').constructor)('flat', 'Flat', 'yard', 200, 40);
+  t.dig(2, 5, 196, 25);
+  return t.route(1, [60, 30], [190, 30], [190, 8], [10, 8], [10, 30]);
+}
+function world(ids, track = flat(), o = {}) { return new SB.World(track, ids.map((id) => ({ id })), { seed: 5, ...o }); }
+function run(w, secs, inputs = {}) { const seen = []; for (let i = 0; i < secs / DT; i++) { w.step(DT, inputs); seen.push(...w.events.splice(0)); } return seen; }
+const spread = (w, ...xs) => xs.forEach((x, i) => { const r = w.runners[i]; r.x = x; r.s = w.track.near(r.x, r.y, null); r.prog = r.s; });
+function use(w, i, item) { const r = w.runners[i], inp = idle(); r.item = item; r.fresh = false; r.seen = { jumps: 0, items: 0, hooks: 0 }; inp.items = 1; return { [r.id]: inp }; }
+
+for (const id of SB.TRACKS) {
+  test(`${id}: a CPU runner gets round and round it, using the grapple and the slide`, () => {
+    const t = SB.track(id), w = world(['a'], t, { items: false }), bot = new SB.Bot(3, 0.9), did = new Set();
+    let far = 0, at = 0;
+    while (w.t < 60) {
+      w.step(DT, { a: bot.think(w, 'a', DT) });
+      for (const e of w.events.splice(0)) did.add(e.type);
+      const p = w.runners[0].prog;
+      if (p > far + 1) { far = p; at = w.t; }
+      assert.ok(w.t - at < 5, `stuck at ${w.runners[0].x.toFixed(1)}, ${w.runners[0].y.toFixed(1)}`);
+    }
+    assert.ok(far > t.length * 1.2, `only ${(far / t.length).toFixed(2)} laps in a minute`);
+    for (const e of ['hook', 'slide', 'jump', 'spring', 'boost']) assert.ok(did.has(e), e);
+  });
+  test(`${id}: every race ends with one winner, and nobody ends up inside a wall`, () => {
+    for (let seed = 1; seed <= 8; seed++) {
+      const ids = ['a', 'b', 'c', 'd', 'e', 'f'].slice(0, 2 + (seed % 5)), w = world(ids, SB.track(id), { seed });
+      const bots = ids.map((q, i) => new SB.Bot(seed * 9 + i, 0.3 + i * 0.12));
+      while (!w.winner && w.t < SB.C.LIMIT + 5) {
+        const input = {};
+        ids.forEach((q, i) => { input[q] = bots[i].think(w, q, DT); });
+        w.step(DT, input);
+        for (const r of w.runners) if (!r.out) assert.ok(w.boxFree(r.x, r.y, 0.5, 0.62), `${r.id} in a wall at ${r.x}, ${r.y}`);
+      }
+      assert.ok(w.winner, 'a winner');
+      assert.equal(w.order.length, ids.length - 1);
+    }
+  });
+  test(`${id}: solid ground under the start, and every ? box in the open`, () => {
+    const t = SB.track(id), { x, y } = t.start;
+    assert.equal(t.at(Math.floor(x), y), SB.T.SOLID);
+    for (const c of t.crates) assert.equal(t.at(Math.floor(c.x), Math.floor(c.y)), SB.T.AIR, `${c.x}, ${c.y}`);
+    for (const s of t.spikes) for (let i = 0; i < s.w; i++) assert.equal(t.at(s.x + i, s.y + 1), SB.T.SOLID, `spikes at ${s.x}`);
+  });
+}
+
+test('jumping: held goes higher than tapped, twice in the air goes higher still, never three times', () => {
+  const top = (hold, twice) => {
+    const w = world(['a']), i = idle();
+    run(w, 0.1, { a: i });
+    let best = 0, n = 0;
+    i.jumps++; i.jump = true;
+    for (let k = 0; k < 1.5 / DT; k++) {
+      if (k * DT > hold) i.jump = false;
+      if (twice && (k === 36 || k === 72)) { i.jumps++; i.jump = true; }
+      w.step(DT, { a: i });
+      n += w.events.splice(0).filter((e) => e.type === 'jump2').length;
+      best = Math.max(best, 30 - w.runners[0].y);
+    }
+    return [best, n];
+  };
+  const [tap] = top(0.04), [held] = top(1), [two, n] = top(1, true);
+  assert.ok(tap < held - 0.5 && held < two - 0.8, `${tap} ${held} ${two}`);
+  assert.equal(n, 1);
+});
+
+test('sliding fits where standing doesn’t, and you can’t stand up under a low roof', () => {
+  const t = flat(); t.fill(70, 20, 6, 9); // one tile of room at y 29
+  const w = world(['a'], t), i = idle(); i.x = 1;
+  run(w, 2, { a: i });
+  assert.ok(w.runners[0].x < 70);
+  i.x = -1; run(w, 0.6, { a: i }); i.x = 1; run(w, 0.4, { a: i }); i.slide = true;
+  while (w.runners[0].x < 72 && w.t < 6) run(w, DT, { a: i });
+  i.slide = false; run(w, 0.05, { a: i });
+  assert.ok(w.runners[0].x >= 72 && w.runners[0].low, 'still low under the roof');
+  run(w, 2.5, { a: i });
+  assert.ok(w.runners[0].x > 76 && !w.runners[0].low, 'out the other side, standing');
+});
+
+test('the grapple only holds on striped ceilings', () => {
+  for (const kind of [SB.T.SOLID, SB.T.HOOK]) {
+    const t = flat(); t.fill(55, 22, 40, 1, kind);
+    const w = world(['a'], t), i = idle();
+    run(w, 0.1, { a: i });
+    i.hook = true; i.hooks++;
+    run(w, 0.05, { a: i });
+    assert.equal(!!w.runners[0].hook, kind === SB.T.HOOK);
+    i.hook = false; run(w, 0.02, { a: i });
+    assert.equal(w.runners[0].hook, null);
+  }
+});
+
+test('leaving the screen puts you out; the one in front never is', () => {
+  const w = world(['a', 'b']);
+  spread(w, 100, 60);
+  const seen = run(w, 0.5);
+  assert.deepEqual(w.order, ['b']);
+  assert.equal(w.winner, 'a');
+  assert.ok(seen.some((e) => e.type === 'win'));
+});
+
+test('after the first one is out the frame closes in, and nobody can hide in it for ever', () => {
+  const w = world(['a', 'b', 'c']);
+  spread(w, 100, 88, 60);
+  run(w, 1);
+  assert.deepEqual(w.order, ['c']);
+  const before = w.frame().w;
+  run(w, 10);
+  assert.ok(w.frame().w < before * 0.9);
+  assert.ok(w.winner === null);
+  run(w, 45);
+  assert.equal(w.winner, 'a');
+});
+
+test('items do what they say', () => {
+  const on = (item, xs, secs = 1.5) => { const w = world(xs.map((_, i) => 'abcdef'[i])); spread(w, ...xs); const inp = use(w, 0, item); return { w, seen: run(w, secs, inp) }; };
+  const knocked = (r) => r.seen.filter((e) => e.type === 'knock').map((e) => `${e.id} ${e.why}`);
+
+  assert.deepEqual(knocked(on('goose', [60, 68, 75])), ['b goose'], 'the goose gets the next one ahead');
+  assert.deepEqual(knocked(on('ball', [60, 66, 72])), ['b ball', 'c ball'], 'the ball gets everyone');
+  assert.deepEqual(knocked(on('banana', [60, 59.1])), ['b banana'], 'the peel lands behind');
+
+  let r = on('yoink', [60, 70], 0.5);
+  assert.ok(r.w.runners[0].x > 69 && r.w.runners[1].x < 61, 'yoink swaps places');
+  assert.equal(r.w.leader().id, 'a');
+  { // but a slide ducks under it
+    const w = world(['a', 'b']); spread(w, 60, 70); const inp = use(w, 0, 'yoink'); inp.b = { ...idle(), slide: true };
+    const seen = run(w, 0.6, inp);
+    assert.ok(seen.some((e) => e.type === 'dodge') && !seen.some((e) => e.type === 'swap'));
+  }
+  r = on('chill', [60, 66, 55], 0.3);
+  assert.deepEqual(r.w.runners.map((q) => q.ice > 0), [false, true, false], 'only what’s in front freezes');
+  r = on('horn', [60, 62, 75], 0.2);
+  assert.ok(r.w.runners[1].vx > 5 && r.w.runners[2].vx === 0 && !knocked(r).length, 'the horn shoves, and only nearby');
+  { // three boxes, one press each
+    const w = world(['a', 'b']); spread(w, 60, 70); const inp = use(w, 0, 'boxes');
+    for (let n = 1; n <= 3; n++) { inp.a.items = n; run(w, 0.4, inp); assert.equal(w.things.filter((q) => q.kind === 'box').length, n); }
+    assert.equal(w.runners[0].item, null);
+  }
+  { // the bomb waits for a second press
+    const w = world(['a', 'b']); spread(w, 60, 63); const inp = use(w, 0, 'boom');
+    assert.ok(!run(w, 1, inp).some((e) => e.type === 'boom'));
+    inp.a.items = 2;
+    assert.ok(run(w, 0.1, inp).some((e) => e.type === 'boom'));
+    assert.ok(w.runners[1].vx > 5);
+  }
+  { // nothing knocks over a cart
+    const w = world(['a', 'b']); spread(w, 60, 64); const inp = use(w, 0, 'ball'); w.runners[1].cart = 3;
+    assert.ok(!run(w, 1, inp).some((e) => e.type === 'knock'));
+  }
+});
+
+test('the better items go to whoever is behind', () => {
+  const w = world(['a', 'b']); spread(w, 90, 80);
+  const got = (r) => { const n = {}; for (let i = 0; i < 2000; i++) { const k = w.deal(r); n[k] = (n[k] || 0) + 1; } return n; };
+  const front = got(w.runners[0]), back = got(w.runners[1]);
+  assert.ok(!front.goose && !front.cart && !front.yoink);
+  assert.ok(back.goose > 200 && back.cart > 20);
+  assert.ok(front.banana > back.banana);
+});
+
+test('a look from a phone is checked part by part', () => {
+  assert.deepEqual(LOOK.clean(null), LOOK.clean({}));
+  const l = LOOK.clean({ head: 'shark', hat: '<img>', skin: 999, topC: 3, num: -4, extra: 1 });
+  assert.equal(l.head, 'shark'); assert.equal(l.hat, 'none'); assert.equal(l.skin, LOOK.DEFAULT.skin); assert.equal(l.topC, 3); assert.equal(l.num, 7);
+  assert.ok(!('extra' in l));
+  for (let i = 0; i < 200; i++) { const r = LOOK.random(); assert.deepEqual(LOOK.clean(r), r); }
+});
+
+test('a Switch controller: every button does its job', () => {
+  const win = {};
+  vm.runInNewContext(fs.readFileSync(path.join(JS, 'pads.js'), 'utf8'), { window: win, addEventListener() {}, performance, navigator: {} });
+  const id = 'Pro Controller (STANDARD GAMEPAD Vendor: 057e Product: 2009)';
+  const pad = (down, axes = [0, 0, 0, 0]) => win.PADS.read({ id, mapping: 'standard', axes, buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: down.includes(i), value: 0 })) });
+  assert.equal(win.PADS.family(id), 'Switch');
+  assert.ok(pad([0]).jump && pad([2]).hook && pad([7]).hook && pad([1]).item && pad([3]).item && pad([6]).slide && pad([9]).start);
+  assert.equal(pad([14]).x, -1);
+  assert.equal(pad([], [0.1, 0, 0, 0]).x, 0, 'a stick at rest stays at rest');
+  assert.equal(pad([], [0.9, 0, 0, 0]).x, 0.9);
+});

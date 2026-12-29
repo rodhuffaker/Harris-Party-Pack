@@ -69,4 +69,15 @@ window.PACK_GAMES = [
     cover: 'games/garbageband/cover.svg',
     box: { bg: '#3a2145', edge: '#1d8a76', ink: '#ffbe4d', font: "'Permanent Marker', Bungee, sans-serif" },
   },
+  {
+    id: 'speedybois',
+    title: 'Speedy Bois',
+    kind: 'Last-one-on-screen running race',
+    players: [1, 6],
+    minutes: '5–15',
+    tagline: 'Run, slide and swing. Fall off the screen and you’re out.',
+    about: 'Make a runner that’s all yours, then race laps around the track. The screen follows whoever’s in front, so keep up or get left behind. Trip each other with banana peels, goose missiles and runaway shopping carts, and swing over the gaps on your grapple. Last one on the screen wins the round. CPU runners can fill empty spots.',
+    cover: 'games/speedybois/cover.svg',
+    box: { bg: '#ff4b3e', edge: '#a32a2a', ink: '#ffd84d', font: "'Lilita One', Bungee, Rubik, sans-serif" },
+  },
 ];

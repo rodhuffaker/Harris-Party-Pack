@@ -150,7 +150,7 @@ const step = (s) => console.log('  ok  ' + s);
   await until('the menu', async () => new URL(tv.url()).pathname === '/' && (await page('location.pathname')) === '/pad/');
   step('is the TV remote: opens a game from the menu, and goes home again');
 
-  for (const g of ['farms', 'cutitout', 'settlers', 'westbound', 'garbageband', 'alcatraz']) {
+  for (const g of ['farms', 'cutitout', 'settlers', 'westbound', 'garbageband', 'alcatraz', 'speedybois']) {
     await show(`/games/${g}/`);
     await until(`the ${g} controller`, async () => (await page('location.pathname')) === `/games/${g}/pad/`);
     if (g === 'garbageband') await until('a seat', async () => /Nathan/.test(await text())); else await onTv('Nathan');
