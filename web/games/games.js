@@ -54,7 +54,7 @@ window.PACK_GAMES = [
     players: [2, 6],
     minutes: '25–60',
     tagline: 'Roll through the farm year, bring in the harvests, and grow the biggest farm.',
-    about: 'One lap of the board is one farm year. Roll on your phone and your truck drives through the months. Every harvest you pass pays you for your fields and cattle, then the bills come due. Buy more land, cattle and machines with Deal cards and a bank loan, and be the first to grow your farm to the goal. CPU farmers can fill empty seats.',
+    about: 'One lap of the board is one farm year. Roll on your phone and your truck drives through the months. Every harvest you land on pays you for your fields and cattle, then the bills come due. Buy more land, cattle and machines with Deal cards and a bank loan, and be the first to grow your farm to the goal. CPU farmers can fill empty seats.',
     cover: 'games/farms/cover.svg',
     box: { bg: '#a8322a', edge: '#6e1d17', ink: '#f7eed6', font: "'Abril Fatface', Georgia, serif" },
   },

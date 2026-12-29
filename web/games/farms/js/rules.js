@@ -226,7 +226,8 @@
       this.enter(p, ev);
     }
 
-    // moving onto a square: the first time each year you get into a harvest season, you harvest
+    // stopping on a square: the first time each year you land in a harvest season, you harvest.
+    // Driving over one without stopping gets you nothing.
     enter(p, ev) {
       const sq = SQUARES[p.pos];
       if (sq.season === undefined || p.done[sq.season]) return;
@@ -290,13 +291,15 @@
       const n = dice.reduce((a, b) => a + b, 0);
       ev.push({ k: 'roll', seat, dice, n });
       ev.push({ k: 'drive', seat, from: p.pos, n });
+      let ny = false;
       for (let s = 1; s <= n; s++) {
         p.pos = (p.pos + 1) % SQUARES.length;
         ev.push({ k: 'step', seat, pos: p.pos, land: s === n });
-        // New Year and harvests happen as you pass them, not just when you land
-        if (SQUARES[p.pos].kind === 'newyear') this.newYear(p, ev);
-        this.enter(p, ev);
+        if (SQUARES[p.pos].kind === 'newyear') ny = true;
       }
+      // once the truck has stopped: New Year if it passed it, then a harvest only where it landed
+      if (ny) this.newYear(p, ev);
+      this.enter(p, ev);
       const sq = SQUARES[p.pos];
       ev.push({ k: 'land', seat, pos: p.pos });
       if (sq.kind === 'almanac') this.draw('almanac', p, ev);

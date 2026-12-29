@@ -14,7 +14,7 @@ The first phone in the list is the host (the crown) and can start from their pho
 
 ## The TV and your phone
 
-The TV shows the board in 3D: the 52 weeks around the edge (12 a side, with a corner between the seasons), and in the middle a valley laid out like a classic farm board: six farm parcels between a winding river and two dirt roads, timber down the west side, grazing ridges along the north and south, and the game's sign in the south-east corner. Each farmer gets a parcel, fenced in their color with their name on a sign. A farm grows as you buy: new fields drop in, apple trees, cattle in the pasture, a tractor and a harvester by the house. The camera follows the truck whose turn it is and flies over to a farm for each harvest, purchase and bit of weather; New Year gets fireworks.
+The TV shows the board in 3D: the 52 weeks around the edge (12 a side, with a corner between the seasons), and in the middle a valley laid out like a classic farm board: six farm parcels between a winding river and two dirt roads, timber down the west side, grazing ridges along the north and south, and the game's sign in the south-east corner. Each farmer gets a parcel, fenced in their color with their name on a sign. A farm grows as you buy: new fields drop in, apple trees, cattle in the pasture, a tractor and a harvester by the house. Every turn starts in a **bird's eye view** of the whole board, and the die is rolled there. Then the picture cuts straight to the truck and stays with it until it stops, cuts to a farm for each harvest, purchase and bit of weather (New Year gets fireworks), and cuts back to the bird's eye view.
 
 Your phone is the remote: your money, your farm, your Deal cards and the bank. Nothing on the phone shows the board.
 
@@ -27,7 +27,7 @@ A screen that can't draw 3D (or the TV page opened with `?flat`) gets a flat boa
 
 1. **Before you roll** you can buy a Deal, borrow or pay back (on your phone).
 2. **Roll** on your phone. Your truck drives along the road that many squares on the TV (one die, so 1 to 6). Each square is one week; a lap is 52 weeks.
-3. **Harvests happen as you drive into them.** A harvest season is a run of weeks with a colored band. The first time each year you drive into one, it pays you, if you grow that crop (once per season, however many of its weeks you stop on): a die decides how good the harvest is, times every field (or head of cattle) you own, times any bonus from an Almanac card. Then you draw a **Bill**.
+3. **Harvests pay when you land on them.** A harvest season is a run of weeks with a colored band. The first time each year you land on any of its weeks, it pays you, if you grow that crop (once per season, however many of its weeks you stop on). Drive over it without stopping and you miss it. When it pays: a die decides how good the harvest is, times every field (or head of cattle) you own, times any bonus from an Almanac card. Then you draw a **Bill**.
 4. **Where you land:** an **Almanac** square draws a luck card, a **Deal** square gives you a Deal card, and the other squares say what they do.
 5. **End turn** on your phone (you can still buy a Deal first).
 
@@ -90,6 +90,7 @@ web/games/farms/
   js/songs.js      the music
   js/tv.js         the TV: runs the game and plays each turn out
   js/view3d.js     the 3D board: the valley, ridges, farms, trucks, the die, effects and the camera
+  js/shots.js      where the camera goes for the bird's eye view (tested)
   js/dicepath.js   the die's flight (shared idea with Settlers)
   js/vendor/       three.js
   pad/             the phone page (dice tray, Look around touchpad); trade.js is the Trade tab
