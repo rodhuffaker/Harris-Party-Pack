@@ -2,6 +2,7 @@
 // turn it is moves the view from their phone, and whoever has a piece to place steers it over
 // the board (aim.js) and presses Place.
 //   { t: 'look', g: [gesture] }   gestures as in rig.js, in parts of the pad's short side from its middle
+//                                 (camera.js, steer)
 //   { t: 'aim', dx, dy }          the thumb moved this far (same measure)
 //   { t: 'aimed', dx, dy }        the thumb was lifted; dx, dy: the direction, if it was a flick
 //   { t: 'place', piece, step, n }   put it where it is (n: how many are laid out already)
@@ -38,22 +39,11 @@ export function createRemote({ table, island, camera, moved, send }) {
   const num = (x, most) => Math.max(-most, Math.min(most, Number(x) || 0));
   const mine = (seat) => { const T = table(), s = T.state; return !!s && s.phase !== 'over' && s.phase !== 'special' && (T.viewer() === seat || aims.has(seat)); };
 
-  function look(gestures) {
-    const { w, h } = camera.rig.state, k = Math.min(w, h);
-    const x = (v) => w / 2 + num(v, 3) * k, y = (v) => h / 2 + num(v, 3) * k;
-    for (const g of gestures.slice(0, 8)) {
-      if (!g) continue;
-      if (g.t === 'doubletap') camera.proxy({ t: 'doubletap' });
-      else if (g.t === 'drag') camera.proxy({ t: 'drag', dx: num(g.dx, 1) * k, dy: num(g.dy, 1) * k, x: x(g.x), y: y(g.y) });
-      else if (g.t === 'two') camera.proxy({ t: 'two', x0: x(g.x0), y0: y(g.y0), x: x(g.x), y: y(g.y), scale: Math.max(0.2, Math.min(5, Number(g.scale) || 1)) });
-    }
-  }
-
   function message(pad, m) {
     if (!on) return;
     const T = table(), seat = T.seatOfPad(pad);
     if (seat === null || !T.state) return;
-    if (m.t === 'look') { if (mine(seat) && Array.isArray(m.g)) look(m.g); return; }
+    if (m.t === 'look') { if (mine(seat)) camera.steer(m.g); return; }
     if (!['aim', 'aimed', 'place'].includes(m.t)) return;
     sync();
     const a = aims.get(seat);
