@@ -10,8 +10,9 @@ import lake from '../../../settlers/js/view/models/lake.js';
 import mountains from '../../../settlers/js/view/models/mountains.js';
 import desert from '../../../settlers/js/view/models/desert.js';
 import farm from './models/farm.js';
+import harvest from './models/harvest.js';
 
-const MODELS = { ...forest, ...fields, ...pasture, ...lake, ...mountains, ...desert, ...farm };
+const MODELS = { ...forest, ...fields, ...pasture, ...lake, ...mountains, ...desert, ...farm, ...harvest };
 // a Settlers tile is small: this many times bigger, its models suit the farms and the trucks
 export const K = 2.4;
 
@@ -69,8 +70,9 @@ const LEAFY_SHADOW = bend(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBA
 const LOOK = {
   fern: { m: FROND, flat: true }, grassTuft: { m: GRASS, flat: true }, daisies: { m: GRASS, flat: true }, desertGrass: { m: GRASS, flat: true },
   rushes: { m: GRASS, flat: true }, lilies: { m: PAINTED, flat: true }, wheat: { m: WHEAT, flat: true }, stubble: { m: WHEAT, flat: true }, corn: { m: GRASS },
+  young: { m: GRASS, flat: true }, hayGrass: { m: WHEAT, flat: true }, cornStubble: { m: PAINTED, flat: true },
 };
-for (const n of ['pineTall', 'pineWide', 'leafyRound', 'leafyTwin', 'bush', 'appleTree', 'treeFar']) LOOK[n] = { m: LEAFY };
+for (const n of ['pineTall', 'pineWide', 'leafyRound', 'leafyTwin', 'bush', 'appleTree', 'treeFar', 'fruitTree', 'fruit']) LOOK[n] = { m: LEAFY };
 
 // a stand-in for one copy of a model: put it in a group, place it, then plant() draws it
 export function sprout(name, x, y, z, size = 1, turn = 0, tint) {

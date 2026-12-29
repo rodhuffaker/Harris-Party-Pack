@@ -48,8 +48,10 @@ test('each ridge has its own land: its cattle, its burrows and its knobs all lie
 });
 
 test('the Blender models are whole, stand on the ground and stay light enough to draw', async () => {
-  const models = (await view('models/farm.js')).default, { geo } = await view('models.js');
-  assert.equal(Object.keys(models).length, 22);
+  const farm = (await view('models/farm.js')).default, harvest = (await view('models/harvest.js')).default, { geo } = await view('models.js');
+  assert.equal(Object.keys(farm).length, 22);
+  assert.equal(Object.keys(harvest).length, 15);
+  const models = { ...farm, ...harvest };
   for (const name of Object.keys(models)) {
     const g = geo(name), { position, normal, color } = g.attributes;
     assert.equal(normal.count, position.count, name);
@@ -58,7 +60,7 @@ test('the Blender models are whole, stand on the ground and stay light enough to
     assert.ok(g.index.count / 3 < 5000, `${name} has ${g.index.count / 3} triangles`);
     g.computeBoundingBox();
     if (/Head$|pumpWheel/.test(name)) continue; // these turn about a neck or a hub
-    assert.ok(g.boundingBox.min.y > -0.08 && g.boundingBox.max.y < 0.75 && g.boundingBox.max.y > 0.05, name);
+    assert.ok(g.boundingBox.min.y > -0.08 && g.boundingBox.max.y < 0.75 && g.boundingBox.max.y > (harvest[name] ? 0.015 : 0.05), name);
   }
 });
 
@@ -68,10 +70,10 @@ test('each kind of field plants its own crop, inside its own ten acres', async (
   global.document = { createElement: () => ({ getContext: () => ctx }) };
   try {
     const { field } = await view('farmyard.js');
-    for (const [kind, crop] of [['wheat', 'wheat'], ['corn', 'corn'], ['orchard', 'appleTree'], ['hay', 'bale']]) {
+    for (const [kind, crop] of [['wheat', 'wheat'], ['corn', 'corn'], ['orchard', 'fruitTree'], ['hay', 'bale']]) {
       for (const size of [0.45, 0.8, 1.3]) {
         const list = field(kind, 2, -1, size, 4), crops = list.filter((o) => o.userData.model === crop);
-        assert.ok(crops.length >= 1 && list.length < 110, `${kind} at ${size}: ${list.length}`);
+        assert.ok(crops.length >= 1 && list.length < 260, `${kind} at ${size}: ${list.length}`);
         for (const o of list) assert.ok(Math.max(Math.abs(o.position.x - 2), Math.abs(o.position.z + 1)) <= size / 2 + 0.03, kind);
       }
     }

@@ -3,7 +3,7 @@
 // as they buy, the trucks driving round, the dice, and the camera that flies between them for
 // each moment of a turn. tv.js drives it through window.FARM3D_CREATE.
 import * as THREE from './vendor/three.module.min.js';
-import { T, N, HALF, IN, PARCELS, PARCEL_ORDER, RIDGE_SPOTS, at as mapAt, height } from './view/land.js';
+import { T, N, HALF, IN, LEVEL, PARCELS, PARCEL_ORDER, RIDGE_SPOTS, at as mapAt, height } from './view/land.js';
 import { breeze, single } from './view/models.js';
 import { flag, wood } from './view/paint.js';
 import { buildValley } from './view/valley.js';
@@ -11,6 +11,8 @@ import { buildCountry } from './view/country.js';
 import { createHerd } from './view/herd.js';
 import { CLEARED } from './view/grazing.js';
 import { createFarmyard } from './view/farmyard.js';
+import { startWork, createBits } from './view/fieldwork.js';
+import { createCoins } from './view/coins.js';
 import { createCamera } from '../../settlers/js/view/camera.js';
 
 const SQ = window.BF.SQUARES;
@@ -106,9 +108,7 @@ function tileTexture(i) {
 // ---- what the effects are made of ------------------------------------------------------------
 const mat = (color, o = {}) => new THREE.MeshStandardMaterial(Object.assign({ color, roughness: 0.85 }, o));
 const M = {
-  white: mat('#f7f4ee'), black: mat('#2e2622'), hay: mat('#e2b44a'), wheat: mat('#e8c25a'), stalk: mat('#5f9a3c'), cob: mat('#f4cd3d'), leaf: mat('#4f8a34'),
-  bark: mat('#7a5232'), pine: mat('#2f6b46'),
-  apple: mat('#d8342a', { roughness: 0.5 }), gold: mat('#f2c23b', { metalness: 0.6, roughness: 0.3 }),
+  leaf: mat('#4f8a34'), bark: mat('#7a5232'), pine: mat('#2f6b46'),
 };
 // a pickup in the farmer's color, looking along +x
 function truck(color) {
@@ -327,13 +327,12 @@ export function createFarm3D(canvas) {
   }
   function hideDie() { for (const d of dice) d.visible = false; }
 
-  // ---- effects: coins, crops, fireworks, weather --------------------------------------------
+  // ---- effects: chips, fireworks, weather, and field work with its pay --------------------------------------------
   const parts = [];
   const pgeo = new THREE.BoxGeometry(0.1, 0.1, 0.1);
-  const coinGeo = new THREE.CylinderGeometry(0.11, 0.11, 0.03, 12);
   function burst(center, n, opts) {
     for (let k = 0; k < n; k++) {
-      const m = new THREE.Mesh(opts.coin ? coinGeo : pgeo, opts.mats[k % opts.mats.length]);
+      const m = new THREE.Mesh(pgeo, opts.mats[k % opts.mats.length]);
       m.position.copy(center);
       const a = Math.random() * Math.PI * 2, s = (opts.spread || 1.6) * (0.4 + Math.random() * 0.6);
       m.userData.v = new THREE.Vector3(Math.cos(a) * s, (opts.up || 4) * (0.7 + Math.random() * 0.6), Math.sin(a) * s);
@@ -356,18 +355,39 @@ export function createFarm3D(canvas) {
       }, s * 380);
     }
   }
-  const cropMat = { hay: [M.hay], wheat: [M.wheat], corn: [M.cob, M.stalk], orchard: [M.apple, M.leaf], cattle: [M.white, M.black] };
-  function harvest(seat, crop) {
-    const f = farms[seat];
-    if (!f) return;
-    const c = f.group.position.clone().add(new THREE.Vector3(0, 0.6, 0));
-    burst(c, 26, { mats: cropMat[crop] || [M.hay], up: 4.5, spread: 1.4 });
-    setTimeout(() => burst(c, 18, { coin: true, mats: [M.gold], up: 5.5, spread: 1.2, stagger: 0.5 }), 500);
+  // planting and harvesting (view/fieldwork.js), and the money it brings: coins that stack up
+  // where they land. It all stays in the picture until the picture changes.
+  const bits = createBits(scene), money = createCoins(scene, renderer);
+  let show = null;    // { s, t0, rate, paid, amount, hear }
+  function clearShow() {
+    if (show) { show.s.end(); show = null; }
+    bits.clear(); money.clear();
   }
-  function coins(seat) {
-    // over the farm, or over the truck if that's what's on the screen
-    const o = follow === seat && trucks[seat] ? trucks[seat].obj : farms[seat] && farms[seat].group;
-    if (o) burst(o.position.clone().add(new THREE.Vector3(0, 0.6, 0)), 12, { coin: true, mats: [M.gold], up: 4.5, spread: 1 });
+  function begin(seat, what, after, { amount = 0, rate = 1, hear = () => {} } = {}) {
+    const f = farms[seat];
+    clearShow();
+    if (!f) return null;
+    const s = startWork({ farm: f, what, after, hear, bits, now, truck });
+    if (!s) { f.season(after); return null; }
+    if (!look.on) fieldShot(s.box, !amount);
+    show = { s, t0: now(), rate, amount, hear, paid: false };
+    wake(s.long / rate + 3);
+    return { ms: (s.long * 1000) / rate, money: (s.money * 1000) / rate, busy: s.busy / rate, engine: s.engine };
+  }
+  // the crop comes in, and then its pay. after: the farmer's year once it has ({ pos, done })
+  // Returns when things happen, in ms: { ms: the work is done, money: the coins start to land }
+  const harvest = (seat, crop, after, o) => begin(seat, crop, after, o);
+  const sow = (seat, after, o) => begin(seat, 'sow', after, o);
+  function season(seat, year, instant) { if (farms[seat]) farms[seat].season(year, instant); }
+  function coins(seat, amount = 1000, { rate = 1, hear } = {}) {
+    // by the house, or beside the truck if that's what's on the screen
+    const t = trucks[seat], f = farms[seat];
+    if (!f) return;
+    if (follow === seat && t) {
+      const p = t.obj.position, out = outward(t.pos);
+      money.pour(p.x - out.z * 0.75 + out.x * 0.1, TILE_Y, p.z + out.x * 0.75 + out.z * 0.1, amount, now(), { rate, hear, size: 0.8 });
+    } else money.pour(f.plot.x + 0.35, LEVEL + 0.01, f.plot.z - f.plot.d / 2 + 0.95, amount, now(), { rate, hear });
+    wake(3);
   }
   // weather over a farm (or over everyone): rain, hail, frost
   const dropMat = { rain: new THREE.MeshBasicMaterial({ color: '#6bb8ff' }), hail: new THREE.MeshBasicMaterial({ color: '#ffffff' }), bugs: new THREE.MeshBasicMaterial({ color: '#4a6b1f' }) };
@@ -399,7 +419,7 @@ export function createFarm3D(canvas) {
   const look = { on: false, yaw: 0, pitch: 0.85, dist: 22 };
   let follow = null; // a seat whose truck the camera keeps up with
   let bird = false;  // up above the whole board
-  function cut(pos, lookAt) { if (table.on) { table.cam.hold(); film(pos, lookAt); } cam.tPos.copy(pos); cam.tLook.copy(lookAt); cam.pos.copy(pos); cam.look.copy(lookAt); wake(2.5); }
+  function cut(pos, lookAt) { clearShow(); if (table.on) { table.cam.hold(); film(pos, lookAt); } cam.tPos.copy(pos); cam.tLook.copy(lookAt); cam.pos.copy(pos); cam.look.copy(lookAt); wake(2.5); }
   function aim(pos, lookAt) { follow = null; bird = false; cut(pos, lookAt); }
   // straight down on the whole board, between the title on the left and the farms on the right
   // (a tablet: the whole board as its player sees it. between moves it stays where fingers
@@ -408,6 +428,7 @@ export function createFarm3D(canvas) {
     if (look.on) return;
     if (table.on) {
       if (bird && !whole) return;
+      clearShow();
       const ms = table.rig.home({ edge: table.edge, base: table.turn ? TABLETOP.spin(table.edge) : 0, tilted: table.tilt }, performance.now(), !bird);
       if (bird) table.cam.moved(ms); else table.cam.cutBack();
       follow = null;
@@ -445,6 +466,15 @@ export function createFarm3D(canvas) {
     const c = f.group.position;
     const dist = close ? 4.2 : 6;
     aim(new THREE.Vector3(c.x * 0.6, dist * 1.05, c.z + dist), c.clone().add(new THREE.Vector3(0, 0.2, 0)));
+  }
+  // the fields being worked: as close as they fit, clear of the farms' list on the right and of the
+  // card at the bottom
+  // (alone: no card is coming, so it can sit in the middle)
+  function fieldShot(b, alone) {
+    const t = Math.tan((camera.fov * Math.PI) / 360), wide = b.x1 - b.x0 + 0.7, deep = b.z1 - b.z0 + 0.6, across = table.on ? 0.8 : 0.62;
+    const far = Math.max(3.1, wide / (2 * t * camera.aspect * across), (deep * 0.8 + 0.4) / (2 * t * (alone ? 0.74 : 0.62))) + deep * 0.28;
+    const x = (b.x0 + b.x1) / 2 + (table.on ? 0 : far * t * camera.aspect * 0.27), z = (b.z0 + b.z1) / 2 + far * t * (alone ? 0.08 : 0.36);
+    aim(new THREE.Vector3(x, LEVEL + far * 0.74, z + far * 0.67), new THREE.Vector3(x, LEVEL, z));
   }
   // ---- a tablet lying flat (js/tabletop.js) ----------------------------------------------------
   // Between moves Settlers' camera has the board: a finger turns it, two slide and zoom it, a
@@ -611,6 +641,13 @@ export function createFarm3D(canvas) {
       });
       if (el >= DP.DUR) diePaths = null;
     }
+    if (show) {
+      const age = (t - show.t0) * show.rate, { s } = show;
+      s.tick(age);
+      if (!show.paid && show.amount && age >= s.money) { show.paid = true; money.pour(s.spot[0], LEVEL + 0.012, s.spot[1], show.amount, t, { rate: show.rate, size: s.size, hear: () => show && show.hear('coins') }); }
+      if (age < s.long + 0.2) wake(0.3);
+    }
+    bits.tick(t); money.tick(t);
     // particles
     for (let i = parts.length - 1; i >= 0; i--) {
       const m = parts[i];
@@ -621,7 +658,7 @@ export function createFarm3D(canvas) {
       m.position.addScaledVector(u.v, dt);
       m.rotation.x += u.spin.x * dt; m.rotation.y += u.spin.y * dt;
       if (u.floor !== undefined && m.position.y < u.floor) { m.position.y = u.floor; u.v.set(0, 0, 0); }
-      if (t - u.t0 > u.life) { scene.remove(m); if (m.geometry !== pgeo && m.geometry !== coinGeo) m.geometry.dispose(); parts.splice(i, 1); }
+      if (t - u.t0 > u.life) { scene.remove(m); if (m.geometry !== pgeo) m.geometry.dispose(); parts.splice(i, 1); }
     }
     // the camera
     if (look.on) {
@@ -658,7 +695,7 @@ export function createFarm3D(canvas) {
   // for screenshots and tests: show the camera's target straight away
   function settle() { if (table.on && bird) { bird = false; birdsEye(true); } cam.pos.copy(cam.tPos); cam.look.copy(cam.tLook); wake(0.5); }
 
-  return { CLEAR_MS: CLEARED * 1000, setTable, face, table, camera, setPlayers, setFarm, setRidges, setCleared, clearRidge, ridge, setPos, drive, roll, hideDie, harvest, coins, fireworks, weather, wide, birdsEye, followTruck, plot, lookAround, lookMove, settle, wake, squarePos, renderer };
+  return { CLEAR_MS: CLEARED * 1000, setTable, face, table, camera, setPlayers, setFarm, setRidges, setCleared, clearRidge, ridge, setPos, drive, roll, hideDie, harvest, sow, season, coins, fireworks, weather, wide, birdsEye, followTruck, plot, lookAround, lookMove, settle, wake, squarePos, renderer };
 }
 
 window.FARM3D_CREATE = createFarm3D;
