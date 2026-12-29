@@ -148,11 +148,20 @@
   function renderAct(st) {
     const mine = st.turn === st.you;
     const free = mine && !st.busy;
-    // on your turn the die is simply there, and there again when a harvest needs its roll
-    const rolling = free && (st.step === 'office' || st.step === 'harvest');
-    if (rolling && $('pay-sheet').classList.contains('hidden') && !S.rolling) $('game').scrollTop = 0;
+    // your turn starts with the die: its tray fills the screen under your money, and again when a
+    // harvest needs its roll. Before the first roll it can be put away to buy, trade or bank.
+    if (!mine || st.step !== 'office') S.away = false;
+    else if (st.offer && (st.offer.from === st.you || st.offer.to === st.you)) S.away = true;
+    const mayRoll = free && (st.step === 'office' || st.step === 'harvest');
+    const rolling = mayRoll && !S.away;
+    if (rolling && !S.rolling) $('game').scrollTop = 0;
     S.rolling = rolling;
-    if (rolling || !thrown) $('tray').classList.toggle('hidden', !rolling);
+    if (rolling || !thrown) {   // (a thrown die is left to fly off)
+      $('tray').classList.toggle('hidden', !rolling);
+      $('game').classList.toggle('rolling', rolling);
+    }
+    $('tray-back').classList.toggle('hidden', st.step === 'harvest');
+    $('to-die').classList.toggle('hidden', !(mayRoll && S.away));
     const reap = rolling && st.step === 'harvest' ? st.reap : null;
     $('reap').classList.toggle('hidden', !reap);
     if (reap) {
@@ -169,7 +178,7 @@
     if (st.busy) s = 'One moment…';
     else if (o && o.to === st.you) s = `${st.farms[o.from].name} has an offer for you.`;
     else if (o && o.from === st.you) s = mine ? `Waiting for ${st.farms[o.to].name}. ${st.step === 'office' ? 'Rolling' : 'Ending your turn'} takes your offer back.` : `Waiting for ${st.farms[o.to].name}.`;
-    else if (mine && st.step === 'office') s = 'Your turn! Flick the die up to roll.';
+    else if (mine && st.step === 'office') s = 'Your turn! Buy, trade or visit the bank, then roll.';
     else if (mine && st.step === 'harvest') s = 'Roll to see what your harvest pays.';
     else if (mine) s = st.hand.length ? 'Buy a deal if you want one, then end your turn.' : 'All done? End your turn.';
     else s = who.cpu ? `${who.name} (CPU) is farming…` : `${who.name}’s turn.`;
@@ -331,17 +340,16 @@
     dieEl.style.transform = 'rotate(-8deg)';
   }
   tray.addEventListener('pointerdown', (e) => {
-    if (thrown) return;
+    if (thrown || e.target.closest('button')) return;
     tray.setPointerCapture(e.pointerId);
     const r = tray.getBoundingClientRect();
-    grab = { id: e.pointerId, cx: r.left + r.width / 2, cy: r.top + r.height / 2, onDie: !!e.target.closest('#die'), x0: e.clientX, y0: e.clientY, far: 0, pts: [{ x: e.clientX, y: e.clientY, t: performance.now() }], shakes: 0, lastDir: 0 };
-    if (!grab.onDie) moveDie(e.clientX, e.clientY);
+    grab = { id: e.pointerId, cx: r.left + r.width / 2, cy: r.top + r.height * 0.54, pts: [{ x: e.clientX, y: e.clientY, t: performance.now() }], shakes: 0, lastDir: 0 };
+    moveDie(e.clientX, e.clientY);
   });
   tray.addEventListener('pointermove', (e) => {
     if (!grab || e.pointerId !== grab.id) return;
     const t = performance.now();
     const prev = grab.pts[grab.pts.length - 1];
-    grab.far = Math.max(grab.far, Math.hypot(e.clientX - grab.x0, e.clientY - grab.y0));
     grab.pts.push({ x: e.clientX, y: e.clientY, t });
     while (grab.pts.length > 2 && t - grab.pts[0].t > 90) grab.pts.shift();
     const dir = Math.sign(e.clientX - prev.x + e.clientY - prev.y);
@@ -361,8 +369,7 @@
     const speed = Math.hypot(vx, vy);
     const g = grab;
     grab = null;
-    // a tap on the die or a quick flick upward throws it; anything else drops it back
-    if (g.onDie && g.far < 10) { throwDie(0.6, 0, 0); return; }
+    // a quick flick upward throws it; anything else drops it back in the tray
     if (vy < -0.6 && speed > 0.7) throwDie(Math.min(1, speed / 3), Math.max(-1, Math.min(1, vx / speed)), b.x - g.cx);
     else resetDie();
   });
@@ -375,7 +382,9 @@
     send({ t: 'roll', power, angle });
     setTimeout(() => { resetDie(); if (S.st) render(); }, 700);
   }
-  dieEl.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && !thrown) { e.preventDefault(); throwDie(0.6, 0, 0); } });
+  $('tray-roll').onclick = () => { if (!thrown) throwDie(0.6, 0, 0); };
+  $('tray-back').onclick = () => { if (!thrown) { S.away = true; render(); } };
+  $('to-die').onclick = () => { S.away = false; closePad(true); render(); };
 
   // ---- Look around: drag to turn the TV's board, pinch to zoom ------------------------------
   const pad = $('pad');

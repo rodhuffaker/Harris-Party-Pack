@@ -100,7 +100,7 @@
       { id: 'welcome', page: 'goal', title: 'Welcome to your farm', urgent: true, when: () => true,
         text: (c) => `Grow it until it is worth ${usd(c.st.target)}, and pay off your whole loan. The first farmer to do both wins.` },
       { id: 'roll', page: 'turn', title: 'Your turn: roll the die', urgent: true, when: (c) => c.office, did: (was, c) => was.office && !c.office, point: '#tray',
-        text: 'Shake the die, then flick it up, or just tap it. Your truck drives that many weeks, and each lap of the board is a year.' },
+        text: 'Shake the die, then flick it up. Your truck drives that many weeks, and each lap of the board is a year.' },
       { id: 'reap', page: 'chart', title: 'Harvest time: roll again', urgent: true, when: (c) => c.reaping, did: (was, c) => was.reaping && !c.reaping, point: '#tray',
         text: 'This roll decides how much your harvest pays. The list below shows what you get for each number.' },
       { id: 'after-harvest', page: 'harvest', title: 'You reached a harvest season', when: (c) => c.after && inSeason(c),
