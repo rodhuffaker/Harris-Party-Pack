@@ -72,7 +72,7 @@ const load = (name, y, parent, color) => {   // what fills a wagon: grows upward
 
 // ---- the shows ---------------------------------------------------------------------------------------
 // farm: farmyard.js. what: 'sow', or the crop to harvest. after: the farmer's year once it's done.
-// Returns { long: seconds, money: when the pay should land, spot: [x, z] for it (in the world),
+// Returns { long: seconds, money: when to show what it paid,
 // box: what to have in the picture, tick(age), end() }, or null when there is nothing to do.
 export function startWork({ farm, what, after, hear, bits, now, truck }) {
   const make = { sow: sowing, hay: haying, wheat: combining, corn: combining, orchard: picking, cattle: selling }[what];
@@ -84,9 +84,6 @@ export function startWork({ farm, what, after, hear, bits, now, truck }) {
   const own = farm.machines(), parked = s.machine && own[s.machine];
   if (parked) parked.visible = false;
   const [px, pz] = [farm.plot.x, farm.plot.z];
-  s.spot = clear(s, farm, what);
-  s.size = Math.max(0.6, Math.min(1, (s.box.z1 - s.box.z0) / 1.3));   // (how big the money is, so it doesn't hide a small field)
-  s.spot = [s.spot[0] + px, s.spot[1] + pz];
   const { x0, x1, z0, z1 } = s.box;
   s.box = { x0: x0 + px, x1: x1 + px, z0: z0 + pz, z1: z1 + pz };
   let over = false;
@@ -105,21 +102,6 @@ export function startWork({ farm, what, after, hear, bits, now, truck }) {
   };
   s.tick(0);
   return s;
-}
-// the emptiest spot for the money to land on: among what was harvested, or just in front of it
-// where nothing else grows
-function clear(s, farm, what) {
-  const b = s.box, { x0, x1, z0, z1 } = s.landing || { ...b, z1: Math.min(farm.plot.d / 2, b.z1 + 0.6) };
-  const crops = farm.fields().filter((f) => f.kind !== what);
-  const stuff = what === 'cattle' ? s.stuff : s.stuff.concat(farm.cattle().map((c) => [c.x - farm.plot.x, c.z - farm.plot.z, 0.3]));
-  let best = null, most = -1e9;
-  for (let i = 0; i <= 12; i++) for (let j = 0; j <= 8; j++) {
-    const x = x0 + 0.3 + ((x1 - x0 - 0.6) * i) / 12, z = z0 + 0.3 + ((z1 - z0 - 0.6) * j) / 8;
-    const room = Math.min(0.75, ...stuff.map(([a, b, r]) => Math.hypot(a - x, b - z) - r), ...crops.map((f) => Math.max(Math.abs(f.x - x), Math.abs(f.z - z)) - f.size / 2));
-    const score = room * 3 - Math.abs(x - (x0 + x1) / 2) * 0.12 + (z - z0) * 0.08;
-    if (score > most) { most = score; best = [x, z]; }
-  }
-  return best;
 }
 const around = (runs) => ({ x0: Math.min(...runs.map((r) => r.x0)), x1: Math.max(...runs.map((r) => r.x1)), z0: Math.min(...runs.map((r) => r.z0)), z1: Math.max(...runs.map((r) => r.z1)) });
 // each run of fields with its lanes, its machine's size, and how long the longest takes
@@ -167,7 +149,7 @@ function sowing({ farm, to, props, hear, bits, now }) {
   for (const k of ['hay', 'wheat', 'corn']) half[k] = { from: from[k], to: to[k], share, lays: true, get whole() { return age >= long - 0.02 ? 1 : 0; } };
   half.orchard = { from: from.orchard, to: to.orchard, share: () => soft(busy * 0.25, busy * 0.8, age), whole: 0 };
   return {
-    kinds: half, machine: 'tractor', box: around(runs), stuff: [], long, money: long, busy, engine: 'tractor',
+    kinds: half, machine: 'tractor', box: around(runs), long, money: long, busy, engine: 'tractor',
     tick(t) {
       age = t;
       for (const j of jobs) {
@@ -196,7 +178,7 @@ function sowing({ farm, to, props, hear, bits, now }) {
 function combining({ farm, crop, to, props, hear, bits, now }) {
   const runs = farm.runs().filter((r) => r.kind === crop);
   if (!runs.length) return null;
-  const { jobs, busy } = plan(runs, 0.12 * K), corn = crop === 'corn', stuff = [];
+  const { jobs, busy } = plan(runs, 0.12 * K), corn = crop === 'corn';
   timetable(farm, [crop], jobs, busy, CUTTER);
   const filled = busy + 1.15;
   for (const j of jobs) {
@@ -213,13 +195,12 @@ function combining({ farm, crop, to, props, hear, bits, now }) {
     // the wagon comes once the ground it stands on is cut
     const d = Math.max(...[-0.2, 0.2].map((x) => j.path.when(j.wagon.position.x + x * k, j.wagon.position.z, -HOOD * k)));
     j.comes = Math.min(busy - 0.35, spent(Math.min(1, d / j.path.long)) * busy + 0.2);
-    stuff.push([j.wagon.position.x, j.wagon.position.z, 0.32 * k], [end.x, end.z, 0.42 * k], [end.x - 0.3 * k, end.z, 0.3 * k]);
   }
   let age = 0;
   const was = { n: 0 }, from = farm.looks()[crop];
   const at = { from, to: to[crop], share: (s) => soft(-0.03, 0.13, age - s.userData.at), cut: (s) => (s.userData.way > 0 ? 0 : Math.PI), get whole() { return soft(busy * 0.5, busy, age); } };
   return {
-    kinds: { [crop]: at }, machine: 'harvester', box: around(runs), stuff, long: filled, money: filled - 0.1, busy, engine: 'harvester',
+    kinds: { [crop]: at }, machine: 'harvester', box: around(runs), long: filled, money: filled - 0.1, busy, engine: 'harvester',
     tick(t) {
       age = t;
       for (const j of jobs) {
@@ -246,7 +227,7 @@ function combining({ farm, crop, to, props, hear, bits, now }) {
 function haying({ farm, to, props, hear, bits, now }) {
   const runs = farm.runs().filter((r) => r.kind === 'hay');
   if (!runs.length) return null;
-  const { jobs, busy } = plan(runs, 0.15 * K), long = busy + 0.75, stuff = [];
+  const { jobs, busy } = plan(runs, 0.15 * K), long = busy + 0.75;
   timetable(farm, ['hay'], jobs, busy, MOWN);
   const bales = farm.crops().hay.filter((s) => s.userData.part === 'bales');
   for (const j of jobs) {
@@ -256,19 +237,17 @@ function haying({ farm, to, props, hear, bits, now }) {
     j.a.add(single('tractor'), m); j.b.add(single('baler'));
     props.add(j.a, j.b);
     const end = j.path.at(j.path.long);
-    stuff.push([end.x, end.z, 0.4 * j.k], [end.x + 0.5 * j.k, end.z, 0.35 * j.k]);
   }
   // each bale rolls out of the gate as the baler goes over its spot, in the middle of the lane
   const drops = bales.map((s) => {
     const j = jobs.find((q) => inside(q.r, s)) || jobs[0], r = j.path.row(s.userData.z), d = j.path.when(s.userData.x, s.userData.z, -GATE * j.k);
-    stuff.push([s.userData.x, r.z, 0.2]);
     return { s, r, k: j.k, dz: r.z - s.userData.z, t0: d <= j.path.long ? spent(d / j.path.long) * busy : busy + Math.min(0.3, (d - j.path.long) * 0.5), down: false };
   });
   let age = 0;
   const was = { n: 0 };
   const at = { from: farm.looks().hay, to: to.hay, share: (s) => soft(-0.03, 0.13, age - s.userData.at), cut: (s) => (s.userData.way > 0 ? Math.PI : 0), whole: 1, bales: true };
   return {
-    kinds: { hay: at }, machine: 'tractor', box: around(runs), stuff, long, money: long - 0.25, busy, engine: 'tractor',
+    kinds: { hay: at }, machine: 'tractor', box: around(runs), long, money: long - 0.25, busy, engine: 'tractor',
     // (the bales stay in the lanes until the farm is next looked at)
     tick(t) {
       age = t;
@@ -298,14 +277,13 @@ function picking({ farm, to, props, hear, now, bits }) {
   const list = farm.crops().orchard, trees = list.filter((s) => s.userData.part === 'tree');
   if (!trees.length) return null;
   const fields = farm.fields().filter((f) => f.kind === 'orchard'), looks = farm.looks().orchard, red = looks.on === 'cherry' ? C.cherry : C.apple;
-  const spread = Math.min(2.2, 0.6 + trees.length * 0.16), long = 0.35 + spread + 1.35, rnd = rand(trees.length), stuff = [], jobs = [];
+  const spread = Math.min(2.2, 0.6 + trees.length * 0.16), long = 0.35 + spread + 1.35, rnd = rand(trees.length), jobs = [];
   trees.slice().sort((a, b) => a.userData.x - b.userData.x || b.userData.z - a.userData.z).forEach((s, i) => {
     const k = s.scale.x / K, x = s.userData.x + (rnd() - 0.5) * 0.08, z = s.userData.z + 0.27 * k, t0 = 0.35 + (i / Math.max(1, trees.length - 1)) * spread, turn = (rnd() - 0.5) * 0.5;
     const crate = sprout('crate', x, 0.008, z, 1.15 * k, turn), fruit = sprout('crateFruit', x, 0.008, z, 1.15 * k, turn);
     fruit.userData.tint = red;
     props.add(crate, fruit);
     s.userData.t0 = t0;
-    stuff.push([s.userData.x, s.userData.z, 0.16 * k], [x, z, 0.13 * k]);
     const falls = Array.from({ length: 9 }, (_, q) => { const f = sprout('oneFruit', x, 0, z, 1.05 * k, q); f.userData.tint = red; props.add(f); const a = rnd() * 6.28, h = rnd(); return { f, t0: t0 + 0.12 + q * 0.055, from: [s.userData.x + Math.cos(a) * 0.17 * k, (0.25 + h * 0.18) * k, s.userData.z + Math.sin(a) * 0.17 * k] }; });
     jobs.push({ s, fruit, falls, t0, x, z, k, n: 0 });
   });
@@ -314,7 +292,7 @@ function picking({ farm, to, props, hear, now, bits }) {
   let age = 0;
   return {
     kinds: { orchard: { from: looks, to: { ...to.orchard, fruit: 0 }, share: (s) => (s.userData.part === 'fruit' ? soft(0.1, 0.55, age - s.userData.t0) : 0), whole: 1 } },
-    box: around(fields.map((f) => ({ x0: f.x - f.size / 2, x1: f.x + f.size / 2, z0: f.z - f.size / 2, z1: f.z + f.size / 2 }))), stuff, long, money: long - 0.2, busy: long,
+    box: around(fields.map((f) => ({ x0: f.x - f.size / 2, x1: f.x + f.size / 2, z0: f.z - f.size / 2, z1: f.z + f.size / 2 }))), long, money: long - 0.2, busy: long,
     tick(t) {
       age = t;
       for (const j of jobs) {
@@ -366,7 +344,7 @@ function selling({ farm, props, hear, truck }) {
   farm.graze(calves.concat(herd.filter((c) => c.x - px > ramp + 0.5 && Math.abs(c.z - pz - z) > 0.2)));
   const long = 0.4 + (n - 1) * gap + (0.25 + foot) / speed + 0.3;
   return {
-    box: { x0: -w / 2, x1: Math.min(w / 2, ramp + 0.75), z0: z - 0.75, z1: z + 0.45 }, landing: { x0: ramp - 1.2, x1: Math.min(w / 2, ramp + 0.9), z0: z - 1.15, z1: z - 0.05 }, stuff: [[ramp - 0.5, z, 0.3], [ramp, z, 0.2]], long, money: long - 0.2, busy: long,
+    box: { x0: -w / 2, x1: Math.min(w / 2, ramp + 0.75), z0: z - 0.75, z1: z + 0.45 }, long, money: long - 0.2, busy: long,
     tick(t) { age = t; rig.position.y = 0.012 + (Math.sin(t * 40) * 0.0012); },
     done() { farm.graze(null); },
   };

@@ -19,7 +19,7 @@ test('every sound the game asks for exists', () => {
   }
   assert.ok(asked > 20);
   // the shows on the farms call these by name
-  for (const name of ['chop', 'crash', 'plant', 'reap', 'bale', 'pick', 'moo', 'coins', 'tractor', 'harvester', 'hail', 'rain', 'bugs']) assert.ok(TAKES[name], name);
+  for (const name of ['chop', 'crash', 'plant', 'reap', 'bale', 'pick', 'moo', 'money', 'tractor', 'harvester', 'hail', 'rain', 'bugs']) assert.ok(TAKES[name], name);
 });
 
 test('every take is on disk, and nothing on disk is left over', () => {
