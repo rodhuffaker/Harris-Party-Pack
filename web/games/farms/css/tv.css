@@ -167,7 +167,7 @@ button { font-family: inherit; }
   padding: 12%; gap: 6%; box-shadow: inset 0 -6px 0 #0001, 0 8px 18px #0004; border: 2px solid #d9c497;
 }
 .die i { border-radius: 50%; }
-.die i.on { background: var(--barn); }
+.die i.on { background: var(--dots, var(--barn)); }
 .die-wrap.rolling .die { animation: tumble .18s linear infinite; }
 .die-wrap.landed .die { animation: thunk .3s cubic-bezier(.3, 1.6, .6, 1); }
 @keyframes tumble { 50% { transform: rotate(20deg) translateY(-8px); } }
