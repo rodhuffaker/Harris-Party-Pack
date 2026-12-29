@@ -219,6 +219,7 @@
     S.stage = { k: 'turn', seat: 0 };
     S.looking = false;
     S.said = null;
+    S.rolled = S.lastRoll = null;
     S.facing = 0;
     lastBoard = '';
     FARM_SOUNDS.play('start');
@@ -338,6 +339,9 @@
   function pump() {
     clearTimeout(S.timer);
     const e = S.queue.shift();
+    // a roll that has been seen: every phone keeps it in its corner until the next one
+    if (S.rolled) { S.lastRoll = S.rolled; S.rolled = null; if (e) broadcast(); }
+    if (e && e.k === 'roll') S.rolled = { n: e.dice[0], color: S.players[e.seat].color };
     if (!e) {
       S.busy = false;
       S.sowing = false;
@@ -588,6 +592,7 @@
     st.turn = g.turn;
     st.looking = !!S.looking;
     st.can3d = !!V3 && !tablet;   // (a tablet's board is moved by hand)
+    st.lastRoll = S.lastRoll || null;   // { n, color }
     st.step = g.phase;           // office | harvest | after | over
     st.reap = !S.busy && g.reap ? { seat: g.reap.seat, crop: g.reap.crop, label: g.reap.label, units: g.reap.units, mod: g.reap.mod, pays: g.reap.pays } : null;
     st.farms = S.players.map((q, i) => farmFor(i));

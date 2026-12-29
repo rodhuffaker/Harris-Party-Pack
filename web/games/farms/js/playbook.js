@@ -5,7 +5,7 @@
 //
 //   parts: [{ id, name,                          // name: its switch in Settings > Game of Farms tutorial
 //     chapters: [{ id, title, pages: [{ id, title, html: (c) => '<p>…</p>' }] }],
-//     tabs: { deals: 'page-id' },                // the page about one of the phone's tabs
+//     tabs: { deals: 'page-id' },                // the page about one of the phone's screens
 //     steps: [{ id, page, title, text, when, did, tabs, point, urgent, last }] }]
 //
 // A page's c: { target: what a farm must be worth (null before a game), icon(what): a picture,
@@ -14,7 +14,8 @@
 // A step's title and text are words, or functions of c (see TUTOR.context for what c holds).
 //   when(c)      the moment it is about
 //   did(was, c)  the player just did it, so it needn't be said (again). Without one, "Got it" ends it.
-//   tabs         the tabs it may show on: 'farm', 'deals', 'trade', 'bank', 'all' (any, if left out)
+//   tabs         the screens it may show on: 'home' (the buttons, or the die), 'deals', 'trade',
+//                'bank', 'farm', 'all', 'pay' (any, if left out)
 //   point        a CSS selector for what glows on the phone meanwhile
 //   urgent       the game is waiting for it: goes first, on any tab
 //   last         only when nothing else is left to say
@@ -43,7 +44,7 @@
   const parts = [{
     id: 'base',
     name: 'Turns and harvests',
-    tabs: { farm: 'calendar', all: 'goal' },
+    tabs: { farm: 'calendar', all: 'goal', pay: 'chart' },
     chapters: [
       { id: 'start', title: 'Getting started', pages: [
         { id: 'goal', title: 'How to win', html: (c) => `
@@ -57,13 +58,15 @@
           <li><b>Where it stops counts.</b> If a harvest is on there, you bring it in. Then you do what the square says.</li>
           <li>Buy, trade or bank again if you like, then <b>end your turn</b>.</li></ol>` },
         { id: 'phone', title: 'The buttons on your phone', html: () => `
-          <p>Your cash, your loan and what your farm is worth are always near the top.</p>
-          <ul><li><b>My farm</b> lists your land, cattle and machines, and anything that changes your next harvest.</li>
-          <li><b>Deals</b> holds your Deal cards, which you buy from.</li>
+          <p>What you grow is always along the top, in acres (cattle by the head). Under it are your cash, your loan and what your farm is worth.</p>
+          <ul><li><b>Deals</b> holds your Deal cards. Tap one to read it and buy it.</li>
           <li><b>Trade</b> makes an offer to another farmer.</li>
           <li><b>Bank</b> is for borrowing, paying back and renting ridges.</li>
+          <li><b>My farm</b> lists your land, cattle and machines, and anything that changes your next harvest.</li>
           <li><b>Everyone</b> compares all the farms.</li>
           <li><b>Payouts</b> shows what every harvest pays, for each roll.</li>
+          <li><b>More</b>, over the die, shows all of these before you roll.</li>
+          <li><b>Look around</b> moves the board: one finger turns it, two slide and zoom it, and a double tap tilts it.</li>
           <li><b>?</b> opens this playbook at any time, on anybody’s turn.</li></ul>` },
       ] },
       { id: 'harvests', title: 'Harvests', pages: [
@@ -74,7 +77,7 @@
           <li>You collect the money, then draw a <b>Bill</b> to pay.</li></ol>
           <p>Each season pays you once a year, even if you stop in it twice.</p>` },
         { id: 'chart', title: 'What each harvest pays', html: (c) => `
-          <p>Tap a crop to see it for more acres. <b>Payouts</b> on your phone shows this too.</p>${c.chart()}` },
+          <p>Tap a crop to see it for more acres. <b>Payouts</b> shows this too.</p>${c.chart()}` },
         { id: 'calendar', title: 'When each harvest comes in', html: (c) => `
           <table class="bk-table"><tr><th>Harvest</th><th>Weeks</th></tr>
           ${SEASONS.map((s) => `<tr><td>${c.icon(s.crop)} ${s.label}</td><td>${weeks(s)}</td></tr>`).join('')}</table>` },
@@ -102,14 +105,14 @@
       { id: 'roll', page: 'turn', title: 'Your turn: roll the die', urgent: true, when: (c) => c.office, did: (was, c) => was.office && !c.office, point: '#tray',
         text: 'Shake the die, then flick it up. Your truck drives that many weeks, and each lap of the board is a year.' },
       { id: 'reap', page: 'chart', title: 'Harvest time: roll again', urgent: true, when: (c) => c.reaping, did: (was, c) => was.reaping && !c.reaping, point: '#tray',
-        text: 'This roll decides how much your harvest pays. The list below shows what you get for each number.' },
+        text: 'This roll decides how much your harvest pays. The list above the die shows what you get for each number.' },
       { id: 'after-harvest', page: 'harvest', title: 'You reached a harvest season', when: (c) => c.after && inSeason(c),
         text: 'Each season pays you once a year, and a Bill comes after it. Every 10 acres you add makes the next one bigger.' },
       { id: 'missed', page: 'harvest', title: 'A harvest you don’t grow', when: (c) => c.after && c.square.season !== undefined && !has(c, c.square.crop),
         text: (c) => `You stopped in the ${c.square.label.toLowerCase()}, but it only pays farmers who have ${c.square.crop === 'cattle' ? 'cattle' : `${CROPS[c.square.crop].name.toLowerCase()} land`}.` },
       { id: 'seasons', page: 'harvest', title: 'The colored weeks are harvests', when: (c) => c.after && c.square.season === undefined,
         text: 'Stop on one while you grow that crop, and it pays you. Driving past pays nothing.' },
-      { id: 'chart', page: 'chart', title: 'What pays the most?', when: (c) => c.settled && !c.mine, tabs: ['farm', 'deals'], point: '#payouts',
+      { id: 'chart', page: 'chart', title: 'What pays the most?', when: (c) => c.settled && !c.mine, tabs: ['home', 'farm', 'deals'], point: '[data-open="pay"]',
         text: 'Payouts shows what every crop pays for each roll. Check it before you decide what to buy.' },
       { id: 'bonus', page: 'bonus', title: 'Your next harvest has changed', when: (c) => c.settled && Object.values(c.me.mods).some((x) => x !== 1),
         text: 'Something on the board or in the Almanac made it better or worse. My farm shows which crop, until you bring it in.' },
@@ -154,15 +157,15 @@
       ] },
     ],
     steps: [
-      { id: 'deal', page: 'deals', title: 'You have a Deal card', when: (c) => c.settled && deals(c) > 0, did: opened('deals'), point: '[data-tab="deals"]',
+      { id: 'deal', page: 'deals', title: 'You have a Deal card', when: (c) => c.settled && deals(c) > 0, did: opened('deals'), point: '[data-open="deals"]',
         text: 'It offers you land, cattle or a machine. Open Deals to see what it is and what it costs.' },
-      { id: 'winter', page: 'planting', title: 'Land waits for winter', when: (c) => c.settled && !c.planting && c.hand.some((d) => BF.FIELDS.some((k) => d.gets[k])), tabs: ['farm', 'deals'],
+      { id: 'winter', page: 'planting', title: 'Land waits for winter', when: (c) => c.settled && !c.planting && c.hand.some((d) => BF.FIELDS.some((k) => d.gets[k])), tabs: ['home', 'farm', 'deals'],
         text: 'You can only buy new land from New Year through the Spring Planting corner. Keep the card until then. Cattle and machines can be bought any time.' },
-      { id: 'buy', page: 'paying', title: 'You can buy a deal', when: canBuy, did: (was, c) => was.hand.length > c.hand.length, tabs: ['farm', 'deals'], point: '[data-tab="deals"], [data-buy]:not(:disabled)',
+      { id: 'buy', page: 'paying', title: 'You can buy a deal', when: canBuy, did: (was, c) => was.hand.length > c.hand.length, tabs: ['home', 'farm', 'deals'], point: '[data-open="deals"], [data-deal]:not(.off), [data-buy]',
         text: `Pay the whole price in cash if you have it. Or put down ${BF.DOWN}% and borrow the rest from the bank.` },
-      { id: 'pay-to-win', page: 'goal', title: 'Pay off your loan to win', when: (c) => c.settled && c.me.worth >= c.st.target && c.me.loan > 0, point: '[data-tab="bank"], [data-repay="all"]',
+      { id: 'pay-to-win', page: 'goal', title: 'Pay off your loan to win', when: (c) => c.settled && c.me.worth >= c.st.target && c.me.loan > 0, point: '[data-open="bank"], [data-repay="all"]',
         text: 'Your farm is worth enough, but nobody can win while they owe the bank. Pay it all back on your turn.' },
-      { id: 'loan', page: 'bank', title: 'Your loan costs you every year', when: (c) => c.free && c.me.loan > 0 && c.me.cash >= 1000, did: (was, c) => c.free && c.me.loan < was.me.loan, point: '[data-tab="bank"], [data-repay]:not(:disabled)',
+      { id: 'loan', page: 'bank', title: 'Your loan costs you every year', when: (c) => c.free && c.me.loan > 0 && c.me.cash >= 1000, did: (was, c) => c.free && c.me.loan < was.me.loan, point: '[data-open="bank"], [data-repay]:not(:disabled)',
         text: `New Year takes ${BF.INTEREST}% of it, and you can’t win until it is gone. Pay some back under Bank when you have cash to spare.` },
       { id: 'short', page: 'broke', title: 'You are out of cash', when: (c) => c.settled && c.me.cash <= 0,
         text: 'The bank lends you what you can’t pay. At the most it will lend, you have to sell things at half price.' },
@@ -195,13 +198,13 @@
       ] },
     ],
     steps: [
-      { id: 'hire', page: 'hire', title: 'Machines save you money', when: (c) => c.settled && ((!has(c, 'tractor') && has(c, 'hay')) || (!has(c, 'harvester') && c.grain > 0)) && c.me.pos > 0, tabs: ['farm'],
+      { id: 'hire', page: 'hire', title: 'Machines save you money', when: (c) => c.settled && ((!has(c, 'tractor') && has(c, 'hay')) || (!has(c, 'harvester') && c.grain > 0)) && c.me.pos > 0, tabs: ['home', 'farm'],
         text: 'Without your own tractor or harvester, each harvest that needs one costs you. The closest farmer who has one gets paid.' },
       { id: 'machine', page: 'hire', title: 'You own a machine', when: (c) => c.settled && (has(c, 'tractor') || has(c, 'harvester')),
         text: 'You never pay to use one again. When you are the closest farmer who has it, others pay you to use yours.' },
       { id: 'cattle', page: 'cattle', title: 'Your first cattle', when: (c) => c.settled && has(c, 'cattle') && c.hungry <= 0,
         text: `They pay at the fall cattle sale. Each 10 acres of hay feeds ${BF.HAY_FEEDS} of them.` },
-      { id: 'hungry', page: 'ridges', title: 'You can’t feed all your cattle', when: (c) => c.settled && has(c, 'cattle') && c.hungry > 0, did: (was, c) => c.me.ridges.length > was.me.ridges.length, point: '[data-tab="bank"], [data-rent]:not(:disabled)',
+      { id: 'hungry', page: 'ridges', title: 'You can’t feed all your cattle', when: (c) => c.settled && has(c, 'cattle') && c.hungry > 0, did: (was, c) => c.me.ridges.length > was.me.ridges.length, point: '[data-open="bank"], [data-ridge]:not(.off), [data-rent]',
         text: 'Snow or a heat wave would cost you $100 for each hungry one. More hay feeds them, or rent a ridge under Bank.' },
       { id: 'rented', page: 'ridges', title: 'You rented a ridge', when: (c) => c.settled && c.me.ridges.length > 0,
         text: 'The rent is due again every New Year. Give it back on your turn when you don’t need it.' },
@@ -214,7 +217,7 @@
       { id: 'trading', title: 'Trading', pages: [
         { id: 'trade-offer', title: 'Making an offer', html: () => `
           <p>On your turn, before or after you roll, open <b>Trade</b>:</p>
-          <ol><li>Pick a farmer.</li><li>Choose what you give and what you get. Both of you have to give something.</li><li>Send the offer.</li></ol>
+          <ol><li>Pick a farmer.</li><li>Tap your own cards at the top to give them. Tap what you want under the table. Both of you have to give something.</li><li>Tap a card on the table to take it back. Hold any of them to go faster.</li><li>Send the offer.</li></ol>
           <p>You can trade cash, land, cattle, machines, Deal cards and ridges you rent. Loans can’t be traded, and nobody can have two of the same machine.</p>
           <p>Rolling the die or ending your turn takes your offer back.</p>` },
         { id: 'trade-answer', title: 'Answering an offer', html: () => `
@@ -225,10 +228,10 @@
     steps: [
       { id: 'answer', page: 'trade-answer', title: 'Someone wants to trade', urgent: true, when: (c) => !!c.offer,
         text: 'Accept, say no thanks, or make a counter-offer. You never have to trade.' },
-      { id: 'open-trade', page: 'trade-offer', title: 'Want something they have?', when: (c) => c.free && c.me.year > 1 && c.others.some((f) => f.online), did: opened('trade'), point: '[data-tab="trade"]',
+      { id: 'open-trade', page: 'trade-offer', title: 'Want something they have?', when: (c) => c.free && c.me.year > 1 && c.others.some((f) => f.online), did: opened('trade'), point: '[data-open="trade"]',
         text: 'On your turn you can offer another farmer a trade: cash, land, cattle, machines or Deal cards.' },
       { id: 'trade-table', page: 'trade-offer', title: 'Lay out your offer', when: (c) => c.free && !c.st.offer, tabs: ['trade'], did: (was, c) => !was.st.offer && !!c.st.offer && c.st.offer.from === c.st.you,
-        text: 'Pick a farmer, then choose what you give and what you get. They can accept, refuse or change it.' },
+        text: 'Pick a farmer. Tap your own cards at the top to give them, and tap what you want under the table.' },
     ],
   }];
 

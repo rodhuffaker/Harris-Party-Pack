@@ -10,14 +10,14 @@
   const BF = root.BF || require('./rules.js');
   const count = (own, list) => list.reduce((n, k) => n + own[k], 0);
 
-  // what a step may ask about. st: a 'state' message; tab: the phone's open tab
+  // what a step may ask about. st: a 'state' message; tab: the phone's open screen
   function context(st, tab) {
     const me = st.farms[st.you], mine = st.turn === st.you, playing = st.phase === 'play';
     const mayRoll = playing && mine && !st.busy;
     const free = mayRoll && st.step !== 'harvest';   // may buy, trade and bank
     const offer = st.offer && st.offer.to === st.you ? st.offer : null;
     return {
-      st, me, tab: tab || 'farm', mine, free, offer, busy: !!st.busy, over: !playing,
+      st, me, tab: tab || 'home', mine, free, offer, busy: !!st.busy, over: !playing,
       own: me.own, hand: st.hand || [],
       office: free && st.step === 'office',       // your turn, not rolled yet
       reaping: mayRoll && st.step === 'harvest',     // a harvest is waiting for its own roll

@@ -16,11 +16,14 @@ The first phone in the list is the host (the crown) and can start from their pho
 
 The TV shows the board in 3D: the 52 weeks around the edge (12 a side, with a corner between the seasons), and in the middle a valley laid out like a classic farm board: six farm parcels between a winding river and two dirt roads, wooded grazing ridges down the west side and along the north and south, and the game's sign in the south-east corner. Each farmer gets a parcel, fenced in their color, with a farmhouse, a wind pump and their name on a sign. A farm grows as you buy: rows of wheat and corn that bow in the breeze, baled hay, apple orchards, cattle that wander and graze, a tractor and a harvester by the house. Two windmills turn up on the ridges (the one on Rickety Ridge leans), rabbits look out of their holes in The Burrows, ducks swim on the river, and past the board the countryside runs on, with barns, fields and sheep. Every turn starts in a **bird's eye view** of the whole board, and the die is rolled there. Then the picture cuts straight to the truck and stays with it until it stops, cuts to a farm for each harvest, purchase and bit of weather (New Year gets fireworks), and cuts back to the bird's eye view.
 
-Your phone is the remote: your money, your farm, your Deal cards and the bank. Nothing on the phone shows the board.
+Your phone is the remote: your money, your farm, your Deal cards and the bank. Nothing on the phone shows the board. It is laid out like the [Settlers](settlers.md) phone, in the farm's colors:
 
-- **The die** comes up by itself when your turn starts (and again for a harvest), in a tray that fills the phone under your money. Shake it, then **flick it up off the top of your phone**: it flies onto the TV and tumbles to a stop (how hard and which way you flick decides its flight; the number is decided fairly first). **Or tap to roll** does it for you. Its dots are the color of the farmer whose turn it is, on the phone and on the board. **Buy, trade or bank** puts the tray away first, and **Back to the die** brings it back.
-- **Payouts** (next to your net worth, any time) opens the payout chart: what each crop pays for every number on the die, side by side or for 10 to 60 acres, with your own acres marked.
-- **👀 Look around** (on your turn, between moves; before the roll it's behind **Buy, trade or bank**) turns your phone into a touchpad for the board, with the same gestures as [Settlers](settlers.md): one finger turns the board, two slide and zoom it, a double tap goes between straight above and tilted. **Done** leaves the view where you put it; the next roll and the next turn start from the whole board again. The same gestures work on the big screen itself (a mouse: drag, right-drag to slide, wheel to zoom).
+- **Always at the top:** your name and the date, whose turn it is, the last roll as a small die, and the **?**. Under that, the five things you grow as cards (acres, or head of cattle), then your cash, your loan and what your farm is worth. Only the middle of the screen changes.
+- **The die** comes up by itself when your turn starts (and again for a harvest), in a tray that fills the middle. Shake it, then **flick it up off the top of your phone**: it flies onto the TV and tumbles to a stop (how hard and which way you flick decides its flight; the number is decided fairly first). **Or tap to roll** does it for you. Its dots are the color of the farmer whose turn it is, on the phone and on the board. Over the tray are **Deals**, **Trade** and **Bank**, for before you roll (their back button returns to the die), and **More**, which shows all the buttons.
+- **The buttons:** **Deals**, **Trade**, **Bank**, **My farm**, **Everyone** and **Payouts**, each with a picture of the real 3D models. **End turn** is at the bottom. Off your turn you can still open everything but Trade.
+- **Deals** shows your Deal cards two to a row. Tap one to read it, pay for it, or throw it away. The ridges in the **Bank** open the same way.
+- **Payouts** is the payout chart: what each crop pays for every number on the die, side by side or for 10 to 60 acres, with your own acres marked.
+- **Look around** (on your turn, between moves) turns the middle into a touchpad for the TV's camera, with the same gestures as Settlers: one finger turns the board, two slide and zoom it, a double tap tilts it. **Done** puts the pad away.
 
 **The crops follow each farmer's year.** All winter the wheat and corn fields are stubble. When a truck reaches or passes **Spring Planting**, and has stopped, tractors with seeders plant that farm; the crops then grow with every week the truck drives. Orchards blossom, then have cherries, then apples. At a harvest, after the roll for it, the crop is brought in: combines cut the wheat and corn and fill a grain wagon, the hay is mown and drops out of a baler in round bales (and grows back for the next cutting), the fruit is shaken down into crates, and calves walk up into a cattle trailer. Then a card says how much it paid. A farmer's own tractor or harvester does the work; a farmer without one sees a hired one.
 
@@ -54,7 +57,7 @@ How it works: `js/tabletop.js` has the math (who sits where, which way the board
 
 ## Trading
 
-On your turn, before or after you roll, the **Trade** tab on your phone makes an offer to one other farmer. Each side can put in **cash, land, cattle, machines, Deal cards and rented ridges**, and both have to give something. Loans can't be traded, nobody can end up with two of the same machine, and a ridge's new renter pays its rent from the next New Year.
+On your turn, before or after you roll, **Trade** on your phone makes an offer to one other farmer. What you give and what you get lie on a table: tap your own cards at the top to give them, tap what you want under the table, and tap a card on the table to take it back (hold to go faster). Each side can put in **cash, land, cattle, machines, Deal cards and rented ridges**, and both have to give something. Loans can't be traded, nobody can end up with two of the same machine, and a ridge's new renter pays its rent from the next New Year.
 
 - The other farmer's phone opens the offer: **Accept**, **Counter-offer** (change anything and send it back) or **No thanks**. The board shows the offer while it's open.
 - Rolling or ending your turn takes the offer back, so nobody ever has to wait for an answer.
@@ -89,7 +92,7 @@ They work as in [Settlers](settlers.md#the-tutorial-and-the-playbook), with Farm
 - **Can't pay a bill?** The bank lends what it can, then you sell to the bank at **half price** (cattle first, then hay, machines, wheat, corn, orchard). If there's nothing left, the bank carries the debt.
 - **Machines:** without a tractor you hire one for each hay cutting ($300 a field); without a harvester you hire one for wheat and corn ($600 a field). The money goes to the closest farmer who owns that machine (their truck's distance round the board, either way; a tie goes to whoever plays next), or to the bank if nobody does.
 - **Cattle** need grazing: each 10 acres of hay feeds 20 head, and each ridge you rent feeds more. When you get snowed in (January) or hit a heat wave (July), every head you can't feed costs $100.
-- **Ridges** (rent them on the phone's Bank tab, on your turn): The Burrows 20 head for $2,000 a year, Rickety Ridge 30 for $3,000, Knobby Downs 40 for $4,000, South Slope 50 for $5,000. One farmer per ridge; you pay when you take it and again every New Year; give it back any time on your turn. Rented, not owned, so it doesn't count in net worth. All four start the game as forest. The first time anybody rents one, the trees come down one after another and grass comes up; then your flag goes up and your cattle graze there. It stays pasture for the rest of the game, whoever has it.
+- **Ridges** (rent them on the phone's Bank screen, on your turn): The Burrows 20 head for $2,000 a year, Rickety Ridge 30 for $3,000, Knobby Downs 40 for $4,000, South Slope 50 for $5,000. One farmer per ridge; you pay when you take it and again every New Year; give it back any time on your turn. Rented, not owned, so it doesn't count in net worth. All four start the game as forest. The first time anybody rents one, the trees come down one after another and grass comes up; then your flag goes up and your cattle graze there. It stays pasture for the rest of the game, whoever has it.
 
 | Crop | Worth | Harvest per field (die 1 to 6) |
 |---|---|---|
@@ -111,6 +114,7 @@ They work as in [Settlers](settlers.md#the-tutorial-and-the-playbook), with Farm
 - `web/games/farms/js/view/season.js` says how each crop looks in each week (tested in `test/farms/season.test.js`), `farmyard.js` draws it and `fieldwork.js` plays the planting and the harvests. The seeder, baler, mower, wagon, trailer, seedlings, hay and fruit are Blender models: change `tools/farms/scenery/harvest.py` and run it again.
 - The cows, corn, farmhouse, machines and trucks are Blender models: change `tools/farms/scenery/farm.py` and run it again (`pip install bpy`). The wheat, trees, bales, barn, windmill, sheep and rocks are Settlers' own models, loaded from that game's folder, so changing them there changes them here too.
 
+- The pictures on the phone (`pad/pics/`) are taken of those models by `node tools/farms/phone-pictures.js`; run it again after changing a model or the farmers' colors.
 - The sound effects and the music are put together by `tools/farms/sounds/build.py`, from the free recordings listed in `web/games/farms/sounds/CREDITS.md`. A new sound goes there and in `TAKES` at the top of `js/sounds.js`; `test/farms/sounds.test.js` checks that they match.
 
 Open the TV page with `?fast=10` to speed every animation up ten times. A screen that can't keep up is given less to draw, step by step (a softer picture, then no distant trees and barns, then no shadows); `?fine` turns that off.
@@ -138,7 +142,8 @@ web/games/farms/
   js/shots.js      where the camera goes for the bird's eye view (tested)
   js/dicepath.js   the die's flight (shared idea with Settlers)
   js/vendor/       three.js
-  pad/             the phone page (dice tray, Look around touchpad); trade.js is the Trade tab,
-                   payouts.js the payout chart; book.js and book.css are the ? button, the
-                   playbook and the tutorial box
+  pad/             the phone page (pad.js, pad.css: the layout follows settlers/pad/); trade.js and
+                   trade.css are the trading table, payouts.js the payout chart, pics.js the
+                   pictures in pics/; book.js and book.css are the ? button, the playbook and
+                   the tutorial box
 ```

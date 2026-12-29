@@ -15,7 +15,6 @@
     let at = null;      // null: closed; 'home', 'tutor', or a chapter's id
     let was = null;     // the moment before this one
     let step = null;    // the step in the box
-    let shown = '';     // the last step the screen scrolled up for
     const glow = document.head.appendChild(document.createElement('style'));
 
     // redrawn only when it changes, so a finger on a button isn't interrupted
@@ -96,9 +95,8 @@
       step = c && !at ? tutor.next(c) : null;
       $('coach').classList.toggle('hidden', !step);
       fill($('coach'), step ? `<div class="coach-in" role="status"><b>${step.title}</b><p>${step.text}</p><div><button data-coach="ok">Got it</button><button class="plain" data-coach="more">Read more</button></div></div>` : '');
-      if (step && step.key !== shown) { shown = step.key; $('game').scrollTop = 0; }
-      // (with the die up, whatever is under it is reached through its button)
-      const css = step && step.point ? `#game :is(${step.point})${/tray|payouts/.test(step.point) ? '' : ', #game.rolling #tray-back'} { animation: point 1.5s ease-in-out infinite; }` : '';
+      // (with the die up, whatever has no button over it is reached through More)
+      const css = step && step.point ? `#game :is(${step.point})${/"pay"/.test(step.point) ? ', #game [data-open="more"]' : ''} { animation: point 1.5s ease-in-out infinite; }` : '';
       if (glow.textContent !== css) glow.textContent = css;
     }
     $('coach').addEventListener('click', (e) => {

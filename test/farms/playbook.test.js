@@ -41,7 +41,7 @@ test('ids are used once, and every step and tab opens a page that exists', () =>
     assert.equal(new Set(p.steps.map((s) => s.id)).size, p.steps.length, p.id);
     for (const s of p.steps) assert.ok(PLAYBOOK.page(s.page), `${p.id}/${s.id} -> ${s.page}`);
   }
-  for (const tab of ['farm', 'deals', 'trade', 'bank', 'all']) assert.ok(PLAYBOOK.page(PLAYBOOK.tabPage(tab)), tab);
+  for (const tab of ['farm', 'deals', 'trade', 'bank', 'all', 'pay']) assert.ok(PLAYBOOK.page(PLAYBOOK.tabPage(tab)), tab);
 });
 
 test('pages read properly before and during a game, and never mention a tablet or a TV', () => {
@@ -59,7 +59,7 @@ test('steps come up as a game goes by, in words that make sense', () => {
     tutor.hear(switches(true));
     let was = null;
     for (let i = 0; i < 8000 && g.phase !== 'over'; i++) {
-      const c = look(g, 0, 'farm');
+      const c = look(g, 0, 'home');
       if (was) tutor.watch(was, c);
       was = c;
       assert.ok(PLAYBOOK.page(TUTOR.pageNow(c)));
@@ -86,7 +86,7 @@ test('steps for an offer and an open Trade tab', () => {
   t.hear(Object.assign(switches(false), { trade: true }));
   assert.equal(t.next(look(g, 1, 'trade')).key, 'trade/trade-table');
   assert.ok(g.propose(1, 0, { cash: 1000 }, { hay: 1 }));
-  assert.equal(t.next(look(g, 0, 'farm')).key, 'trade/answer');
+  assert.equal(t.next(look(g, 0, 'home')).key, 'trade/answer');
 });
 
 test('rolling ends the step about rolling', () => {

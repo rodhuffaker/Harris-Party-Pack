@@ -1,0 +1,65 @@
+/* Game of Farms — trading on the phone (trade.js), laid out like Settlers': cards on a table,
+   under the farm. It fits between the farm and the buttons, and gives way (cqh: 1% of the
+   middle's height) as that space gets shorter. */
+.mid.fit { display: flex; flex-direction: column; container-type: size; padding-bottom: 6px; }
+.trade { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 9px; gap: clamp(4px, 1.9cqh, 10px); }
+.trade > * { flex: none; }
+.trade .nav { margin: 0; }
+.tt-label { font-weight: 800; font-size: 15px; line-height: 1.2; color: var(--dim); }
+.tt { position: relative; display: grid; grid-template-columns: 1fr 1fr; padding: 7px 0 6px; border-radius: 20px; background: var(--paper); box-shadow: inset 0 0 0 2px var(--line); text-align: center; }
+.trade > .tt { flex: 1 1 120px; min-height: 104px; max-height: 250px; }
+.tt-half { min-height: 0; display: flex; flex-direction: column; }
+.tt-half + .tt-half { border-left: 2px solid var(--line); }
+.tt-half > small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 700; font-size: 13px; line-height: 1.2; padding: 0 6px; }
+.tt-pile { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-wrap: wrap; justify-content: center; align-content: safe center; gap: 5px; padding: 4px 18px 4px 10px; }
+.tt-half + .tt-half .tt-pile { padding: 4px 10px 4px 18px; }
+.tt-card {
+  flex: none; width: 56px; height: 62px; padding: 2px; border-radius: 11px; color: #fff; text-shadow: 0 1px 3px #000b; box-shadow: inset 0 0 0 3px #ffffff59, 0 3px 7px #0004;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 12.5px; font-weight: 800; line-height: 1.1; touch-action: none; animation: tt-lay .18s ease-out;
+}
+.tt-card .ico { width: 28px; height: 28px; }
+.tt-card .emo { font-size: 24px; line-height: 1.1; }
+.tt-card.named { font-size: 10.5px; font-weight: 700; }
+.tt-card.named span:last-child { max-height: 2.2em; overflow: hidden; }
+.res-cash { background: linear-gradient(160deg, #5c9a5f, #2f6b3a); }
+.res-tractor, .res-harvester, .res-ridge { background: linear-gradient(160deg, #6f93a8, #44687c); }
+.res-deal { background: linear-gradient(160deg, #a94c43, #7d2119); }
+.asking .tt-card { width: 68px; height: 80px; font-size: 14px; }
+.asking .tt-card.named { font-size: 11.5px; }
+@keyframes tt-lay { from { translate: 0 -14px; } }
+.tt-swap { position: absolute; left: 50%; top: 50%; width: 34px; height: 34px; margin: -17px 0 0 -17px; pointer-events: none; }
+.tt-swap svg { display: block; }
+.tt-wants { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.tt-want { padding: 0 2px; height: clamp(38px, 12cqh, 56px); border-radius: 12px; color: #fff; text-shadow: 0 1px 3px #000b; box-shadow: inset 0 0 0 3px #ffffff59, 0 3px 6px #0003; display: flex; align-items: center; justify-content: center; gap: 3px; font-weight: 800; font-size: 15px; touch-action: none; }
+.tt-want .ico { width: 24px; height: 24px; }
+.tt-want.off { opacity: .4; }
+.tt-want:active, .tt-more button:active, .tt-with button:active { transform: translateY(2px); }
+/* cash, machines, ridges and Deal cards: a row that slides sideways when there are many */
+.tt-more { display: flex; gap: 6px; overflow-x: auto; margin: 0 -12px; padding: 0 12px 2px; scrollbar-width: none; }
+.tt-more::-webkit-scrollbar { display: none; }
+.tt-more button { flex: none; height: clamp(38px, 9.5cqh, 44px); padding: 0 11px; border-radius: 12px; background: var(--paper); box-shadow: inset 0 0 0 2px var(--line); font-weight: 700; font-size: 15px; white-space: nowrap; display: flex; align-items: center; gap: 6px; }
+.tt-more button[data-hold] { touch-action: pan-x; }
+.tt-more .ico { width: 24px; height: 24px; }
+.tt-more button[aria-pressed="true"] { background: #fbe6a6; box-shadow: inset 0 0 0 3px var(--gold); }
+.tt-more button.off { opacity: .45; }
+.tt-with { display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: 8px; }
+.tt-with button { height: clamp(38px, 11cqh, 54px); padding: 0 4px; border-radius: 14px; background: var(--paper); box-shadow: inset 0 0 0 2px var(--line); font-weight: 800; font-size: 14.5px; line-height: 1.2; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; }
+.tt-with button.on { background: #fbe6a6; box-shadow: 0 0 0 3px var(--gold); }
+.tt-with .nm { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tt-foot { display: grid; gap: 10px; }
+.tt-two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.tt-two .big { padding-inline: 6px; }
+.tt-wait { margin: 0; padding: 14px; text-align: center; font-weight: 800; border-radius: 16px; background: #fbe6a6; }
+.tt-said { margin: 0; padding: 8px 14px; border-radius: 12px; background: var(--paper); color: var(--bad); font-weight: 700; text-align: center; }
+.trade.asking > .tt { flex-grow: 1; max-height: 300px; }
+/* a short middle: the words that only name a row go */
+@container (max-height: 400px) { .trade > .tt-label { display: none; } }
+@container (max-height: 330px) {
+  .trade > .tt { min-height: 94px; border-radius: 16px; padding: 4px 0; }
+  .tt-card, .asking .tt-card { width: 52px; height: 46px; font-size: 11.5px; }
+  .tt-card.named, .asking .tt-card.named { font-size: 9.5px; }
+  .tt-card .ico { width: 20px; height: 20px; }
+  .tt-card .emo { font-size: 16px; }
+}
+@media (max-height: 700px) { .tt-foot { gap: 8px; } .tt-foot .big { padding: 11px 6px; font-size: 17px; } }
+@media (prefers-reduced-motion: reduce) { .tt-card { animation: none; } }
