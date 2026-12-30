@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>Tidefall</title>
+<link rel="stylesheet" href="../../shared/pack.css">
+<link rel="stylesheet" href="../settlers/css/tablet.css">
+<link rel="stylesheet" href="css/cards.css">
+<link rel="stylesheet" href="css/tv.css">
+</head>
+<body>
+<canvas id="world"></canvas>
+<div id="hud"></div>
+<div id="gauge" class="hidden" role="img"></div>
+
+<section id="lobby" class="card lobby">
+  <h1 class="logo">Tidefall</h1>
+  <p class="tag">The island is sinking. Work together to find its four treasures and fly home before the sea takes the last of it.</p>
+  <div class="join">
+    <canvas id="qr" width="200" height="200"></canvas>
+    <div>
+      <h2>Scan to join</h2>
+      <p>Phones on the same Wi-Fi scan the code, or open:</p>
+      <p id="join-url" class="url">…</p>
+      <p id="join-warn" class="warn hidden">Phones can't join from this window. Start the pack with <b>start-game</b> so the phone server runs.</p>
+    </div>
+  </div>
+  <div class="opts"><div class="opt" id="levels"><span>The sea</span></div></div>
+  <div class="go-row">
+    <span class="count">Players <b id="count">0 / 4</b></span>
+    <button id="add-cpu" class="pack-big quiet">Add CPU</button>
+    <button id="start" class="pack-big" disabled data-first>Start</button>
+  </div>
+  <p class="hint" id="start-hint"></p>
+</section>
+
+<section id="resume" class="card small hidden">
+  <h2>Pick up where you left off?</h2>
+  <p>A game was going with <b id="resume-who"></b>. Phones rejoin by themselves.</p>
+  <div class="pack-row"><button id="resume-yes" class="pack-big" data-first>Resume game</button><button id="resume-no" class="pack-big quiet">New game</button></div>
+</section>
+
+<section id="over" class="card small hidden">
+  <h2 id="over-title"></h2>
+  <p id="over-why"></p>
+  <div id="over-haul" class="haul"></div>
+  <div id="over-buttons"></div>
+</section>
+
+<template id="rules">
+  <p>Everyone plays on the same side. Claim all <b>four treasures</b>, gather on <b>Cloudbreak Terrace</b>, and play an <b>Airlift</b> to fly home together.</p>
+  <h3>Your turn</h3>
+  <ol>
+    <li><b>Up to 3 actions,</b> in any mix:
+      <ul>
+        <li><b>Move</b> to the next tile: up, down, left or right.</li>
+        <li><b>Shore up</b> a flooded tile, yours or one beside it. It turns dry side up again.</li>
+        <li><b>Give</b> a treasure card to someone on your tile.</li>
+        <li><b>Claim a treasure:</b> on one of its two tiles, hand in 4 of its cards. A flooded tile will do.</li>
+      </ul></li>
+    <li><b>Draw 2 cards,</b> one at a time. You can hold 5. With more, play a special card or discard.</li>
+    <li><b>Turn over flood cards,</b> as many as the tide gauge says (2 to 5). A dry place floods. A flooded one sinks for good.</li>
+  </ol>
+  <h3>Cards</h3>
+  <ul>
+    <li><b>High Tide:</b> the gauge goes up a mark, and the places that flooded lately go back on top of the flood cards.</li>
+    <li><b>Seawall:</b> shore up any one tile. <b>Airlift:</b> fly everyone on one tile to another tile. Both can be played at any time, on anyone's turn, and cost no action.</li>
+  </ul>
+  <h3>Adventurers</h3>
+  <ul id="rules-roles"></ul>
+  <h3>If your tile sinks</h3>
+  <p>You swim to a tile next to it. If there is none, you are lost, and so is the game.</p>
+  <h3>The game is lost when</h3>
+  <ul>
+    <li>both tiles of a treasure you don't have yet have sunk,</li>
+    <li>Cloudbreak Terrace has sunk,</li>
+    <li>somebody has nowhere to swim to, or</li>
+    <li>the tide gauge reaches the top.</li>
+  </ul>
+</template>
+
+<script src="../../shared/qrcode.js"></script>
+<script src="../../shared/pack.js"></script>
+<script src="../../shared/tvremote.js"></script>
+<script src="../../shared/music.js"></script>
+<script src="js/songs.js"></script>
+<script src="js/tiles.js"></script>
+<script src="js/rules.js"></script>
+<script src="js/cpu.js"></script>
+<script src="js/cards.js"></script>
+<script src="../settlers/js/edges.js"></script>
+<script src="../settlers/js/rig.js"></script>
+<script src="../settlers/js/aim.js"></script>
+<script src="js/table.js"></script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

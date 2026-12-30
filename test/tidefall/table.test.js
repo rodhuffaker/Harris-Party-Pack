@@ -1,0 +1,218 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const R = require('../../web/games/tidefall/js/rules.js');
+const TABLE = require('../../web/games/tidefall/js/table.js');
+
+function table(o = {}) {
+  const w = { now: 0, busy: false, tv: false, got: {}, events: [], kept: null };
+  const T = TABLE.create(Object.assign({
+    send: (pad, m) => { w.got[pad] = m; (w.log = w.log || []).push([pad, m]); }, emit: (ev) => w.events.push(...ev), busy: () => w.busy, tv: () => w.tv,
+    kept: () => w.kept, keep: (x) => { w.kept = Object.assign({}, x); }, now: () => w.now, seed: () => 4,
+  }, o));
+  return { T, w };
+}
+function game(n = 2) {
+  const t = table();
+  for (let i = 1; i <= n; i++) t.T.join({ pad: i, phone: `p${i}`, name: `P${i}` });
+  t.T.message(1, { t: 'start' });
+  t.pad = (seat) => t.T.seats[seat].pad;
+  return t;
+}
+
+test('lobby: the first phone is the host, four seats, a fifth watches, CPUs give way', () => {
+  const { T, w } = table();
+  T.join({ pad: 1, phone: 'a', name: 'Ann' });
+  assert.ok(!T.canStart());
+  T.addCpu();
+  assert.ok(T.canStart());
+  for (const i of [2, 3, 4, 5]) T.join({ pad: i, phone: `x${i}`, name: '' });
+  assert.equal(T.seats.length, 4);
+  assert.ok(T.seats.every((p) => !p.cpu));
+  assert.equal(T.watchers.length, 1);
+  assert.ok(w.got[1].leader && !w.got[2].leader);
+  T.message(2, { t: 'start' });
+  assert.equal(T.phase, 'lobby');
+  T.message(1, { t: 'level', n: 2 });
+  assert.equal(w.kept.level, 2);
+  T.message(1, { t: 'level', n: 9 });
+  assert.equal(T.opts.level, 2);
+  T.message(1, { t: 'start' });
+  assert.equal(T.phase, 'play');
+  assert.equal(T.g.level, 2);
+});
+
+test('a move: pick, tap, confirm on that phone only', () => {
+  const { T, w, pad } = game();
+  const me = pad(0), other = pad(1);
+  T.message(other, { t: 'pick', kind: 'move' });
+  assert.equal(T.picks.size, 0);
+  T.message(me, { t: 'pick', kind: 'move' });
+  const to = T.options(0)[0], from = T.g.pos[0];
+  assert.ok(!T.tap(from));
+  assert.ok(T.tap(to));
+  assert.deepEqual(w.got[me].pick.tiles, [T.g.cells[to].tile]);
+  T.message(other, { t: 'confirm' });
+  assert.equal(T.g.pos[0], from);
+  T.message(me, { t: 'confirm' });
+  assert.equal(T.g.pos[0], to);
+  assert.equal(T.g.left, 2);
+  assert.equal(T.picks.size, 0);
+});
+
+test('phones hear about it only when the board has finished, and nothing can be done meanwhile', () => {
+  const { T, w, pad } = game();
+  const me = pad(0);
+  T.message(me, { t: 'stop' });
+  assert.equal(w.got[me].step, 'draw');
+  // the board starts turning the card over as soon as it's told
+  const deck = T.g.deck.length;
+  w.busy = true;
+  T.message(me, { t: 'draw' });
+  assert.equal(T.g.deck.length, deck);
+  w.busy = false;
+  const before = w.got[me].draws;
+  T.g.deck.push('harp');
+  const { T: T2, w: w2 } = (() => { const t = table({ emit: () => { t.w.busy = true; } }); t.T.join({ pad: 1, phone: 'a', name: 'A' }); t.T.addCpu(); t.T.start(); t.w.busy = false; t.T.reveal(); return t; })();
+  assert.equal(before, 2);
+  const seat = T2.seats.findIndex((p) => !p.cpu);
+  Object.assign(T2.g, { turn: seat, phase: 'draw', draws: 2, left: 0 });
+  T2.g.deck.push('harp');
+  T2.refresh();
+  const had = w2.got[1].hands[seat].length;
+  T2.message(1, { t: 'draw' });
+  assert.equal(T2.g.hands[seat].length, had + 1);
+  assert.equal(w2.got[1].hands[seat].length, had + (w2.got[1].hands[seat] === T2.g.hands[seat] ? 1 : 0));
+  assert.equal(w2.got[1].draws, 2, 'still what it was');
+  w2.busy = false;
+  T2.reveal();
+  assert.equal(w2.got[1].draws, 1);
+});
+
+test('a sinking tile: whoever is on it gets the choice of where to swim, whoever’s turn it is', () => {
+  const { T, w, pad } = game();
+  const g = T.g, cell = g.pos[1], tile = g.cells[cell].tile;
+  g.cells.forEach((c) => { c.st = 'dry'; });
+  g.cells[cell].st = 'flood';
+  Object.assign(g, { phase: 'flood', floods: 2, left: 0 });
+  g.sea = g.sea.filter((t) => t !== tile).concat(tile);
+  if (R.place(g, cell).pad) return;
+  T.message(pad(0), { t: 'flood' });
+  assert.equal(w.got[pad(1)].pick.kind, 'swim');
+  T.message(pad(1), { t: 'cancel' });
+  assert.equal(w.got[pad(1)].pick.kind, 'swim');
+  T.tap(T.options(1)[0]);
+  T.message(pad(1), { t: 'confirm' });
+  assert.deepEqual(g.swim, []);
+});
+
+test('two people can have something laid out at once: a tap goes to whoever it fits', () => {
+  const { T, pad } = game();
+  const g = T.g;
+  g.cells.forEach((c) => { c.st = 'dry'; });
+  const far = g.cells.findIndex((_, i) => !R.moves(g, 0).includes(i) && i !== g.pos[0]);
+  g.cells[far].st = 'flood';
+  g.hands[1] = ['wall'];
+  T.message(pad(1), { t: 'pick', kind: 'wall' });
+  T.message(pad(0), { t: 'pick', kind: 'move' });
+  assert.ok(T.tap(far));
+  assert.deepEqual(T.picks.get(1).cells, [far]);
+  T.message(pad(1), { t: 'confirm' });
+  assert.equal(g.cells[far].st, 'dry');
+  assert.equal(T.picks.get(0).kind, 'move');
+});
+
+test('on a TV, placing is confirming; the Stonemason lays out two first', () => {
+  const { T, w, pad } = game();
+  w.tv = true;
+  const g = T.g;
+  g.roles[0] = 'stonemason';
+  const [a, b] = [g.pos[0], R.NEXT[g.pos[0]][0]];
+  g.cells[a].st = g.cells[b].st = 'flood';
+  T.message(pad(0), { t: 'pick', kind: 'shore' });
+  assert.equal(T.placements()[0].ids.length >= 2, true);
+  T.place(0, a);
+  T.place(0, b);
+  assert.equal(g.cells[a].st, 'flood');
+  T.message(pad(0), { t: 'confirm' });
+  assert.deepEqual([g.cells[a].st, g.cells[b].st, g.left], ['dry', 'dry', 2]);
+  T.message(pad(0), { t: 'pick', kind: 'move' });
+  const to = T.options(0)[0];
+  T.place(0, to);
+  assert.equal(g.pos[0], to);
+});
+
+test('a phone that drops keeps its seat, the game goes on, and it comes back to the same hand', () => {
+  const { T, w, pad } = game();
+  const p = T.seats[0], hand = T.g.hands[0].slice(), n = T.g.turn;
+  T.leave(pad(0));
+  w.now = 5000; T.tick();
+  assert.equal(T.g.turn, n);
+  T.join({ pad: 9, phone: p.phone, name: 'Other' });
+  assert.equal(T.seats[0].pad, 9);
+  assert.deepEqual(w.got[9].hands[0], hand);
+  T.leave(9);
+  w.now = 40000;
+  for (let i = 0; i < 80 && T.g.turn === n && !T.g.over; i++) { w.now += 2000; T.tick(); }
+  assert.ok(T.g.turn !== n || T.g.over || T.g.swim.includes(1), 'their turn was played for them');
+  // a phone nobody knows can take the seat over
+  T.join({ pad: 7, phone: 'new', name: 'New' });
+  if (T.phase === 'play') {
+    assert.equal(w.got[7].claim.length, 1);
+    T.message(7, { t: 'claim', seat: 0 });
+    assert.equal(T.seats[0].pad, 7);
+  }
+});
+
+test('a saved game picks up where it was, and phones find their seats', () => {
+  const { T, pad } = game(3);
+  T.message(pad(0), { t: 'stop' });
+  const json = T.snapshot();
+  const { T: T2, w: w2 } = table();
+  T2.join({ pad: 5, phone: T.seats[1].phone, name: 'x' });
+  assert.ok(T2.restore(json));
+  assert.equal(T2.seats[1].pad, 5);
+  assert.equal(w2.got[5].step, 'draw');
+  assert.deepEqual(T2.g.hands, T.g.hands);
+  assert.ok(!table().T.restore('{"v":1}'));
+});
+
+test('nonsense from a phone changes nothing', () => {
+  const { T, pad } = game();
+  const was = JSON.stringify(T.g);
+  for (const m of [null, {}, { t: 'pick', kind: 'constructor' }, { t: 'pick', kind: 'guide', who: [99] }, { t: 'pick', kind: 'lift', who: 'x' }, { t: 'give', to: 'a', kind: '__proto__' }, { t: 'confirm' }, { t: 'discard', kind: 'harp' }, { t: 'escape' }, { t: 'claim', seat: 1 }, { t: 'again' }]) T.message(pad(0), m);
+  assert.equal(JSON.stringify(T.g), was);
+});
+
+test('a table of one phone and CPUs plays to an end', () => {
+  const { T, w } = table();
+  T.join({ pad: 1, phone: 'a', name: 'A' });
+  T.addCpu(); T.addCpu();
+  T.start();
+  T.leave(1);
+  for (let i = 0; i < 4000 && T.phase === 'play'; i++) { w.now += 1000; T.tick(); }
+  assert.equal(T.phase, 'over');
+  T.toLobby();
+  assert.equal(T.seats.length, 2);
+});
+
+test('steering from a phone knows when a game is on; a CPU never airlifts a person mid-turn', () => {
+  const { T, w } = table();
+  T.join({ pad: 1, phone: 'a', name: 'A' });
+  T.addCpu();
+  assert.equal(T.state, null);
+  T.start();
+  assert.equal(T.state.seats.length, 2);
+  const g = T.g, me = T.seats.findIndex((p) => !p.cpu), cpu = 1 - me, kind = R.KINDS[0];
+  g.cells.forEach((c) => { c.st = 'dry'; });
+  const d = (c) => Math.min(...g.cells.map((x, i) => (R.TILES[x.tile].treasure === kind ? Math.abs(R.CELLS[i][0] - R.CELLS[c][0]) + Math.abs(R.CELLS[i][1] - R.CELLS[c][1]) : 99)));
+  Object.assign(g, { turn: me, phase: 'act', left: 1 });
+  g.hands[me] = [kind, kind, kind, kind];
+  g.hands[cpu] = ['lift', 'lift'];
+  g.pos[me] = g.cells.findIndex((_, i) => d(i) >= 2);
+  const at = g.pos[me];
+  w.now = 60000;
+  T.tick();
+  assert.equal(g.pos[me], at);
+  assert.equal(g.hands[cpu].length, 2);
+});

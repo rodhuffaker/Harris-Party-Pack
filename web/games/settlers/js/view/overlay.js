@@ -19,6 +19,7 @@ export function cardsText(cards) {
 }
 
 // hud: the layer over the canvas. on: { move(seat, edge, pos), drop(seat), badge(seat, choice) }
+// and, for another game's name tags (Tidefall's): stats(entry) -> what goes under the name
 export function createOverlay(hud, on) {
   const anchors = new Map(); // seat -> { anchor, tag, edge }
   let mode = 'lobby';
@@ -103,7 +104,8 @@ export function createOverlay(hud, on) {
         const x = el('button', 'drop', '✕');
         x.setAttribute('aria-label', `Remove ${e.name}`);
         t.appendChild(x);
-      } else if (!e.removed) {
+      } else if (on.stats) t.appendChild(on.stats(e));
+      else if (!e.removed) {
         const row = el('div', 'stats');
         const vp = el('span', 'vp');
         vp.appendChild(el('b', '', String(e.vp)));

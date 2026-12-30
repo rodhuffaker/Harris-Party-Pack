@@ -61,8 +61,9 @@ export function offTile(x, z) {
   return Math.min(seg(side, 0, side, SHORE / 2), seg(side, SHORE / 2, 0, SHORE));
 }
 // a map of it for a set of land tiles ([x, z] of each): the true distance to the nearest, and
-// a rounder one that runs smoothly across bays, for the color of the shallows
-export function coastMap(land, size = 160) {
+// a rounder one that runs smoothly across bays, for the color of the shallows. off: how far a
+// spot is from one tile, for a board with tiles of another shape (Tidefall's are square)
+export function coastMap(land, size = 160, off = offTile) {
   const reach = land.reduce((m, [x, z]) => Math.max(m, Math.abs(x), Math.abs(z)), 0) + FAR + 1;
   const near = new Float32Array(size * size).fill(FAR), round = new Float32Array(size * size);
   for (let j = 0; j < size; j++) {
@@ -71,7 +72,7 @@ export function coastMap(land, size = 160) {
       let d = FAR, sum = 0;
       for (const [lx, lz] of land) {
         if (Math.abs(lx - x) > FAR + 1.1 || Math.abs(lz - z) > FAR + 1.1) continue;
-        const o = offTile(x - lx, z - lz);
+        const o = off(x - lx, z - lz);
         d = Math.min(d, o);
         sum += Math.exp(-o * 3.2);
       }
@@ -160,8 +161,8 @@ export function createOcean(world) {
   };
 
   let coast = null;
-  function setCoast(land) {
-    const m = coastMap(land), data = new Uint16Array(m.size * m.size * 2);
+  function setCoast(land, off) {
+    const m = coastMap(land, 160, off), data = new Uint16Array(m.size * m.size * 2);
     for (let i = 0; i < m.size * m.size; i++) {
       data[i * 2] = THREE.DataUtils.toHalfFloat(m.near[i]);
       data[i * 2 + 1] = THREE.DataUtils.toHalfFloat(m.round[i]);
