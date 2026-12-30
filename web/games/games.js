@@ -80,4 +80,15 @@ window.PACK_GAMES = [
     cover: 'games/speedybois/cover.svg',
     box: { bg: '#7a1420', edge: '#2b1036', ink: '#f2b630', font: "Limelight, Bungee, Rubik, sans-serif" },
   },
+  {
+    id: 'tidefall',
+    title: 'Tidefall',
+    kind: 'Co-op sinking island game',
+    players: [2, 4],
+    minutes: '20–40',
+    tagline: 'Four treasures, one helicopter, and an island that won’t be there much longer.',
+    about: 'Everyone plays on the same side. Move over the island, shore up the tiles the sea has reached, and hand each other cards until somebody can claim a treasure. After every turn the water takes a little more. Get all four treasures and fly home together before the island is gone. Your phone holds your cards. CPU players can fill empty seats.',
+    cover: 'games/tidefall/cover.svg',
+    box: { bg: '#17607f', edge: '#0c3a56', ink: '#dff6ff', font: 'Bungee, Rubik, sans-serif' },
+  },
 ];

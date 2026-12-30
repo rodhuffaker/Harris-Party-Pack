@@ -33,10 +33,6 @@
     boxes.appendChild(b);
   });
   // room for what's next
-  const slot = document.createElement('div');
-  slot.className = 'slot';
-  slot.innerHTML = '<span>Room for the next game</span>';
-  boxes.appendChild(slot);
 
   function pick(i) {
     picked = i;

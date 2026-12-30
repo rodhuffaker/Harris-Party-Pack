@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0f3b52">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg">
+<title>Tidefall</title>
+<!-- the phone is laid out as in Settlers, with its styles; pad.css is what's Tidefall's own -->
+<link rel="stylesheet" href="../../settlers/pad/pad.css">
+<link rel="stylesheet" href="../../settlers/pad/touch.css">
+<link rel="stylesheet" href="../css/cards.css">
+<link rel="stylesheet" href="pad.css">
+</head>
+<body>
+
+<section id="join" class="screen">
+  <h1 class="logo">Tidefall</h1>
+  <p class="lead">Your phone holds your cards.</p>
+  <form id="join-form">
+    <label for="name">Your name</label>
+    <input id="name" maxlength="16" autocomplete="nickname" placeholder="Name" required>
+    <button class="big" type="submit">Join</button>
+  </form>
+</section>
+
+<section id="wait" class="screen hidden">
+  <h1 class="logo">Tidefall</h1>
+  <p class="you-line"><span id="you-dot" class="dot"></span><span id="you-text"></span></p>
+  <form id="rename-form" class="rename">
+    <input id="rename" maxlength="16" aria-label="Change your name">
+    <button type="submit" class="small">Change name</button>
+  </form>
+  <ol id="wait-seats" class="seats"></ol>
+  <div id="wait-levels" class="levels hidden"></div>
+  <p id="wait-text" class="lead"></p>
+  <button id="wait-start" class="big hidden">Start</button>
+</section>
+
+<section id="ask" class="screen hidden">
+  <h1 class="logo">Tidefall</h1>
+  <h2>Are you one of these?</h2>
+  <p class="lead">A game is going. Tap a name to play on for them.</p>
+  <div id="ask-list" class="ask-list"></div>
+  <button id="ask-none" class="big quiet">None of these, just watch</button>
+</section>
+
+<section id="watch" class="screen hidden">
+  <h1 class="logo">Tidefall</h1>
+  <h2>Watching</h2>
+  <p class="lead">This game is already going and all the seats are taken.</p>
+</section>
+
+<section id="msg" class="screen hidden">
+  <h1 class="logo">Tidefall</h1>
+  <h2 id="msg-title"></h2>
+  <p id="msg-text" class="lead"></p>
+  <button id="msg-retry" class="big">Join again</button>
+</section>
+
+<section id="game" class="game hidden">
+  <header class="top">
+    <span id="me-dot" class="dot"></span><b id="me-name"></b>
+    <span id="status" class="status"></span>
+  </header>
+  <!-- the treasure cards stay here whatever the middle of the screen shows -->
+  <div id="hand" class="hand"></div>
+  <div id="goods" class="goods"></div>
+  <div id="body" class="body">
+    <div id="mid" class="mid"></div>
+    <div id="foot" class="foot"></div>
+    <!-- when nobody can touch the board: this phone moves the view and the pieces -->
+    <div id="touch" class="touch hidden">
+      <div id="touch-head" class="touch-head"></div>
+      <div id="touchpad" class="touchpad" aria-label="Touchpad: slide a finger to move, two fingers to zoom"><span id="touch-art" class="touch-art"></span></div>
+      <div id="touch-foot" class="touch-foot"></div>
+    </div>
+  </div>
+</section>
+
+<button id="help" class="help" aria-label="How to play" aria-expanded="false">?</button>
+<div id="book" class="tf-book hidden" role="dialog" aria-label="How to play"></div>
+<div id="offline" class="offline hidden">Reconnecting…</div>
+<div id="toast" class="toast"></div>
+
+<script src="../../../shared/phone.js"></script>
+<script src="../../../shared/remote.js"></script>
+<script src="../js/tiles.js"></script>
+<script src="../js/rules.js"></script>
+<script src="../js/cards.js"></script>
+<script src="../../settlers/js/rig.js"></script>
+<script src="../../settlers/pad/touch.js"></script>
+<script src="pad.js"></script>
+</body>
+</html>

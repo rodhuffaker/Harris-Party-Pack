@@ -1,0 +1,35 @@
+/* Tidefall — the board's screen. The table, name tags and lobby card are Settlers'
+   (settlers/css/tablet.css); this is only what's Tidefall's own. */
+html, body { background: #14506e; }
+.logo { color: #dff6ff; text-shadow: 0 4px 0 #1b7f9c, 0 10px 24px #0007; }
+.seat-tag .stats.hand { gap: 7px; align-items: center; flex-wrap: wrap; justify-content: center; min-height: 38px; padding-top: 3px; }
+.seat-tag .role { width: 34px; height: 38px; margin: -8px 0 -6px -6px; object-fit: contain; }
+.seat-tag .pips { display: inline-flex; gap: 4px; margin-left: 4px; }
+.seat-tag .pips i { width: 10px; height: 10px; border-radius: 50%; box-shadow: inset 0 0 0 2px #ffffff88; }
+.seat-tag .pips i.on { background: var(--pk-lamp); box-shadow: none; }
+.seat-tag .role-name { font-size: 13px; color: var(--pk-dim); }
+.seat-tag .none { font-size: 14px; }
+/* the tide gauge, in the corner the island leaves free; it turns to whoever's turn it is */
+#gauge { position: fixed; left: 16px; top: 16px; width: 176px; height: 176px; z-index: 11; transition: transform .8s ease; pointer-events: none; }
+#gauge svg { width: 100%; height: 100%; display: block; filter: drop-shadow(0 6px 14px #0007); }
+body.tv #gauge { width: 15vw; height: 15vw; max-width: 270px; max-height: 270px; }
+#gauge.up { animation: surge 1s ease; }
+@keyframes surge { 30% { scale: 1.35; } }
+/* a card passed from one name tag to another */
+.flying { position: fixed; left: 0; top: 0; z-index: 30; pointer-events: none; transition: transform .8s cubic-bezier(.4, .1, .3, 1); }
+.flying .tc { --w: 92px; margin: -64px 0 0 -46px; }
+.played .tc { --w: 176px; }
+#over { text-align: center; width: min(620px, 74vw); }
+#over h2 { font-size: 44px; color: #ffe08a; }
+#over.lost h2 { color: #9fd9ee; }
+#over .haul { display: flex; justify-content: center; gap: 14px; margin: 12px 0 8px; }
+#over .haul span { width: 110px; font-weight: 600; font-size: 14px; }
+#over .haul img { width: 92px; height: 92px; object-fit: contain; display: block; margin: 0 auto 4px; }
+#over .haul .no { opacity: .4; } #over .haul .no img { filter: grayscale(1) brightness(.7); }
+/* two lines, so the tags stay off the island: who, then their cards */
+.seat-tag.game { flex-flow: row wrap; justify-content: center; gap: 2px 8px; padding: 6px 14px; max-width: 330px; }
+.seat-tag.game > div:last-child { display: contents; }
+.seat-tag.game .stats { align-items: center; gap: 4px; flex-wrap: nowrap; }
+.seat-tag.game .stats.hand { flex-basis: 100%; gap: 7px; min-height: 40px; }
+.anchor.aside .seat-tag.game .stats.hand { flex-wrap: wrap; row-gap: 9px; }
+.played.beside { left: 292px; bottom: 24px; }

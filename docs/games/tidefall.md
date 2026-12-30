@@ -1,0 +1,41 @@
+# Tidefall
+
+*Part of the [Harris Party Pack](../../README.md).*
+
+A co-op board game on a sinking island. Everyone plays on the same side: claim the four treasures, gather on Cloudbreak Terrace and fly home before the sea takes the island. It's our own game, with its own name, adventurers, models, music and wording, in the spirit of the classic co-op island games. The tile pictures are Nathan's.
+
+**2 to 4 players**, at least one on a phone; CPUs fill the other seats. The lobby sets how high the sea starts: Calm, Choppy, Stormy or Hurricane.
+
+## A turn
+
+1. **Up to 3 actions:** move, shore up a flooded tile (yours or one beside it), give a treasure card to someone on your tile, or claim a treasure with 4 of its cards on one of its two tiles.
+2. **Draw 2 cards**, one at a time. The hand limit is 5. **High Tide** raises the gauge and puts the places that flooded lately back on top.
+3. **Turn over flood cards**, as many as the gauge says (2, 2, 3, 3, 3, 4, 4, 5, 5, then the island is lost). A dry tile floods, a flooded one sinks for good, and whoever is on it swims.
+
+**Airlift** and **Seawall** can be played at any time, by anyone, for no action. The game is won with an Airlift from the helipad with everybody on it and all four treasures claimed. It is lost when the helipad sinks, both tiles of an unclaimed treasure sink, somebody has nowhere to swim to, or the gauge goes over the top.
+
+| Adventurer | Starts at | Can |
+| --- | --- | --- |
+| Trailblazer | Bronze Gate | move and shore up diagonally |
+| Glider | Cloudbreak Terrace | fly to any tile, once a turn |
+| Stonemason | Copper Gate | shore up 2 tiles for 1 action |
+| Falconer | Silver Gate | give cards to anyone, anywhere |
+| Lamplighter | Gold Gate | guide another player up to 2 tiles for 1 action |
+| Pearl Diver | Iron Gate | swim through flooded and sunken tiles for 1 action |
+
+## The board and the phone
+
+The board moves as in [Settlers](settlers.md): one finger turns it, two slide and zoom, a double tap switches between the eagle's eye and the tilted view. On a tablet the board faces whoever has something to do. On a TV (**Settings > Playing on**) phones steer the view and the pieces.
+
+The phone is laid out like Settlers' too: your treasure cards across the top, big picture buttons in the middle, End turn at the bottom. Hands are open, so name tags and the other phones show everybody's cards. A phone that drops gets its own seat back; after 12 seconds a CPU plays its turns until it does. An unfinished game is offered again when the page is reopened.
+
+## Changing a tile's picture
+
+Everything about a place is in one line of `web/games/tidefall/js/tiles.js`. Save the new square picture over `web/games/tidefall/art/<art>.jpg` (1024 px) and `art/small/<art>.jpg` (320 px). Nothing else has to change. A place with `art: null` shows a plain tile that says its picture is to come.
+
+## Files
+
+- `js/rules.js` the rules, `js/cpu.js` the CPUs, `js/table.js` seats, phones and what each may do. None of them touch the page; tests are in `test/tidefall/`.
+- `js/main.js` the big screen, `js/view/` the 3D island and models, `js/cards.js` the cards, `pad/` the phone.
+- The sea, camera, name tags, sounds and steering are Settlers' own files, so a change to those reaches Tidefall.
+- `tools/tidefall/pictures.js` makes `pad/pics/` from the 3D models. Run it again after changing one.
